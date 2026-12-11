@@ -15,7 +15,17 @@ import VueEnsemble from './admin/VueEnsemble'
 import Notifications from './commun/Notifications'
 import { categoriesEleve, categoriesEnseignante, notifsEleve, notifsEnseignante } from './donnees/notifications'
 
-registerSW({ immediate: true })
+// Mises à jour : vérifie souvent si une nouvelle version est en ligne et l’applique aussitôt,
+// pour que l’application installée sur le téléphone ne reste pas sur une ancienne version.
+registerSW({
+  immediate: true,
+  onRegisteredSW(_url, registration) {
+    if (!registration) return
+    const verifier = () => registration.update().catch(() => {})
+    setInterval(verifier, 60_000)
+    document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') verifier() })
+  }
+})
 
 const Demo = () => <span className="demo">Démo</span>
 

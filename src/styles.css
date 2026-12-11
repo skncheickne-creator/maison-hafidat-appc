@@ -47,6 +47,8 @@ button:focus-visible, a:focus-visible, input:focus-visible, textarea:focus-visib
   animation: apparition 260ms ease-out;
   overflow-x: clip;
 }
+@keyframes fondu { from { opacity: 0; } to { opacity: 1; } }
+@keyframes deroule { from { transform: translateY(-24px); opacity: 0; } to { transform: none; opacity: 1; } }
 @keyframes apparition { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
 
 .titre-page { font-family: var(--titre); font-weight: 600; font-size: 32px; margin: 0; line-height: 1.1; }

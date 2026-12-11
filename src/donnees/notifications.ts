@@ -10,8 +10,8 @@ export const categoriesEnseignante: Categorie[] = [
 ]
 
 export const notifsEnseignante: Notif[] = [
-  { id: 'e-s1', categorie: 'suivis', titre: 'Maryam n’a pas renseigné son suivi quotidien du 9 décembre.', quand: 'Hier, 10 h 00', lien: '/enseignante/messages', action: 'Écrire à Maryam' },
-  { id: 'e-s2', categorie: 'suivis', titre: 'Safiya n’a pas renseigné son suivi quotidien du 10 décembre.', quand: 'Aujourd’hui, 10 h 00', lien: '/enseignante/messages', action: 'Écrire à Safiya' },
+  { id: 'e-s1', categorie: 'suivis', titre: 'Maryam n’a pas renseigné son suivi quotidien du 9 décembre.', quand: 'Hier, 10 h 00', lien: '/enseignante/messages', action: 'Écrire à Maryam', libelleLu: 'Suivi effectué' },
+  { id: 'e-s2', categorie: 'suivis', titre: 'Safiya n’a pas renseigné son suivi quotidien du 10 décembre.', quand: 'Aujourd’hui, 10 h 00', lien: '/enseignante/messages', action: 'Écrire à Safiya', libelleLu: 'Suivi effectué' },
   { id: 'e-c1', categorie: 'cours', titre: 'Cours avec Khadija à 10 h 00', detail: 'Révision · Juz ‘Amma', quand: 'Aujourd’hui, 9 h 00', lien: '/enseignante/planning', action: 'Voir le planning' },
   { id: 'e-c2', categorie: 'cours', titre: 'Le cours d’Imane de 14 h 30 est reporté au lundi 14', quand: 'Aujourd’hui, 8 h 12', lien: '/enseignante/planning', action: 'Voir le planning' },
   { id: 'e-c3', categorie: 'cours', titre: 'Cours avec Nour à 18 h 00', detail: 'Apprentissage · Al-Insan', quand: 'Aujourd’hui, 8 h 00', lien: '/enseignante/planning', action: 'Voir le planning' },

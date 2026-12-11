@@ -1,9 +1,9 @@
 import { Link } from 'react-router-dom'
 import Carrousel, { type Diapo } from '../commun/Carrousel'
-import { Cloche } from '../commun/Icones'
+import ClocheNotifs from '../commun/Cloche'
 import { versets } from '../donnees/demo'
 import { useNotifications } from '../commun/Notifications'
-import { notifsEnseignante } from '../donnees/notifications'
+import { categoriesEnseignante, notifsEnseignante } from '../donnees/notifications'
 
 const jourLong = () => {
   const s = new Date().toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' })
@@ -39,7 +39,7 @@ const AvatarMoualima = () => (
 )
 
 export default function Aujourdhui() {
-  const { notifs, nonLues, marquer } = useNotifications('enseignante', notifsEnseignante)
+  const { notifs, marquer } = useNotifications('enseignante', notifsEnseignante)
   const nonLuesDe = (c: string) => notifs.filter((x) => x.categorie === c && !x.lue).length
   const alertes = alertesInitiales.filter((a) => !notifs.find((x) => x.id === a.id)?.lue)
 
@@ -51,10 +51,7 @@ export default function Aujourdhui() {
           <p style={{ margin: 0, fontFamily: 'var(--titre)', fontSize: 25, fontWeight: 600, lineHeight: 1.1 }}>As salam aleyki Amina</p>
           <p className="discret" style={{ margin: '2px 0 0', fontSize: 12 }}>{jourLong()}</p>
         </div>
-        <Link to="/enseignante/notifications" aria-label={`Notifications, ${nonLues} non lues`} style={{ position: 'relative', width: 44, height: 44, borderRadius: 22, border: '1px solid #E0C9AA', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--encre)' }}>
-          <Cloche />
-          {nonLues > 0 && <span style={{ position: 'absolute', top: -2, right: -2, minWidth: 18, height: 18, padding: '0 5px', borderRadius: 9, background: 'var(--bordeaux)', color: 'var(--beige)', fontSize: 10.5, fontWeight: 700, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>{nonLues}</span>}
-        </Link>
+        <ClocheNotifs notifs={notifs} categories={categoriesEnseignante} marquer={marquer} lienTout="/enseignante/notifications" />
       </header>
 
       <Carrousel diapos={diapos} image="/images/enseignante.jpg" position="50% 62%" />
@@ -73,25 +70,6 @@ export default function Aujourdhui() {
             </Link>
           ))}
         </div>
-      </section>
-
-      <section className="section">
-        <h2 className="etiquette" style={{ color: 'var(--bordeaux)' }}>À traiter</h2>
-        {alertes.length === 0 ? (
-          <p className="discret" style={{ margin: 0, fontFamily: 'var(--titre)', fontStyle: 'italic', fontSize: 19 }}>Tout est à jour, alhamdoulillah.</p>
-        ) : (
-          <div className="liste">
-            {alertes.map((a) => (
-              <div key={a.id} style={{ padding: '12px 0', borderBottom: '1px solid var(--sable)' }}>
-                <p style={{ margin: 0, fontSize: 15 }}>{a.eleve} n’a pas renseigné son suivi quotidien du {a.date}.</p>
-                <div style={{ display: 'flex', gap: 8, marginTop: 10, flexWrap: 'wrap' }}>
-                  <Link to="/enseignante/messages" className="bouton-contour">Écrire à {a.eleve}</Link>
-                  <button type="button" className="bouton" style={{ height: 44, fontSize: 13 }} onClick={() => marquer([a.id])}>Suivi effectué</button>
-                </div>
-              </div>
-            ))}
-          </div>
-        )}
       </section>
 
       <section className="section">

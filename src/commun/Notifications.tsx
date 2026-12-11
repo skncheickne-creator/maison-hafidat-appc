@@ -10,6 +10,7 @@ export type Notif = {
   quand: string
   lien?: string
   action?: string
+  libelleLu?: string // texte du bouton qui marque comme traitée (par défaut « Marquer comme lue »)
   lue?: boolean
 }
 
@@ -80,7 +81,7 @@ export default function Notifications({ espace, categories, initiales, retour }:
                         <button type="button" onClick={() => { marquer([x.id]); naviguer(x.lien!) }} style={{ background: 'none', border: 0, padding: 0, color: 'var(--bordeaux)', fontWeight: 700, fontSize: 13 }}>{x.action ?? 'Ouvrir'}</button>
                       )}
                       {!x.lue && (
-                        <button type="button" onClick={() => marquer([x.id])} style={{ background: 'none', border: 0, padding: 0, color: 'var(--discret)', fontSize: 12.5 }}>Marquer comme lue</button>
+                        <button type="button" onClick={() => marquer([x.id])} style={{ background: 'none', border: 0, padding: 0, color: 'var(--discret)', fontSize: 12.5 }}>{x.libelleLu ?? 'Marquer comme lue'}</button>
                       )}
                     </div>
                   </div>

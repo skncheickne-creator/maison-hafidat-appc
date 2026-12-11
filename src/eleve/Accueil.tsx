@@ -1,8 +1,9 @@
 import { Link } from 'react-router-dom'
-import { Avatar, Cloche } from '../commun/Icones'
+import { Avatar } from '../commun/Icones'
+import ClocheNotifs from '../commun/Cloche'
 import Carrousel, { type Diapo } from '../commun/Carrousel'
 import { useNotifications } from '../commun/Notifications'
-import { notifsEleve } from '../donnees/notifications'
+import { categoriesEleve, notifsEleve } from '../donnees/notifications'
 import { devoirs, eleve, pointsATravailler, ressources, versets } from '../donnees/demo'
 import { lireSuivi } from './Suivi'
 
@@ -19,7 +20,7 @@ const diapos: Diapo[] = [
 
 export default function Accueil() {
   const suivi = lireSuivi()
-  const { nonLues } = useNotifications('eleve', notifsEleve)
+  const { notifs, marquer } = useNotifications('eleve', notifsEleve)
 
   return (
     <div className="ecran">
@@ -29,10 +30,7 @@ export default function Accueil() {
           <p style={{ margin: 0, fontFamily: 'var(--titre)', fontSize: 25, fontWeight: 600, lineHeight: 1.1 }}>As salam aleyki {eleve.prenom}</p>
           <p style={{ margin: '2px 0 0', fontSize: 12 }} className="discret">{jourLong()}</p>
         </div>
-        <Link to="/eleve/notifications" aria-label={`Notifications, ${nonLues} non lues`} style={{ position: 'relative', width: 44, height: 44, borderRadius: 22, border: '1px solid #E0C9AA', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--encre)' }}>
-          <Cloche />
-          {nonLues > 0 && <span style={{ position: 'absolute', top: -2, right: -2, minWidth: 18, height: 18, padding: '0 5px', borderRadius: 9, background: 'var(--bordeaux)', color: 'var(--beige)', fontSize: 10.5, fontWeight: 700, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>{nonLues}</span>}
-        </Link>
+        <ClocheNotifs notifs={notifs} categories={categoriesEleve} marquer={marquer} lienTout="/eleve/notifications" />
       </header>
 
       <Carrousel diapos={diapos} image="/images/ambiance.jpg" position="70% 50%" />
