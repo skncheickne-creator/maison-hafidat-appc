@@ -10,7 +10,8 @@ import Accueil from './eleve/Accueil'
 import Suivi from './eleve/Suivi'
 import MonCoran from './eleve/MonCoran'
 import { Profil, Ressources } from './eleve/Autres'
-import { Conversation, ListeMessagerie } from './commun/Messagerie'
+import { Contacts, Conversation, ListeMessagerie } from './commun/Messagerie'
+import { annuaireEquipe, contactsDeDepart } from './donnees/annuaire'
 import { conversationsEleve, conversationsEnseignante } from './donnees/messagerie'
 import Aujourdhui from './enseignante/Aujourdhui'
 import VueEnsemble from './admin/VueEnsemble'
@@ -78,18 +79,19 @@ createRoot(document.getElementById('root')!).render(
           <Route index element={<Accueil />} />
           <Route path="coran" element={<MonCoran />} />
           <Route path="ressources" element={<Ressources />} />
-          <Route path="messages" element={<ListeMessagerie conversations={conversationsEleve} base="/eleve/messages" />} />
+          <Route path="messages" element={<ListeMessagerie espace="eleve" conversations={conversationsEleve} base="/eleve/messages" />} />
           <Route path="profil" element={<Profil />} />
           <Route path="notifications" element={<Notifications espace="eleve" categories={categoriesEleve} initiales={notifsEleve} retour="/eleve" />} />
         </Route>
         <Route path="/eleve/suivi" element={<><Demo /><Suivi /></>} />
-        <Route path="/eleve/messages/:id" element={<Conversation conversations={conversationsEleve} base="/eleve/messages" />} />
-        <Route path="/enseignante/messages/:id" element={<Conversation conversations={conversationsEnseignante} base="/enseignante/messages" />} />
+        <Route path="/eleve/messages/:id" element={<Conversation espace="eleve" conversations={conversationsEleve} base="/eleve/messages" />} />
+        <Route path="/enseignante/messages/:id" element={<Conversation espace="enseignante" conversations={conversationsEnseignante} contactsDeDepart={contactsDeDepart} base="/enseignante/messages" />} />
         <Route path="/enseignante" element={<EspaceEnseignante />}>
           <Route index element={<Aujourdhui />} />
           <Route path="eleves" element={<Bientot phase={2} />} />
           <Route path="planning" element={<Bientot phase={3} />} />
-          <Route path="messages" element={<ListeMessagerie conversations={conversationsEnseignante} onglets={[{ cle: 'enseignantes', nom: 'Enseignantes' }, { cle: 'eleves', nom: 'Élèves' }]} base="/enseignante/messages" />} />
+          <Route path="messages" element={<ListeMessagerie espace="enseignante" conversations={conversationsEnseignante} onglets={[{ cle: 'enseignantes', nom: 'Enseignantes' }, { cle: 'eleves', nom: 'Élèves' }]} base="/enseignante/messages" annuaire={annuaireEquipe} contactsDeDepart={contactsDeDepart} lienContacts="/enseignante/contacts" />} />
+          <Route path="contacts" element={<Contacts espace="enseignante" conversations={conversationsEnseignante} annuaire={annuaireEquipe} contactsDeDepart={contactsDeDepart} base="/enseignante/messages" />} />
           <Route path="notifications" element={<Notifications espace="enseignante" categories={categoriesEnseignante} initiales={notifsEnseignante} retour="/enseignante" />} />
         </Route>
         <Route path="/admin" element={<VueEnsemble />} />
