@@ -7,61 +7,134 @@ export type Notif = {
   categorie: string
   titre: string
   detail?: string
-  quand: string
+  ilYaMin: number // ancienneté (démonstration) ; en base, la date de création réelle
   lien?: string
   action?: string
   libelleLu?: string // texte du bouton qui marque comme traitée (par défaut « Marquer comme lue »)
   lue?: boolean
 }
-
+export type NotifVue = Notif & { creeLe: number; lue: boolean; archivee: boolean; expireDans: number }
 export type Categorie = { cle: string; nom: string; couleur: string }
 
-// Écran de notifications classées par catégorie, commun aux espaces.
-// En démonstration, l’état « lu » reste sur l’appareil ; il sera enregistré en base en phase 1.
+// Règle de conservation : une notification ni archivée ni supprimée disparaît seule après 2 jours.
+export const DUREE_VIE_MS = 2 * 24 * 60 * 60 * 1000
+
+type Etat = { lues: string[]; archivees: string[]; supprimees: string[]; vues: Record<string, number> }
+
+// En démonstration, l’état est gardé sur l’appareil. En phase 1, il sera enregistré en base,
+// et une tâche planifiée supprimera côté serveur les notifications de plus de 2 jours.
 export function useNotifications(espace: string, initiales: Notif[]) {
-  const cle = 'notifs-lues-' + espace
-  const lire = (): string[] => { try { return JSON.parse(localStorage.getItem(cle) ?? '[]') } catch { return [] } }
-  const [lues, setLues] = useState<string[]>(lire)
-  const marquer = (ids: string[]) => {
-    const n = Array.from(new Set([...lues, ...ids]))
-    setLues(n)
-    try { localStorage.setItem(cle, JSON.stringify(n)) } catch { /* stockage indisponible */ }
+  const cle = 'notifs-' + espace
+  const lire = (): Etat => {
+    try { return { lues: [], archivees: [], supprimees: [], vues: {}, ...JSON.parse(localStorage.getItem(cle) ?? '{}') } }
+    catch { return { lues: [], archivees: [], supprimees: [], vues: {} } }
   }
-  const notifs = initiales.map((x) => ({ ...x, lue: x.lue || lues.includes(x.id) }))
-  return { notifs, nonLues: notifs.filter((x) => !x.lue).length, marquer }
+  const [etat, setEtat] = useState<Etat>(() => {
+    const e = lire()
+    const maintenant = Date.now()
+    initiales.forEach((x) => { if (!e.vues[x.id]) e.vues[x.id] = maintenant - x.ilYaMin * 60_000 })
+    try { localStorage.setItem(cle, JSON.stringify(e)) } catch { /* stockage indisponible */ }
+    return e
+  })
+  const enregistrer = (e: Etat) => { setEtat(e); try { localStorage.setItem(cle, JSON.stringify(e)) } catch { /* stockage indisponible */ } }
+  const union = (a: string[], b: string[]) => Array.from(new Set([...a, ...b]))
+
+  const maintenant = Date.now()
+  const toutes: NotifVue[] = initiales
+    .filter((x) => !etat.supprimees.includes(x.id))
+    .map((x) => {
+      const creeLe = etat.vues[x.id] ?? maintenant
+      return { ...x, creeLe, lue: !!x.lue || etat.lues.includes(x.id), archivee: etat.archivees.includes(x.id), expireDans: creeLe + DUREE_VIE_MS - maintenant }
+    })
+    .filter((x) => x.archivee || x.expireDans > 0)
+    .sort((a, b) => b.creeLe - a.creeLe)
+
+  const notifs = toutes.filter((x) => !x.archivee)
+  return {
+    notifs,
+    archivees: toutes.filter((x) => x.archivee),
+    nonLues: notifs.filter((x) => !x.lue).length,
+    marquer: (ids: string[]) => enregistrer({ ...etat, lues: union(etat.lues, ids) }),
+    archiver: (ids: string[]) => enregistrer({ ...etat, archivees: union(etat.archivees, ids) }),
+    desarchiver: (ids: string[]) => enregistrer({ ...etat, archivees: etat.archivees.filter((i) => !ids.includes(i)) }),
+    supprimer: (ids: string[]) => enregistrer({ ...etat, supprimees: union(etat.supprimees, ids) })
+  }
 }
+
+const heure = (d: Date) => `${d.getHours()} h ${String(d.getMinutes()).padStart(2, '0')}`
+export function quand(creeLe: number) {
+  const d = new Date(creeLe)
+  const min = Math.round((Date.now() - creeLe) / 60_000)
+  if (min < 1) return 'À l’instant'
+  if (min < 60) return `Il y a ${min} min`
+  const auj = new Date(); const hier = new Date(); hier.setDate(auj.getDate() - 1)
+  if (d.toDateString() === auj.toDateString()) return `Aujourd’hui, ${heure(d)}`
+  if (d.toDateString() === hier.toDateString()) return `Hier, ${heure(d)}`
+  return d.toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' })
+}
+const restant = (ms: number) => {
+  const h = Math.max(1, Math.round(ms / 3_600_000))
+  return h >= 24 ? `${Math.round(h / 24)} j` : `${h} h`
+}
+
+const IconeArchive = () => (
+  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="5" rx="1" /><path d="M5 9v10h14V9M10 13h4" /></svg>
+)
+const IconeCorbeille = () => (
+  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3" /></svg>
+)
+const boutonIcone = { width: 40, height: 40, borderRadius: 20, border: '1px solid var(--sable)', background: 'transparent', color: 'var(--encre-douce)', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 } as const
 
 export default function Notifications({ espace, categories, initiales, retour }: { espace: string; categories: Categorie[]; initiales: Notif[]; retour: string }) {
   const [params, setParams] = useSearchParams()
   const naviguer = useNavigate()
   const filtre = params.get('categorie') ?? 'toutes'
-  const { notifs, marquer } = useNotifications(espace, initiales)
+  const { notifs, archivees, marquer, archiver, desarchiver, supprimer } = useNotifications(espace, initiales)
 
-  const visibles = categories.filter((c) => filtre === 'toutes' || c.cle === filtre)
+  const enArchives = filtre === 'archives'
+  const liste = enArchives ? archivees : notifs
+  const visibles = categories.filter((c) => enArchives || filtre === 'toutes' || c.cle === filtre)
   const nonLuesDe = (c: string) => notifs.filter((x) => x.categorie === c && !x.lue).length
+  const filtres = [
+    { cle: 'toutes', nom: 'Toutes', n: notifs.filter((x) => !x.lue).length },
+    ...categories.map((c) => ({ cle: c.cle, nom: c.nom, n: nonLuesDe(c.cle) })),
+    { cle: 'archives', nom: 'Archivées', n: archivees.length }
+  ]
+  const lues = notifs.filter((x) => x.lue)
 
   return (
     <div className="ecran">
       <header style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
         <Link to={retour} aria-label="Retour" style={{ width: 44, height: 44, display: 'flex', alignItems: 'center', justifyContent: 'center', marginLeft: -12, color: 'var(--encre)' }}><Retour /></Link>
         <h1 className="titre-page" style={{ flex: 1, fontSize: 30 }}>Notifications</h1>
-        <button type="button" onClick={() => marquer(notifs.map((x) => x.id))} style={{ background: 'none', border: 0, color: 'var(--bordeaux)', fontSize: 13, padding: 8, whiteSpace: 'nowrap' }}>Tout lire</button>
+        {!enArchives && notifs.some((x) => !x.lue) && (
+          <button type="button" onClick={() => marquer(notifs.map((x) => x.id))} style={{ background: 'none', border: 0, color: 'var(--bordeaux)', fontSize: 13, padding: 8, whiteSpace: 'nowrap' }}>Tout lire</button>
+        )}
       </header>
 
       <div style={{ display: 'flex', gap: 8, overflowX: 'auto', margin: '14px -24px 0', padding: '0 24px 4px' }}>
-        {[{ cle: 'toutes', nom: 'Toutes', couleur: '' }, ...categories].map((c) => {
-          const n = c.cle === 'toutes' ? notifs.filter((x) => !x.lue).length : nonLuesDe(c.cle)
-          return (
-            <button key={c.cle} type="button" className={'puce' + (filtre === c.cle ? ' active' : '')} style={{ flexShrink: 0 }}
-              onClick={() => setParams(c.cle === 'toutes' ? {} : { categorie: c.cle }, { replace: true })}>
-              {c.nom}{n > 0 ? ` · ${n}` : ''}
-            </button>
-          )
-        })}
+        {filtres.map((f) => (
+          <button key={f.cle} type="button" className={'puce' + (filtre === f.cle ? ' active' : '')} style={{ flexShrink: 0 }}
+            onClick={() => setParams(f.cle === 'toutes' ? {} : { categorie: f.cle }, { replace: true })}>
+            {f.nom}{f.n > 0 ? ` · ${f.n}` : ''}
+          </button>
+        ))}
       </div>
 
+      <p className="discret" style={{ margin: '12px 0 0', fontSize: 12.5, lineHeight: 1.45 }}>
+        {enArchives
+          ? 'Les notifications archivées sont gardées ici jusqu’à ce que vous les supprimiez.'
+          : 'Sans action de votre part, une notification s’efface automatiquement au bout de 2 jours. Archivez-la pour la garder.'}
+      </p>
+
+      {liste.length === 0 && (
+        <p className="discret" style={{ marginTop: 24, fontFamily: 'var(--titre)', fontStyle: 'italic', fontSize: 19 }}>
+          {enArchives ? 'Aucune notification archivée.' : 'Aucune notification pour le moment.'}
+        </p>
+      )}
+
       {visibles.map((c) => {
-        const items = notifs.filter((x) => x.categorie === c.cle)
+        const items = liste.filter((x) => x.categorie === c.cle)
         if (!items.length) return null
         return (
           <section key={c.cle} className="section">
@@ -70,20 +143,29 @@ export default function Notifications({ espace, categories, initiales, retour }:
             </h2>
             <ul className="liste">
               {items.map((x) => (
-                <li key={x.id} style={{ display: 'flex', gap: 12, alignItems: 'flex-start', opacity: x.lue ? 0.62 : 1 }}>
+                <li key={x.id} style={{ display: 'flex', gap: 10, alignItems: 'flex-start' }}>
                   <span aria-label={x.lue ? 'Lue' : 'Non lue'} style={{ marginTop: 7, width: 8, height: 8, borderRadius: 4, flexShrink: 0, background: x.lue ? 'transparent' : 'var(--bordeaux)', border: x.lue ? '1px solid var(--sable-fonce)' : 'none' }} />
                   <div style={{ flex: 1, minWidth: 0 }}>
-                    <p style={{ margin: 0, fontSize: 15, fontWeight: x.lue ? 400 : 700 }}>{x.titre}</p>
+                    <p style={{ margin: 0, fontSize: 15, fontWeight: x.lue ? 400 : 700, opacity: x.lue ? 0.75 : 1 }}>{x.titre}</p>
                     {x.detail && <p className="discret" style={{ margin: '2px 0 0', fontSize: 13 }}>{x.detail}</p>}
                     <div style={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: '4px 14px', marginTop: 6, whiteSpace: 'nowrap' }}>
-                      <span className="discret" style={{ fontSize: 12 }}>{x.quand}</span>
+                      <span className="discret" style={{ fontSize: 12 }}>{quand(x.creeLe)}</span>
                       {x.lien && (
                         <button type="button" onClick={() => { marquer([x.id]); naviguer(x.lien!) }} style={{ background: 'none', border: 0, padding: 0, color: 'var(--bordeaux)', fontWeight: 700, fontSize: 13 }}>{x.action ?? 'Ouvrir'}</button>
                       )}
                       {!x.lue && (
-                        <button type="button" onClick={() => marquer([x.id])} style={{ background: 'none', border: 0, padding: 0, color: 'var(--discret)', fontSize: 12.5 }}>{x.libelleLu ?? 'Marquer comme lue'}</button>
+                        <button type="button" onClick={() => marquer([x.id])} style={{ background: 'none', border: 0, padding: 0, color: x.libelleLu ? 'var(--encre)' : 'var(--discret)', fontWeight: x.libelleLu ? 700 : 400, fontSize: 12.5 }}>{x.libelleLu ?? 'Marquer comme lue'}</button>
                       )}
                     </div>
+                    {!x.archivee && <p className="discret" style={{ margin: '4px 0 0', fontSize: 11.5 }}>S’efface dans {restant(x.expireDans)}</p>}
+                  </div>
+                  <div style={{ display: 'flex', gap: 6 }}>
+                    {x.archivee ? (
+                      <button type="button" style={boutonIcone} aria-label="Remettre dans les notifications" title="Remettre dans les notifications" onClick={() => desarchiver([x.id])}><Retour taille={18} /></button>
+                    ) : (
+                      <button type="button" style={boutonIcone} aria-label="Archiver" title="Archiver" onClick={() => archiver([x.id])}><IconeArchive /></button>
+                    )}
+                    <button type="button" style={boutonIcone} aria-label="Supprimer" title="Supprimer" onClick={() => supprimer([x.id])}><IconeCorbeille /></button>
                   </div>
                 </li>
               ))}
@@ -91,6 +173,15 @@ export default function Notifications({ espace, categories, initiales, retour }:
           </section>
         )
       })}
+
+      {(enArchives ? archivees.length > 0 : lues.length > 0) && (
+        <div style={{ marginTop: 24, display: 'flex', gap: 10, flexWrap: 'wrap' }}>
+          {!enArchives && <button type="button" className="bouton-contour" onClick={() => archiver(lues.map((x) => x.id))}>Archiver les lues</button>}
+          <button type="button" className="bouton-contour" onClick={() => supprimer((enArchives ? archivees : lues).map((x) => x.id))}>
+            {enArchives ? 'Vider les archives' : 'Supprimer les lues'}
+          </button>
+        </div>
+      )}
     </div>
   )
 }

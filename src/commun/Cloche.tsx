@@ -1,11 +1,11 @@
 import { useEffect, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { Cloche as IconeCloche } from './Icones'
-import type { Categorie, Notif } from './Notifications'
+import { quand, type Categorie, type NotifVue } from './Notifications'
 
 // Cloche de l’en-tête : un toucher déroule le panneau des notifications, classées par catégorie.
 export default function Cloche({ notifs, categories, marquer, lienTout }: {
-  notifs: Notif[]
+  notifs: NotifVue[]
   categories: Categorie[]
   marquer: (ids: string[]) => void
   lienTout: string
@@ -58,7 +58,7 @@ export default function Cloche({ notifs, categories, marquer, lienTout }: {
                           <p style={{ margin: 0, fontSize: 14.5, fontWeight: 700 }}>{x.titre}</p>
                           {x.detail && <p className="discret" style={{ margin: '2px 0 0', fontSize: 13 }}>{x.detail}</p>}
                           <div style={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: '4px 14px', marginTop: 6, whiteSpace: 'nowrap' }}>
-                            <span className="discret" style={{ fontSize: 12 }}>{x.quand}</span>
+                            <span className="discret" style={{ fontSize: 12 }}>{quand(x.creeLe)}</span>
                             {x.lien && <button type="button" onClick={() => { marquer([x.id]); setOuvert(false); naviguer(x.lien!) }} style={{ background: 'none', border: 0, padding: 0, color: 'var(--bordeaux)', fontWeight: 700, fontSize: 13 }}>{x.action ?? 'Ouvrir'}</button>}
                             <button type="button" onClick={() => marquer([x.id])} style={{ background: 'none', border: 0, padding: 0, color: x.libelleLu ? 'var(--encre)' : 'var(--discret)', fontWeight: x.libelleLu ? 700 : 400, fontSize: 12.5 }}>{x.libelleLu ?? 'Marquer comme lue'}</button>
                           </div>

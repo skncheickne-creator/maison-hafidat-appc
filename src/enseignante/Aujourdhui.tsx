@@ -39,9 +39,10 @@ const AvatarMoualima = () => (
 )
 
 export default function Aujourdhui() {
-  const { notifs, marquer } = useNotifications('enseignante', notifsEnseignante)
+  const { notifs, archivees, marquer } = useNotifications('enseignante', notifsEnseignante)
   const nonLuesDe = (c: string) => notifs.filter((x) => x.categorie === c && !x.lue).length
-  const alertes = alertesInitiales.filter((a) => !notifs.find((x) => x.id === a.id)?.lue)
+  // Un suivi reste « à traiter » tant qu’il n’est pas marqué « Suivi effectué » (même archivé) ; supprimé, il disparaît.
+  const alertes = alertesInitiales.filter((a) => [...notifs, ...archivees].some((x) => x.id === a.id && !x.lue))
 
   return (
     <div className="ecran">
