@@ -3,6 +3,8 @@ import Carrousel, { photos, type Diapo } from '../commun/Carrousel'
 import ClocheNotifs from '../commun/Cloche'
 import Raccourcis, { IconeCours, IconeMessage, IconeSuivi } from './Raccourcis'
 import CoursDuJour, { type Cours } from './CoursDuJour'
+import AAccompagner from './AAccompagner'
+import { avatars } from '../commun/AvatarFemme'
 import { versets } from '../donnees/demo'
 import { useNotifications } from '../commun/Notifications'
 import { categoriesEnseignante, notifsEnseignante } from '../donnees/notifications'
@@ -80,13 +82,10 @@ export default function Aujourdhui() {
 
       <CoursDuJour cours={planning} lienPlanning="/enseignante/planning" />
 
-      <section className="section">
-        <h2 className="etiquette">Élèves qui ont besoin de vous</h2>
-        <ul className="liste">
-          <li style={{ display: 'flex', gap: 12, alignItems: 'baseline' }}><span style={{ width: 9, height: 9, borderRadius: 5, background: '#B3261E', flexShrink: 0 }} /><span>Maryam · 2 suivis non renseignés cette semaine</span></li>
-          <li style={{ display: 'flex', gap: 12, alignItems: 'baseline' }}><span style={{ width: 9, height: 9, borderRadius: 5, background: '#C9821F', flexShrink: 0 }} /><span>Safiya · révision « en partie » 3 jours de suite</span></li>
-        </ul>
-      </section>
+      <AAccompagner lienTout="/enseignante/eleves" lienSuivis="/enseignante/notifications?categorie=suivis" eleves={[
+        { id: 'maryam', prenom: 'Maryam', raison: '2 suivis non renseignés cette semaine', avatar: avatars.sable },
+        { id: 'safiya', prenom: 'Safiya', raison: 'Révisions partielles depuis 3 jours', avatar: avatars.terre }
+      ]} />
     </div>
   )
 }
