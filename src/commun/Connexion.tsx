@@ -2,9 +2,22 @@ import { useEffect, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { versets } from '../donnees/demo'
 
+// Carrousel de la page de connexion : les photos se succèdent en fondu.
+const photosConnexion = [
+  { src: '/images/connexion-voile.jpg', position: '66% 50%' },
+  { src: '/images/connexion-patio.jpg', position: '58% 50%' },
+  { src: '/images/ambiance.jpg', position: '62% 50%' },
+]
+
 export default function Connexion() {
   const naviguer = useNavigate()
   const [i, setI] = useState(0)
+  const [photo, setPhoto] = useState(0)
+
+  useEffect(() => {
+    const t = setInterval(() => setPhoto((n) => (n + 1) % photosConnexion.length), 6000)
+    return () => clearInterval(t)
+  }, [])
 
   useEffect(() => {
     const t = setInterval(() => setI((n) => (n + 1) % versets.length), 9000)
@@ -16,16 +29,20 @@ export default function Connexion() {
   return (
     <div style={{ maxWidth: 560, margin: '0 auto', minHeight: '100dvh', display: 'flex', flexDirection: 'column', background: 'var(--beige)' }}>
       <div style={{ position: 'relative', height: '46dvh', minHeight: 330, flexShrink: 0, overflow: 'hidden' }}>
-        <img src="/images/ambiance.jpg" alt="" style={{
-          position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover', objectPosition: '62% 50%',
-          WebkitMaskImage: 'linear-gradient(to bottom, #000 0%, #000 68%, transparent 100%)',
-          maskImage: 'linear-gradient(to bottom, #000 0%, #000 68%, transparent 100%)',
-        }} />
+        {photosConnexion.map((ph, n) => (
+          <img key={ph.src} src={ph.src} alt="" style={{
+            position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover', objectPosition: ph.position,
+            WebkitMaskImage: 'linear-gradient(to bottom, #000 0%, #000 68%, transparent 100%)',
+            maskImage: 'linear-gradient(to bottom, #000 0%, #000 68%, transparent 100%)',
+            opacity: n === photo ? 1 : 0, transition: 'opacity 1400ms ease-in-out',
+          }} />
+        ))}
+        <div aria-hidden="true" style={{ position: 'absolute', inset: '0 0 auto 0', height: 150, background: 'linear-gradient(to bottom, rgba(30,18,12,0.38), rgba(30,18,12,0))' }} />
         <div style={{ position: 'absolute', left: 26, top: 'calc(env(safe-area-inset-top) + 14px)', display: 'flex', alignItems: 'center', gap: 14 }}>
           <span aria-hidden="true" style={{ width: 52, height: 52, borderRadius: '50%', background: '#FCF5EF', display: 'flex', alignItems: 'center', justifyContent: 'center', boxShadow: '0 1px 3px rgba(0,0,0,0.18)', flexShrink: 0 }}>
             <img src="/images/logo-embleme.png" alt="" style={{ height: 40, width: 'auto', marginTop: -3 }} />
           </span>
-          <span style={{ fontFamily: 'var(--titre)', fontSize: 32, fontWeight: 500, color: '#FFFAF2', textShadow: '0 1px 6px rgba(0,0,0,0.25)' }}>Maison Hafidat</span>
+          <span style={{ fontFamily: 'var(--titre)', fontSize: 32, fontWeight: 500, color: '#FFFAF2', textShadow: '0 1px 8px rgba(0,0,0,0.35)' }}>Maison Hafidat</span>
         </div>
       </div>
 
