@@ -22,24 +22,6 @@ export function Ressources() {
   )
 }
 
-export function Messages() {
-  const bulle = (texte: string, moi: boolean) => (
-    <div style={{ alignSelf: moi ? 'flex-end' : 'flex-start', maxWidth: '80%', background: moi ? 'var(--bordeaux)' : 'var(--beige-clair)', color: moi ? 'var(--beige)' : 'var(--encre)', border: moi ? 'none' : '1px solid var(--sable)', borderRadius: 16, padding: '10px 14px', fontSize: 14.5, lineHeight: 1.45 }}>{texte}</div>
-  )
-  return (
-    <div className="ecran">
-      <h1 className="titre-page">{eleve.moualima}</h1>
-      <p className="discret" style={{ margin: '4px 0 0', fontSize: 12.5 }}>Messagerie privée</p>
-      <div style={{ marginTop: 20, display: 'flex', flexDirection: 'column', gap: 10 }}>
-        {bulle('As salam aleyki Maryam, j’ai vu ton commentaire sur Al-Mulk. Les hésitations au milieu sont normales à ce stade.', false)}
-        {bulle('Wa aleyki salam ! Oui, surtout autour du verset 20.', true)}
-        {bulle('Répète ce passage trois fois de suite avant ta révision, et on regarde ensemble lundi in shaa Allah.', false)}
-      </div>
-      <p className="discret" style={{ marginTop: 24, fontSize: 13 }}>Messages vocaux, images et documents : en phase 3.</p>
-    </div>
-  )
-}
-
 export function Profil() {
   return (
     <div className="ecran">
