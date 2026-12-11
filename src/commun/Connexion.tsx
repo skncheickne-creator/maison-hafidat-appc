@@ -15,15 +15,14 @@ export default function Connexion() {
 
   return (
     <div style={{ maxWidth: 560, margin: '0 auto', minHeight: '100dvh', display: 'flex', flexDirection: 'column' }}>
-      <div style={{ position: 'relative', height: '40dvh', minHeight: 260, flexShrink: 0 }}>
+      <div style={{ position: 'relative', height: '30dvh', minHeight: 200, flexShrink: 0 }}>
         <img src="/images/ambiance.jpg" alt="" style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover', objectPosition: '62% 50%' }} />
-        <div style={{ position: 'absolute', left: 24, top: 'calc(env(safe-area-inset-top) + 24px)', display: 'flex', alignItems: 'center', gap: 10 }}>
-          <img src="/icons/icon-192.png" alt="" width={40} height={40} style={{ borderRadius: 20 }} />
-          <span style={{ fontFamily: 'var(--titre)', fontSize: 22, fontWeight: 600, color: 'var(--beige)' }}>Maison Hafidat</span>
-        </div>
       </div>
 
       <div style={{ padding: '26px 28px calc(env(safe-area-inset-bottom) + 28px)', display: 'flex', flexDirection: 'column', gap: 22 }}>
+        <h1 style={{ margin: '4px 0 0', display: 'flex', justifyContent: 'center' }}>
+          <img src="/images/logo-maison-hafidat.png" alt="Maison Hafidat · Science de la mémorisation" width={240} height={166} style={{ width: 240, height: 'auto' }} />
+        </h1>
         <figure key={i} style={{ margin: 0, display: 'flex', flexDirection: 'column', gap: 8, borderBottom: '1px solid var(--sable)', paddingBottom: 20, animation: 'apparition 400ms ease-out' }}>
           <p className="verset-ar" lang="ar" style={{ fontSize: 23, color: 'var(--bordeaux)' }}>{v.arabe}</p>
           <p className="verset-fr" style={{ fontSize: 18 }}>{v.traduction}</p>
