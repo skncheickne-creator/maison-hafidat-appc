@@ -1,6 +1,7 @@
 import { Link } from 'react-router-dom'
 import Carrousel, { photos, type Diapo } from '../commun/Carrousel'
 import ClocheNotifs from '../commun/Cloche'
+import Raccourcis, { IconeCours, IconeMessage, IconeSuivi } from './Raccourcis'
 import { versets } from '../donnees/demo'
 import { useNotifications } from '../commun/Notifications'
 import { categoriesEnseignante, notifsEnseignante } from '../donnees/notifications'
@@ -24,6 +25,8 @@ const diapos: Diapo[] = [
   ...versets.map((v) => ({ type: 'texte-sacre' as const, ...v })),
   { type: 'info', titre: 'Support Maison Hafidat', texte: 'Lundi 17 h · une heure pour vos questions' }
 ]
+
+const coursDuJour = [['10:00', 'Khadija', 'Révision · Juz ‘Amma', true], ['14:30', 'Imane', 'Reporté au lundi 14', false], ['18:00', 'Nour', 'Apprentissage · Al-Insan', true]] as const
 
 const alertesInitiales = [
   { id: 'e-s1', eleve: 'Maryam', date: '9 décembre' },
@@ -58,26 +61,16 @@ export default function Aujourdhui() {
 
       <Carrousel diapos={diapos} images={[photos.livresPlume, photos.patioOlivier, photos.coranPupitre, photos.olivierEtoffe, photos.arcadesOlivier, photos.ombresArcades, photos.rideauArche, photos.olivierOmbre]} />
 
-      <section style={{ marginTop: 18, borderRadius: 18, overflow: 'hidden', background: 'var(--bordeaux)', color: 'var(--beige)' }}>
-        <div style={{ position: 'relative', height: 84 }}>
-          <img src="/images/pupitre.jpg" alt="" style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover', objectPosition: '60% 55%' }} />
-          <div style={{ position: 'absolute', inset: 0, background: 'rgba(110,38,51,0.55)' }} />
-          <h2 className="titre-section" style={{ position: 'absolute', left: 20, bottom: 12 }}>Ma journée</h2>
-        </div>
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', padding: '14px 8px 16px' }}>
-          {([['cours', 'cours', nonLuesDe('cours')], ['suivis', alertes.length > 1 ? 'suivis à traiter' : 'suivi à traiter', alertes.length], ['messages', 'messages', nonLuesDe('messages')]] as const).map(([cle, l, n], k) => (
-            <Link key={cle} to={`/enseignante/notifications?categorie=${cle}`} style={{ textAlign: 'center', borderLeft: k ? '1px solid rgba(255,240,220,0.3)' : 'none', padding: '0 6px', color: 'var(--beige)', textDecoration: 'none' }}>
-              <p style={{ margin: 0, fontFamily: 'var(--titre)', fontSize: 32, fontWeight: 600, lineHeight: 1 }}>{n}</p>
-              <p style={{ margin: '4px 0 0', fontSize: 12, color: '#F0DCC2' }}>{l}</p>
-            </Link>
-          ))}
-        </div>
-      </section>
+      <Raccourcis elements={[
+        { vers: '/enseignante/planning', nombre: coursDuJour.length, libelle: 'Cours aujourd’hui', action: 'Voir mon planning', icone: <IconeCours /> },
+        { vers: '/enseignante/notifications?categorie=suivis', nombre: alertes.length, libelle: 'Suivis à traiter', action: 'Consulter les suivis', icone: <IconeSuivi /> },
+        { vers: '/enseignante/messages?onglet=eleves', nombre: nonLuesDe('messages'), libelle: 'Messages non lus', action: 'Ouvrir ma messagerie', icone: <IconeMessage /> }
+      ]} />
 
       <section className="section">
         <h2 className="etiquette">Cours du jour</h2>
         <ul className="liste">
-          {([['10:00', 'Khadija', 'Révision · Juz ‘Amma', true], ['14:30', 'Imane', 'Reporté au lundi 14', false], ['18:00', 'Nour', 'Apprentissage · Al-Insan', true]] as const).map(([h, n, d, meet]) => (
+          {coursDuJour.map(([h, n, d, meet]) => (
             <li key={h} style={{ display: 'flex', alignItems: 'center', gap: 14 }}>
               <span style={{ width: 54, fontFamily: 'var(--titre)', fontSize: 20, fontWeight: 600 }}>{h}</span>
               <span style={{ flex: 1 }}>{n}<span className="discret" style={{ display: 'block', fontSize: 12 }}>{d}</span></span>

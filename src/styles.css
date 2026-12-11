@@ -139,3 +139,21 @@ button:focus-visible, a:focus-visible, input:focus-visible, textarea:focus-visib
 .etat { padding: 4px 10px; border-radius: 12px; font-size: 12.5px; white-space: nowrap; }
 
 @media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
+
+/* Raccourcis de l’espace enseignante */
+.raccourcis {
+  display: flex; gap: 10px; margin: 20px -24px 0; padding: 0 24px 2px;
+  overflow-x: auto; scroll-snap-type: x mandatory; scroll-padding-inline: 24px;
+  overscroll-behavior-x: contain; scrollbar-width: none; -webkit-overflow-scrolling: touch;
+}
+.raccourcis::-webkit-scrollbar { display: none; }
+.raccourci {
+  flex: 0 0 68%; scroll-snap-align: start; display: block;
+  background: #F7E4C9; border-radius: 6px; padding: 16px 16px 18px;
+  text-decoration: none; color: inherit; transition: background 160ms ease;
+}
+.raccourci:active { background: #F1DABB; }
+@media (hover: hover) { .raccourci:hover { background: #F3DDBF; } }
+@media (min-width: 640px) {
+  .raccourcis { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); overflow: visible; margin: 20px 0 0; padding: 0; }
+}
