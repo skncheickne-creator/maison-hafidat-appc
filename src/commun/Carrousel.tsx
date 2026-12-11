@@ -6,7 +6,7 @@ export type Diapo =
 
 // Carrousel « premium » partagé par les espaces élève et enseignante :
 // panneau bordeaux à gauche (rappel, objectif, annonce), photo à droite qui change en fondu.
-// Avance seul toutes les 8 secondes ; flèche, points ou glissement du doigt pour naviguer.
+// Avance seul toutes les 8 secondes ; points ou glissement du doigt pour naviguer.
 export default function Carrousel({ diapos, images }: { diapos: Diapo[]; images: string[] }) {
   const [d, setD] = useState(0)
   const [pause, setPause] = useState(false)
@@ -33,7 +33,7 @@ export default function Carrousel({ diapos, images }: { diapos: Diapo[]; images:
       }}
       onPointerCancel={() => { depart.current = null; setPause(false) }}>
       <div style={{ display: 'grid', gridTemplateColumns: '58fr 42fr', minHeight: 318, borderRadius: 18, overflow: 'hidden', background: 'var(--bordeaux)', touchAction: 'pan-y' }}>
-        <div style={{ padding: '22px 16px 14px 20px', display: 'flex', flexDirection: 'column', color: 'var(--beige)', minWidth: 0 }}>
+        <div style={{ padding: '22px 16px 22px 20px', display: 'flex', flexDirection: 'column', color: 'var(--beige)', minWidth: 0 }}>
           <div key={d} aria-live="polite" style={{ flex: 1, display: 'flex', flexDirection: 'column', justifyContent: 'center', gap: 8, animation: 'apparition 450ms ease-out' }}>
             {diapo.type === 'texte-sacre' ? (
               <>
@@ -49,10 +49,6 @@ export default function Carrousel({ diapos, images }: { diapos: Diapo[]; images:
               </>
             )}
           </div>
-          <button type="button" onClick={() => aller(d + 1)} aria-label="Élément suivant"
-            style={{ alignSelf: 'flex-end', marginTop: 10, width: 40, height: 40, flexShrink: 0, borderRadius: 20, border: 0, background: '#FFF8EE', color: 'var(--encre)', display: 'flex', alignItems: 'center', justifyContent: 'center', boxShadow: '0 2px 8px rgba(0,0,0,0.12)' }}>
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6" /></svg>
-          </button>
         </div>
         <div style={{ position: 'relative' }}>
           {toutesImages.map((src) => (
