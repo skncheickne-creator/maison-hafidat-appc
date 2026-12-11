@@ -20,6 +20,10 @@
 
 * { box-sizing: border-box; }
 html, body, #root { margin: 0; min-height: 100%; }
+/* Empêche toute la page de glisser de gauche à droite */
+html, body { overflow-x: hidden; overscroll-behavior-x: none; width: 100%; }
+#root { overflow-x: clip; }
+img, svg { max-width: 100%; }
 body {
   background: var(--beige);
   color: var(--encre);
@@ -41,6 +45,7 @@ button:focus-visible, a:focus-visible, input:focus-visible, textarea:focus-visib
   min-height: 100dvh;
   padding: calc(env(safe-area-inset-top) + 20px) 24px calc(var(--barre) + env(safe-area-inset-bottom) + 28px);
   animation: apparition 260ms ease-out;
+  overflow-x: clip;
 }
 @keyframes apparition { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
 
@@ -83,7 +88,8 @@ button:focus-visible, a:focus-visible, input:focus-visible, textarea:focus-visib
 .champ { display: flex; flex-direction: column; gap: 6px; font-size: 12.5px; color: var(--encre-douce); }
 .champ input, .champ textarea {
   border: 1px solid var(--sable-fonce); border-radius: 12px; background: var(--beige-clair);
-  padding: 0 14px; height: 48px; font: 15px var(--texte); color: var(--encre);
+  padding: 0 14px; height: 48px; font: 16px var(--texte); color: var(--encre); /* 16 px minimum : évite le zoom automatique de l’iPhone */
+  width: 100%; max-width: 100%;
 }
 .champ textarea { height: auto; padding: 12px 14px; line-height: 1.5; resize: none; }
 

@@ -107,9 +107,9 @@ export default function Accueil() {
           <h2 className="etiquette">Nouvelles ressources</h2>
           <Link to="/eleve/ressources" style={{ fontSize: 12.5 }}>Tout voir</Link>
         </div>
-        <div style={{ display: 'flex', gap: 12, overflowX: 'auto', paddingBottom: 4, marginRight: -24 }}>
+        <div style={{ display: 'flex', gap: 12, overflowX: 'auto', paddingBottom: 4, margin: '0 -24px', padding: '0 24px 4px', scrollSnapType: 'x mandatory', overscrollBehaviorX: 'contain' }}>
           {ressources.slice(0, 3).map((r) => (
-            <div key={r.titre} style={{ width: 128, flexShrink: 0 }}>
+            <div key={r.titre} style={{ width: 128, flexShrink: 0, scrollSnapAlign: 'start' }}>
               <div style={{ height: 168, borderRadius: 10, background: r.fond, padding: 14, display: 'flex', alignItems: 'flex-end' }}>
                 <p style={{ margin: 0, fontFamily: 'var(--titre)', fontSize: 17, fontWeight: 600, lineHeight: 1.1, color: r.encre }}>{r.titre}</p>
               </div>
