@@ -2,6 +2,7 @@ import { Link } from 'react-router-dom'
 import Carrousel, { photos, type Diapo } from '../commun/Carrousel'
 import ClocheNotifs from '../commun/Cloche'
 import Raccourcis, { IconeCours, IconeMessage, IconeSuivi } from './Raccourcis'
+import CoursDuJour, { type Cours } from './CoursDuJour'
 import { versets } from '../donnees/demo'
 import { useNotifications } from '../commun/Notifications'
 import { categoriesEnseignante, notifsEnseignante } from '../donnees/notifications'
@@ -26,7 +27,17 @@ const diapos: Diapo[] = [
   { type: 'info', titre: 'Support Maison Hafidat', texte: 'Lundi 17 h · une heure pour vos questions' }
 ]
 
-const coursDuJour = [['10:00', 'Khadija', 'Révision · Juz ‘Amma', true], ['14:30', 'Imane', 'Reporté au lundi 14', false], ['18:00', 'Nour', 'Apprentissage · Al-Insan', true]] as const
+// Planning fictif : cours d’aujourd’hui et des jours suivants (dates relatives à aujourd’hui).
+const jour = (decalage: number) => { const d = new Date(); d.setDate(d.getDate() + decalage); return d }
+const prochainLundi = (() => { const d = new Date(); d.setDate(d.getDate() + ((8 - d.getDay()) % 7 || 7)); return d })()
+const planning: Cours[] = [
+  { id: 'c1', date: jour(0), heure: '10:00', dureeMin: 60, eleve: 'Khadija', detail: 'Révision · Juz ‘Amma', statut: 'prevu', meet: 'https://meet.google.com/' },
+  { id: 'c2', date: jour(0), heure: '14:30', dureeMin: 60, eleve: 'Imane', detail: 'Reporté au lundi', statut: 'reporte' },
+  { id: 'c3', date: jour(0), heure: '18:00', dureeMin: 60, eleve: 'Nour', detail: 'Apprentissage · Al-Insân', statut: 'prevu', meet: 'https://meet.google.com/' },
+  { id: 'c4', date: prochainLundi, heure: '14:30', dureeMin: 60, eleve: 'Imane', detail: 'Révision · cours reporté', statut: 'prevu', meet: 'https://meet.google.com/' },
+  { id: 'c5', date: prochainLundi, heure: '18:00', dureeMin: 60, eleve: 'Maryam', detail: 'Apprentissage · Al-Qalam', statut: 'prevu', meet: 'https://meet.google.com/' }
+]
+const coursDuJour = planning.filter((c) => c.date.toDateString() === new Date().toDateString())
 
 const alertesInitiales = [
   { id: 'e-s1', eleve: 'Maryam', date: '9 décembre' },
@@ -67,18 +78,7 @@ export default function Aujourdhui() {
         { vers: '/enseignante/messages?onglet=eleves', nombre: nonLuesDe('messages'), libelle: 'Messages non lus', action: 'Ouvrir ma messagerie', icone: <IconeMessage /> }
       ]} />
 
-      <section className="section">
-        <h2 className="etiquette">Cours du jour</h2>
-        <ul className="liste">
-          {coursDuJour.map(([h, n, d, meet]) => (
-            <li key={h} style={{ display: 'flex', alignItems: 'center', gap: 14 }}>
-              <span style={{ width: 54, fontFamily: 'var(--titre)', fontSize: 20, fontWeight: 600 }}>{h}</span>
-              <span style={{ flex: 1 }}>{n}<span className="discret" style={{ display: 'block', fontSize: 12 }}>{d}</span></span>
-              {meet ? <a className="bouton-contour" href="https://meet.google.com/" target="_blank" rel="noreferrer">Meet</a> : <span className="discret" style={{ fontSize: 12 }}>reporté</span>}
-            </li>
-          ))}
-        </ul>
-      </section>
+      <CoursDuJour cours={planning} lienPlanning="/enseignante/planning" />
 
       <section className="section">
         <h2 className="etiquette">Élèves qui ont besoin de vous</h2>
