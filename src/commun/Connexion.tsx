@@ -27,7 +27,7 @@ export default function Connexion() {
 
   return (
     <div style={{ maxWidth: 560, margin: '0 auto', minHeight: '100dvh', display: 'flex', flexDirection: 'column', background: 'var(--beige)' }}>
-      <div style={{ position: 'relative', height: '46dvh', minHeight: 330, flexShrink: 0, overflow: 'hidden' }}>
+      <div style={{ position: 'relative', height: '42dvh', minHeight: 310, flexShrink: 0, overflow: 'hidden' }}>
         {photosConnexion.map((ph, n) => (
           <img key={ph.src} src={ph.src} alt="" style={{
             position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover', objectPosition: ph.position,
@@ -36,19 +36,17 @@ export default function Connexion() {
             opacity: n === photo ? 1 : 0, transition: 'opacity 1400ms ease-in-out',
           }} />
         ))}
-        <div aria-hidden="true" style={{ position: 'absolute', inset: '0 0 auto 0', height: 150, background: 'linear-gradient(to bottom, rgba(30,18,12,0.38), rgba(30,18,12,0))' }} />
-        <div style={{ position: 'absolute', left: 26, top: 'calc(env(safe-area-inset-top) + 14px)', display: 'flex', alignItems: 'center', gap: 14 }}>
-          <span aria-hidden="true" style={{ width: 52, height: 52, borderRadius: '50%', background: '#FCF5EF', display: 'flex', alignItems: 'center', justifyContent: 'center', boxShadow: '0 1px 3px rgba(0,0,0,0.18)', flexShrink: 0 }}>
-            <img src="/images/logo-embleme.png" alt="" style={{ height: 40, width: 'auto', marginTop: -3 }} />
-          </span>
-          <span style={{ fontFamily: 'var(--titre)', fontSize: 32, fontWeight: 500, color: '#FFFAF2', textShadow: '0 1px 8px rgba(0,0,0,0.35)' }}>Maison Hafidat</span>
+        <div aria-hidden="true" style={{ position: 'absolute', inset: '0 0 auto 0', height: 110, background: 'linear-gradient(to bottom, rgba(30,18,12,0.3), rgba(30,18,12,0))' }} />
+        <div style={{ position: 'absolute', left: 14, top: 'calc(env(safe-area-inset-top) + 8px)', display: 'flex', alignItems: 'center', gap: 8 }}>
+          <img src="/images/logo-embleme-clair.png" alt="" aria-hidden="true" style={{ height: 46, filter: "drop-shadow(0 1px 3px rgba(0,0,0,0.3))", width: 'auto' }} />
+          <span style={{ fontFamily: 'var(--titre)', fontSize: 18, fontWeight: 500, letterSpacing: '0.01em', color: '#FFFAF2', textShadow: '0 1px 6px rgba(0,0,0,0.35)' }}>Maison Hafidat</span>
         </div>
       </div>
 
       <div style={{ padding: '0 26px calc(env(safe-area-inset-bottom) + 28px)', display: 'flex', flexDirection: 'column', gap: 22, marginTop: -18, position: 'relative' }}>
         <figure key={i} style={{ margin: 0, display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 8, textAlign: 'center', borderBottom: '1px solid var(--sable)', paddingBottom: 20, animation: 'apparition 400ms ease-out' }}>
-          <p className="verset-ar" lang="ar" style={{ fontSize: 26, color: 'var(--bordeaux)', textAlign: 'center' }}>{v.arabe}</p>
-          <p className="verset-fr" style={{ fontSize: 19 }}>{v.traduction}</p>
+          <p className="verset-ar" lang="ar" style={{ fontSize: 24, color: 'var(--bordeaux)', textAlign: 'center', lineHeight: 1.6 }}>{v.arabe}</p>
+          <p className="verset-fr" style={{ fontSize: 18 }}>{v.traduction}</p>
           <figcaption className="verset-ref discret" style={{ letterSpacing: '0.2em' }}>{v.reference}</figcaption>
         </figure>
 
