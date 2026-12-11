@@ -22,10 +22,8 @@ export default function Connexion() {
           maskImage: 'linear-gradient(to bottom, #000 0%, #000 68%, transparent 100%)',
         }} />
         <div style={{ position: 'absolute', left: 26, top: 'calc(env(safe-area-inset-top) + 14px)', display: 'flex', alignItems: 'center', gap: 14 }}>
-          <span aria-hidden="true" style={{ width: 50, height: 50, borderRadius: '50%', background: 'var(--bordeaux)', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', color: 'var(--beige)', boxShadow: '0 1px 3px rgba(0,0,0,0.18)' }}>
-            <svg width="16" height="12" viewBox="0 0 16 12" fill="none" stroke="currentColor" strokeWidth="1.1" strokeLinejoin="round"><path d="M8 2.2C6.4 1 4 .8 1 1.2v9c3-.4 5.4-.2 7 1 1.6-1.2 4-1.4 7-1v-9C12 .8 9.6 1 8 2.2Zm0 0v9" /></svg>
-            <span style={{ fontFamily: 'var(--titre)', fontSize: 7.5, lineHeight: 1.05, letterSpacing: '0.04em', fontWeight: 600, textAlign: 'center', marginTop: 2 }}>MAISON<br />HAFIDAT</span>
-            <span style={{ width: 24, height: 0.5, background: '#B48F68', marginTop: 2 }} />
+          <span aria-hidden="true" style={{ width: 52, height: 52, borderRadius: '50%', background: '#FCF5EF', display: 'flex', alignItems: 'center', justifyContent: 'center', boxShadow: '0 1px 3px rgba(0,0,0,0.18)', flexShrink: 0 }}>
+            <img src="/images/logo-embleme.png" alt="" style={{ height: 40, width: 'auto', marginTop: -3 }} />
           </span>
           <span style={{ fontFamily: 'var(--titre)', fontSize: 32, fontWeight: 500, color: '#FFFAF2', textShadow: '0 1px 6px rgba(0,0,0,0.25)' }}>Maison Hafidat</span>
         </div>
