@@ -28,6 +28,9 @@ export default function AAccompagner({ eleves, lienTout }: { eleves: EleveAAccom
           <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden="true"><path d="M7 17L17 7M9 7h8v8" /></svg>
         </Link>
       </div>
+      {eleves.length > 0 && (
+        <p className="discret" style={{ margin: '4px 0 0', fontSize: 14 }}>Ces élèves nécessitent une attention particulière.</p>
+      )}
 
       {eleves.length === 0 ? (
         <p className="discret" style={{ margin: '16px 0 0', fontFamily: 'var(--titre)', fontStyle: 'italic', fontSize: 18 }}>Toutes vos élèves sont à jour, alhamdoulillah.</p>
