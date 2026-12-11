@@ -12,6 +12,8 @@ import MonCoran from './eleve/MonCoran'
 import { Messages, Profil, Ressources } from './eleve/Autres'
 import Aujourdhui from './enseignante/Aujourdhui'
 import VueEnsemble from './admin/VueEnsemble'
+import Notifications from './commun/Notifications'
+import { categoriesEleve, categoriesEnseignante, notifsEleve, notifsEnseignante } from './donnees/notifications'
 
 registerSW({ immediate: true })
 
@@ -66,6 +68,7 @@ createRoot(document.getElementById('root')!).render(
           <Route path="ressources" element={<Ressources />} />
           <Route path="messages" element={<Messages />} />
           <Route path="profil" element={<Profil />} />
+          <Route path="notifications" element={<Notifications espace="eleve" categories={categoriesEleve} initiales={notifsEleve} retour="/eleve" />} />
         </Route>
         <Route path="/eleve/suivi" element={<><Demo /><Suivi /></>} />
         <Route path="/enseignante" element={<EspaceEnseignante />}>
@@ -73,6 +76,7 @@ createRoot(document.getElementById('root')!).render(
           <Route path="eleves" element={<Bientot phase={2} />} />
           <Route path="planning" element={<Bientot phase={3} />} />
           <Route path="messages" element={<Bientot phase={3} />} />
+          <Route path="notifications" element={<Notifications espace="enseignante" categories={categoriesEnseignante} initiales={notifsEnseignante} retour="/enseignante" />} />
         </Route>
         <Route path="/admin" element={<VueEnsemble />} />
         <Route path="*" element={<Navigate to="/" replace />} />

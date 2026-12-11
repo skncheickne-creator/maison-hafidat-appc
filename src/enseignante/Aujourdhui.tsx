@@ -1,8 +1,9 @@
-import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import Carrousel, { type Diapo } from '../commun/Carrousel'
 import { Cloche } from '../commun/Icones'
 import { versets } from '../donnees/demo'
+import { useNotifications } from '../commun/Notifications'
+import { notifsEnseignante } from '../donnees/notifications'
 
 const jourLong = () => {
   const s = new Date().toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' })
@@ -24,8 +25,8 @@ const diapos: Diapo[] = [
 ]
 
 const alertesInitiales = [
-  { id: 1, eleve: 'Maryam', date: '9 décembre' },
-  { id: 2, eleve: 'Safiya', date: '10 décembre' }
+  { id: 'e-s1', eleve: 'Maryam', date: '9 décembre' },
+  { id: 'e-s2', eleve: 'Safiya', date: '10 décembre' }
 ]
 
 const AvatarMoualima = () => (
@@ -38,7 +39,9 @@ const AvatarMoualima = () => (
 )
 
 export default function Aujourdhui() {
-  const [alertes, setAlertes] = useState(alertesInitiales)
+  const { notifs, nonLues, marquer } = useNotifications('enseignante', notifsEnseignante)
+  const nonLuesDe = (c: string) => notifs.filter((x) => x.categorie === c && !x.lue).length
+  const alertes = alertesInitiales.filter((a) => !notifs.find((x) => x.id === a.id)?.lue)
 
   return (
     <div className="ecran">
@@ -48,10 +51,10 @@ export default function Aujourdhui() {
           <p style={{ margin: 0, fontFamily: 'var(--titre)', fontSize: 25, fontWeight: 600, lineHeight: 1.1 }}>As salam aleyki Amina</p>
           <p className="discret" style={{ margin: '2px 0 0', fontSize: 12 }}>{jourLong()}</p>
         </div>
-        <button type="button" aria-label="Notifications, 3 non lues" style={{ position: 'relative', width: 44, height: 44, borderRadius: 22, border: '1px solid #E0C9AA', background: 'transparent', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--encre)' }}>
+        <Link to="/enseignante/notifications" aria-label={`Notifications, ${nonLues} non lues`} style={{ position: 'relative', width: 44, height: 44, borderRadius: 22, border: '1px solid #E0C9AA', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--encre)' }}>
           <Cloche />
-          <span style={{ position: 'absolute', top: 9, right: 10, width: 8, height: 8, borderRadius: 4, background: 'var(--bordeaux)' }} />
-        </button>
+          {nonLues > 0 && <span style={{ position: 'absolute', top: -2, right: -2, minWidth: 18, height: 18, padding: '0 5px', borderRadius: 9, background: 'var(--bordeaux)', color: 'var(--beige)', fontSize: 10.5, fontWeight: 700, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>{nonLues}</span>}
+        </Link>
       </header>
 
       <Carrousel diapos={diapos} image="/images/enseignante.jpg" position="50% 62%" />
@@ -63,11 +66,11 @@ export default function Aujourdhui() {
           <h2 className="titre-section" style={{ position: 'absolute', left: 20, bottom: 12 }}>Ma journée</h2>
         </div>
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', padding: '14px 8px 16px' }}>
-          {[['3', 'cours'], [String(alertes.length), alertes.length > 1 ? 'suivis à traiter' : 'suivi à traiter'], ['4', 'messages']].map(([n, l], k) => (
-            <div key={l} style={{ textAlign: 'center', borderLeft: k ? '1px solid rgba(255,240,220,0.3)' : 'none', padding: '0 6px' }}>
+          {([['cours', 'cours', nonLuesDe('cours')], ['suivis', alertes.length > 1 ? 'suivis à traiter' : 'suivi à traiter', alertes.length], ['messages', 'messages', nonLuesDe('messages')]] as const).map(([cle, l, n], k) => (
+            <Link key={cle} to={`/enseignante/notifications?categorie=${cle}`} style={{ textAlign: 'center', borderLeft: k ? '1px solid rgba(255,240,220,0.3)' : 'none', padding: '0 6px', color: 'var(--beige)', textDecoration: 'none' }}>
               <p style={{ margin: 0, fontFamily: 'var(--titre)', fontSize: 32, fontWeight: 600, lineHeight: 1 }}>{n}</p>
               <p style={{ margin: '4px 0 0', fontSize: 12, color: '#F0DCC2' }}>{l}</p>
-            </div>
+            </Link>
           ))}
         </div>
       </section>
@@ -83,7 +86,7 @@ export default function Aujourdhui() {
                 <p style={{ margin: 0, fontSize: 15 }}>{a.eleve} n’a pas renseigné son suivi quotidien du {a.date}.</p>
                 <div style={{ display: 'flex', gap: 8, marginTop: 10, flexWrap: 'wrap' }}>
                   <Link to="/enseignante/messages" className="bouton-contour">Écrire à {a.eleve}</Link>
-                  <button type="button" className="bouton" style={{ height: 44, fontSize: 13 }} onClick={() => setAlertes(alertes.filter((x) => x.id !== a.id))}>Suivi effectué</button>
+                  <button type="button" className="bouton" style={{ height: 44, fontSize: 13 }} onClick={() => marquer([a.id])}>Suivi effectué</button>
                 </div>
               </div>
             ))}
