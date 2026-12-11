@@ -5,20 +5,26 @@ export type Verset = { arabe: string; traduction: string; reference: string }
 
 // Textes vérifiés sur quran.com (texte uthmani, traduction de Muhammad Hamidullah).
 // 54:17 : la coquille « médiation » de la source est corrigée en « méditation ».
+// 20:114 (fin du verset) : « Accroît » de la source est corrigé en « Accrois » (impératif).
 export const versets: Verset[] = [
   {
+    arabe: 'وَقُل رَّبِّ زِدْنِى عِلْمًا',
+    traduction: '« Et dis : Mon Seigneur ! Accrois mon savoir ! »',
+    reference: 'Sourate Tâ-Hâ · 20:114'
+  },
+  {
     arabe: 'وَلَقَدْ يَسَّرْنَا ٱلْقُرْءَانَ لِلذِّكْرِ فَهَلْ مِن مُّدَّكِرٍ',
-    traduction: '« En effet, Nous avons rendu le Coran facile pour la méditation. Y a-t-il quelqu’un pour réfléchir ? »',
+    traduction: '« En effet, Nous avons rendu le Coran facile pour la méditation. Y a-t-il quelqu’un pour réfléchir ? »',
     reference: 'Sourate Al-Qamar · 54:17'
   },
   {
     arabe: 'وَرَتِّلِ ٱلْقُرْءَانَ تَرْتِيلًا',
-    traduction: '« Et récite le Coran, lentement et clairement. »',
+    traduction: '« Et récite le Coran, lentement et clairement. »',
     reference: 'Sourate Al-Muzzammil · 73:4'
   },
   {
     arabe: 'إِنَّ مَعَ ٱلْعُسْرِ يُسْرًا',
-    traduction: '« A côté de la difficulté, est certes, une facilité ! »',
+    traduction: '« A côté de la difficulté, est certes, une facilité ! »',
     reference: 'Sourate Ash-Sharh · 94:6'
   }
 ]

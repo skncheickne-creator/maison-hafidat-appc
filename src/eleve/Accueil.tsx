@@ -33,7 +33,7 @@ export default function Accueil() {
         <ClocheNotifs notifs={notifs} categories={categoriesEleve} marquer={marquer} archiver={archiver} supprimer={supprimer} lienTout="/eleve/notifications" />
       </header>
 
-      <Carrousel diapos={diapos} image="/images/ambiance.jpg" position="70% 50%" />
+      <Carrousel diapos={diapos} images={['/images/ambiance.jpg', '/images/rideau.jpg', '/images/enseignante.jpg']} />
 
       <Link to="/eleve/suivi" style={{ display: 'block', marginTop: 18, padding: '18px 20px', background: 'var(--bordeaux)', borderRadius: 18, color: 'var(--beige)', textDecoration: 'none' }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline' }}>

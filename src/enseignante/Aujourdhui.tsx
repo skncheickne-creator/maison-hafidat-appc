@@ -16,8 +16,9 @@ const diapos: Diapo[] = [
   {
     type: 'texte-sacre',
     arabe: 'خَيْرُكُمْ مَنْ تَعَلَّمَ الْقُرْآنَ وَعَلَّمَهُ',
-    traduction: '« Le meilleur d’entre vous est celui qui apprend le Coran et l’enseigne. »',
-    reference: 'Rapporté par Al-Bukhari · n° 5027'
+    traduction: '« Le meilleur d’entre vous est celui qui apprend le Coran et l’enseigne. »',
+    reference: 'Rapporté par Al-Bukhari · n°\u00a05027',
+    etiquette: 'Le hadith du jour'
   },
   { type: 'info', titre: 'Rendez-vous de l’équipe', texte: 'Jeudi 10 h · tajweed et réunion Maison Hafidat' },
   ...versets.map((v) => ({ type: 'texte-sacre' as const, ...v })),
@@ -55,7 +56,7 @@ export default function Aujourdhui() {
         <ClocheNotifs notifs={notifs} categories={categoriesEnseignante} marquer={marquer} archiver={archiver} supprimer={supprimer} lienTout="/enseignante/notifications" />
       </header>
 
-      <Carrousel diapos={diapos} image="/images/enseignante.jpg" position="50% 62%" />
+      <Carrousel diapos={diapos} images={['/images/enseignante.jpg', '/images/rideau.jpg', '/images/ambiance.jpg']} />
 
       <section style={{ marginTop: 18, borderRadius: 18, overflow: 'hidden', background: 'var(--bordeaux)', color: 'var(--beige)' }}>
         <div style={{ position: 'relative', height: 84 }}>
