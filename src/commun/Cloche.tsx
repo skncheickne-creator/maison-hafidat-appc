@@ -1,13 +1,16 @@
 import { useEffect, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { Cloche as IconeCloche } from './Icones'
+import LigneGlissable, { IconeArchive, IconeCorbeille } from './LigneGlissable'
 import { quand, type Categorie, type NotifVue } from './Notifications'
 
 // Cloche de l’en-tête : un toucher déroule le panneau des notifications, classées par catégorie.
-export default function Cloche({ notifs, categories, marquer, lienTout }: {
+export default function Cloche({ notifs, categories, marquer, archiver, supprimer, lienTout }: {
   notifs: NotifVue[]
   categories: Categorie[]
   marquer: (ids: string[]) => void
+  archiver: (ids: string[]) => void
+  supprimer: (ids: string[]) => void
   lienTout: string
 }) {
   const [ouvert, setOuvert] = useState(false)
@@ -54,7 +57,7 @@ export default function Cloche({ notifs, categories, marquer, lienTout }: {
                     </h3>
                     <ul className="liste">
                       {items.map((x) => (
-                        <li key={x.id} style={{ padding: '10px 0' }}>
+                        <LigneGlissable key={x.id} actions={[{ libelle: 'Archiver', couleur: '#8A5A3C', icone: <IconeArchive />, faire: () => archiver([x.id]) }, { libelle: 'Supprimer', couleur: '#B3261E', icone: <IconeCorbeille />, faire: () => supprimer([x.id]) }]}>
                           <p style={{ margin: 0, fontSize: 14.5, fontWeight: 700 }}>{x.titre}</p>
                           {x.detail && <p className="discret" style={{ margin: '2px 0 0', fontSize: 13 }}>{x.detail}</p>}
                           <div style={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: '4px 14px', marginTop: 6, whiteSpace: 'nowrap' }}>
@@ -62,7 +65,7 @@ export default function Cloche({ notifs, categories, marquer, lienTout }: {
                             {x.lien && <button type="button" onClick={() => { marquer([x.id]); setOuvert(false); naviguer(x.lien!) }} style={{ background: 'none', border: 0, padding: 0, color: 'var(--bordeaux)', fontWeight: 700, fontSize: 13 }}>{x.action ?? 'Ouvrir'}</button>}
                             <button type="button" onClick={() => marquer([x.id])} style={{ background: 'none', border: 0, padding: 0, color: x.libelleLu ? 'var(--encre)' : 'var(--discret)', fontWeight: x.libelleLu ? 700 : 400, fontSize: 12.5 }}>{x.libelleLu ?? 'Marquer comme lue'}</button>
                           </div>
-                        </li>
+                        </LigneGlissable>
                       ))}
                     </ul>
                   </section>

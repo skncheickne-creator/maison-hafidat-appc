@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { Retour } from './Icones'
+import LigneGlissable, { IconeArchive, IconeCorbeille, IconeRemettre } from './LigneGlissable'
 
 export type Notif = {
   id: string
@@ -77,14 +78,6 @@ const restant = (ms: number) => {
   return h >= 24 ? `${Math.round(h / 24)} j` : `${h} h`
 }
 
-const IconeArchive = () => (
-  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="5" rx="1" /><path d="M5 9v10h14V9M10 13h4" /></svg>
-)
-const IconeCorbeille = () => (
-  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3" /></svg>
-)
-const boutonIcone = { width: 40, height: 40, borderRadius: 20, border: '1px solid var(--sable)', background: 'transparent', color: 'var(--encre-douce)', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 } as const
-
 export default function Notifications({ espace, categories, initiales, retour }: { espace: string; categories: Categorie[]; initiales: Notif[]; retour: string }) {
   const [params, setParams] = useSearchParams()
   const naviguer = useNavigate()
@@ -123,8 +116,8 @@ export default function Notifications({ espace, categories, initiales, retour }:
 
       <p className="discret" style={{ margin: '12px 0 0', fontSize: 12.5, lineHeight: 1.45 }}>
         {enArchives
-          ? 'Les notifications archivées sont gardées ici jusqu’à ce que vous les supprimiez.'
-          : 'Sans action de votre part, une notification s’efface automatiquement au bout de 2 jours. Archivez-la pour la garder.'}
+          ? 'Les notifications archivées sont gardées ici jusqu’à ce que vous les supprimiez. Glissez vers la gauche pour les remettre ou les supprimer.'
+          : 'Glissez une notification vers la gauche pour l’archiver ou la supprimer. Sans action de votre part, elle s’efface automatiquement au bout de 2 jours.'}
       </p>
 
       {liste.length === 0 && (
@@ -143,7 +136,10 @@ export default function Notifications({ espace, categories, initiales, retour }:
             </h2>
             <ul className="liste">
               {items.map((x) => (
-                <li key={x.id} style={{ display: 'flex', gap: 10, alignItems: 'flex-start' }}>
+                <LigneGlissable key={x.id} actions={x.archivee
+                  ? [{ libelle: 'Remettre', couleur: '#5E6B3A', icone: <IconeRemettre />, faire: () => desarchiver([x.id]) }, { libelle: 'Supprimer', couleur: '#B3261E', icone: <IconeCorbeille />, faire: () => supprimer([x.id]) }]
+                  : [{ libelle: 'Archiver', couleur: '#8A5A3C', icone: <IconeArchive />, faire: () => archiver([x.id]) }, { libelle: 'Supprimer', couleur: '#B3261E', icone: <IconeCorbeille />, faire: () => supprimer([x.id]) }]}>
+                  <div style={{ display: 'flex', gap: 10, alignItems: 'flex-start' }}>
                   <span aria-label={x.lue ? 'Lue' : 'Non lue'} style={{ marginTop: 7, width: 8, height: 8, borderRadius: 4, flexShrink: 0, background: x.lue ? 'transparent' : 'var(--bordeaux)', border: x.lue ? '1px solid var(--sable-fonce)' : 'none' }} />
                   <div style={{ flex: 1, minWidth: 0 }}>
                     <p style={{ margin: 0, fontSize: 15, fontWeight: x.lue ? 400 : 700, opacity: x.lue ? 0.75 : 1 }}>{x.titre}</p>
@@ -159,15 +155,8 @@ export default function Notifications({ espace, categories, initiales, retour }:
                     </div>
                     {!x.archivee && <p className="discret" style={{ margin: '4px 0 0', fontSize: 11.5 }}>S’efface dans {restant(x.expireDans)}</p>}
                   </div>
-                  <div style={{ display: 'flex', gap: 6 }}>
-                    {x.archivee ? (
-                      <button type="button" style={boutonIcone} aria-label="Remettre dans les notifications" title="Remettre dans les notifications" onClick={() => desarchiver([x.id])}><Retour taille={18} /></button>
-                    ) : (
-                      <button type="button" style={boutonIcone} aria-label="Archiver" title="Archiver" onClick={() => archiver([x.id])}><IconeArchive /></button>
-                    )}
-                    <button type="button" style={boutonIcone} aria-label="Supprimer" title="Supprimer" onClick={() => supprimer([x.id])}><IconeCorbeille /></button>
                   </div>
-                </li>
+                </LigneGlissable>
               ))}
             </ul>
           </section>

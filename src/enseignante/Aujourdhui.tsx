@@ -39,7 +39,7 @@ const AvatarMoualima = () => (
 )
 
 export default function Aujourdhui() {
-  const { notifs, archivees, marquer } = useNotifications('enseignante', notifsEnseignante)
+  const { notifs, archivees, marquer, archiver, supprimer } = useNotifications('enseignante', notifsEnseignante)
   const nonLuesDe = (c: string) => notifs.filter((x) => x.categorie === c && !x.lue).length
   // Un suivi reste « à traiter » tant qu’il n’est pas marqué « Suivi effectué » (même archivé) ; supprimé, il disparaît.
   const alertes = alertesInitiales.filter((a) => [...notifs, ...archivees].some((x) => x.id === a.id && !x.lue))
@@ -52,7 +52,7 @@ export default function Aujourdhui() {
           <p style={{ margin: 0, fontFamily: 'var(--titre)', fontSize: 25, fontWeight: 600, lineHeight: 1.1 }}>As salam aleyki Amina</p>
           <p className="discret" style={{ margin: '2px 0 0', fontSize: 12 }}>{jourLong()}</p>
         </div>
-        <ClocheNotifs notifs={notifs} categories={categoriesEnseignante} marquer={marquer} lienTout="/enseignante/notifications" />
+        <ClocheNotifs notifs={notifs} categories={categoriesEnseignante} marquer={marquer} archiver={archiver} supprimer={supprimer} lienTout="/enseignante/notifications" />
       </header>
 
       <Carrousel diapos={diapos} image="/images/enseignante.jpg" position="50% 62%" />

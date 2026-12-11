@@ -20,7 +20,7 @@ const diapos: Diapo[] = [
 
 export default function Accueil() {
   const suivi = lireSuivi()
-  const { notifs, marquer } = useNotifications('eleve', notifsEleve)
+  const { notifs, marquer, archiver, supprimer } = useNotifications('eleve', notifsEleve)
 
   return (
     <div className="ecran">
@@ -30,7 +30,7 @@ export default function Accueil() {
           <p style={{ margin: 0, fontFamily: 'var(--titre)', fontSize: 25, fontWeight: 600, lineHeight: 1.1 }}>As salam aleyki {eleve.prenom}</p>
           <p style={{ margin: '2px 0 0', fontSize: 12 }} className="discret">{jourLong()}</p>
         </div>
-        <ClocheNotifs notifs={notifs} categories={categoriesEleve} marquer={marquer} lienTout="/eleve/notifications" />
+        <ClocheNotifs notifs={notifs} categories={categoriesEleve} marquer={marquer} archiver={archiver} supprimer={supprimer} lienTout="/eleve/notifications" />
       </header>
 
       <Carrousel diapos={diapos} image="/images/ambiance.jpg" position="70% 50%" />
