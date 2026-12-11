@@ -6,7 +6,6 @@ import { versets } from '../donnees/demo'
 const photosConnexion = [
   { src: '/images/connexion-voile.jpg', position: '66% 50%' },
   { src: '/images/connexion-patio.jpg', position: '58% 50%' },
-  { src: '/images/ambiance.jpg', position: '62% 50%' },
 ]
 
 export default function Connexion() {
