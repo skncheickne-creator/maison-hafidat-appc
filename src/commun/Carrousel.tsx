@@ -1,13 +1,27 @@
 import { useEffect, useRef, useState } from 'react'
 
+export type Photo = { src: string; position?: string }
+
+// Photos du carrousel (fournies par Maison Hafidat). « position » garde le sujet visible à droite du panneau.
+export const photos: Record<string, Photo> = {
+  arcadesOlivier: { src: '/images/carrousel/arcades-olivier.jpg', position: '58% 50%' },
+  olivierOmbre: { src: '/images/carrousel/olivier-ombre.jpg', position: '78% 50%' },
+  rideauArche: { src: '/images/carrousel/rideau-arche.jpg', position: '62% 50%' },
+  coranPupitre: { src: '/images/carrousel/coran-pupitre.jpg', position: '74% 50%' },
+  ombresArcades: { src: '/images/carrousel/ombres-arcades.jpg', position: '86% 50%' },
+  patioOlivier: { src: '/images/carrousel/patio-olivier.jpg', position: '50% 50%' },
+  olivierEtoffe: { src: '/images/carrousel/olivier-etoffe.jpg', position: '62% 50%' },
+  livresPlume: { src: '/images/carrousel/livres-plume.jpg', position: '42% 50%' }
+}
+
 export type Diapo =
-  | { type: 'texte-sacre'; arabe: string; traduction: string; reference: string; etiquette?: string; image?: string }
-  | { type: 'info'; titre: string; texte: string; image?: string }
+  | { type: 'texte-sacre'; arabe: string; traduction: string; reference: string; etiquette?: string }
+  | { type: 'info'; titre: string; texte: string }
 
 // Carrousel « premium » partagé par les espaces élève et enseignante :
-// panneau bordeaux à gauche (rappel, objectif, annonce), photo à droite qui change en fondu.
+// photo en plein cadre qui change en fondu, panneau bordeaux translucide à gauche (rappel, objectif, annonce).
 // Avance seul toutes les 8 secondes ; points ou glissement du doigt pour naviguer.
-export default function Carrousel({ diapos, images }: { diapos: Diapo[]; images: string[] }) {
+export default function Carrousel({ diapos, images }: { diapos: Diapo[]; images: Photo[] }) {
   const [d, setD] = useState(0)
   const [pause, setPause] = useState(false)
   const depart = useRef<number | null>(null)
@@ -20,9 +34,9 @@ export default function Carrousel({ diapos, images }: { diapos: Diapo[]; images:
     return () => clearInterval(t)
   }, [n, pause, d])
 
-  const imageDe = (k: number) => diapos[k].image ?? images[k % images.length]
+  const imageDe = (k: number) => images[k % images.length]
   const diapo = diapos[d]
-  const toutesImages = Array.from(new Set(diapos.map((_, k) => imageDe(k))))
+  const toutesImages = images.slice(0, Math.min(images.length, n))
 
   return (
     <section aria-roledescription="carrousel" aria-label="À la une" style={{ marginTop: 18 }}
@@ -32,8 +46,11 @@ export default function Carrousel({ diapos, images }: { diapos: Diapo[]; images:
         depart.current = null; setPause(false)
       }}
       onPointerCancel={() => { depart.current = null; setPause(false) }}>
-      <div style={{ display: 'grid', gridTemplateColumns: '58fr 42fr', minHeight: 318, borderRadius: 18, overflow: 'hidden', background: 'var(--bordeaux)', touchAction: 'pan-y' }}>
-        <div style={{ padding: '22px 16px 22px 20px', display: 'flex', flexDirection: 'column', color: 'var(--beige)', minWidth: 0 }}>
+      <div style={{ position: 'relative', display: 'flex', minHeight: 318, borderRadius: 18, overflow: 'hidden', background: 'var(--bordeaux)', touchAction: 'pan-y' }}>
+        {toutesImages.map((ph, k) => (
+          <img key={ph.src} src={ph.src} alt="" style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover', objectPosition: ph.position ?? '50% 50%', opacity: k === d % toutesImages.length ? 1 : 0, transform: k === d % toutesImages.length ? 'scale(1)' : 'scale(1.04)', transition: 'opacity 900ms ease, transform 1400ms ease' }} />
+        ))}
+        <div style={{ position: 'relative', width: '60%', padding: '22px 16px 22px 20px', display: 'flex', flexDirection: 'column', color: 'var(--beige)', minWidth: 0, background: 'rgba(110, 38, 51, 0.6)', backdropFilter: 'blur(6px)', WebkitBackdropFilter: 'blur(6px)' }}>
           <div key={d} aria-live="polite" style={{ flex: 1, display: 'flex', flexDirection: 'column', justifyContent: 'center', gap: 8, animation: 'apparition 450ms ease-out' }}>
             {diapo.type === 'texte-sacre' ? (
               <>
@@ -49,11 +66,6 @@ export default function Carrousel({ diapos, images }: { diapos: Diapo[]; images:
               </>
             )}
           </div>
-        </div>
-        <div style={{ position: 'relative' }}>
-          {toutesImages.map((src) => (
-            <img key={src} src={src} alt="" style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover', opacity: src === imageDe(d) ? 1 : 0, transform: src === imageDe(d) ? 'scale(1)' : 'scale(1.04)', transition: 'opacity 700ms ease, transform 1200ms ease' }} />
-          ))}
         </div>
       </div>
       <div style={{ display: 'flex', justifyContent: 'center', gap: 2, paddingTop: 6 }}>

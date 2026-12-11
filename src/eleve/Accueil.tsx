@@ -1,7 +1,7 @@
 import { Link } from 'react-router-dom'
 import { Avatar } from '../commun/Icones'
 import ClocheNotifs from '../commun/Cloche'
-import Carrousel, { type Diapo } from '../commun/Carrousel'
+import Carrousel, { photos, type Diapo } from '../commun/Carrousel'
 import { useNotifications } from '../commun/Notifications'
 import { categoriesEleve, notifsEleve } from '../donnees/notifications'
 import { devoirs, eleve, pointsATravailler, ressources, versets } from '../donnees/demo'
@@ -33,7 +33,7 @@ export default function Accueil() {
         <ClocheNotifs notifs={notifs} categories={categoriesEleve} marquer={marquer} archiver={archiver} supprimer={supprimer} lienTout="/eleve/notifications" />
       </header>
 
-      <Carrousel diapos={diapos} images={['/images/ambiance.jpg', '/images/rideau.jpg', '/images/enseignante.jpg']} />
+      <Carrousel diapos={diapos} images={[photos.arcadesOlivier, photos.rideauArche, photos.coranPupitre, photos.olivierOmbre, photos.patioOlivier, photos.livresPlume, photos.ombresArcades, photos.olivierEtoffe]} />
 
       <Link to="/eleve/suivi" style={{ display: 'block', marginTop: 18, padding: '18px 20px', background: 'var(--bordeaux)', borderRadius: 18, color: 'var(--beige)', textDecoration: 'none' }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline' }}>

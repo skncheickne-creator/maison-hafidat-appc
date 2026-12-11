@@ -1,5 +1,5 @@
 import { Link } from 'react-router-dom'
-import Carrousel, { type Diapo } from '../commun/Carrousel'
+import Carrousel, { photos, type Diapo } from '../commun/Carrousel'
 import ClocheNotifs from '../commun/Cloche'
 import { versets } from '../donnees/demo'
 import { useNotifications } from '../commun/Notifications'
@@ -56,7 +56,7 @@ export default function Aujourdhui() {
         <ClocheNotifs notifs={notifs} categories={categoriesEnseignante} marquer={marquer} archiver={archiver} supprimer={supprimer} lienTout="/enseignante/notifications" />
       </header>
 
-      <Carrousel diapos={diapos} images={['/images/enseignante.jpg', '/images/rideau.jpg', '/images/ambiance.jpg']} />
+      <Carrousel diapos={diapos} images={[photos.livresPlume, photos.patioOlivier, photos.coranPupitre, photos.olivierEtoffe, photos.arcadesOlivier, photos.ombresArcades, photos.rideauArche, photos.olivierOmbre]} />
 
       <section style={{ marginTop: 18, borderRadius: 18, overflow: 'hidden', background: 'var(--bordeaux)', color: 'var(--beige)' }}>
         <div style={{ position: 'relative', height: 84 }}>
