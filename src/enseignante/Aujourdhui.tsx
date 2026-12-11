@@ -82,7 +82,7 @@ export default function Aujourdhui() {
 
       <CoursDuJour cours={planning} lienPlanning="/enseignante/planning" />
 
-      <AAccompagner lienTout="/enseignante/eleves" lienSuivis="/enseignante/notifications?categorie=suivis" eleves={[
+      <AAccompagner lienTout="/enseignante/eleves" eleves={[
         { id: 'maryam', prenom: 'Maryam', raison: '2 suivis non renseignés cette semaine', avatar: avatars.sable },
         { id: 'safiya', prenom: 'Safiya', raison: 'Révisions partielles depuis 3 jours', avatar: avatars.terre }
       ]} />
