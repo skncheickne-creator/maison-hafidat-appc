@@ -1,3 +1,4 @@
+import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import AvatarFemme, { type StyleAvatar } from '../commun/AvatarFemme'
 
@@ -9,6 +10,16 @@ const IconeBulle = () => (
 
 // « À accompagner » : les élèves qui demandent une attention particulière, avec un accès direct à la messagerie.
 export default function AAccompagner({ eleves, lienTout, lienSuivis }: { eleves: EleveAAccompagner[]; lienTout: string; lienSuivis: string }) {
+  // Carrousel : une élève à la fois, glissement du doigt, points, défilement automatique (pause au toucher).
+  const piste = useRef<HTMLUListElement>(null)
+  const [actif, setActif] = useState(0)
+  const [pause, setPause] = useState(false)
+  const aller = (k: number) => { const el = piste.current; if (el) el.scrollTo({ left: k * el.clientWidth, behavior: 'smooth' }) }
+  useEffect(() => {
+    if (pause || eleves.length < 2) return
+    const t = setInterval(() => aller((actif + 1) % eleves.length), 6000)
+    return () => clearInterval(t)
+  }, [actif, pause, eleves.length])
   return (
     <section className="section">
       <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between' }}>
@@ -22,18 +33,33 @@ export default function AAccompagner({ eleves, lienTout, lienSuivis }: { eleves:
       {eleves.length === 0 ? (
         <p className="discret" style={{ margin: '16px 0 0', fontFamily: 'var(--titre)', fontStyle: 'italic', fontSize: 18 }}>Toutes vos élèves sont à jour, alhamdoulillah.</p>
       ) : (
-        <ul style={{ listStyle: 'none', margin: '18px -24px 0', padding: '0 24px', display: 'flex', gap: 8, overflowX: 'auto', scrollSnapType: 'x mandatory', overscrollBehaviorX: 'contain', scrollbarWidth: 'none' }}>
+        <>
+        <ul ref={piste} aria-roledescription="carrousel" aria-label="Élèves à accompagner"
+          onScroll={(e) => { const el = e.currentTarget; setActif(Math.round(el.scrollLeft / el.clientWidth)) }}
+          onPointerDown={() => setPause(true)} onPointerUp={() => setTimeout(() => setPause(false), 4000)}
+          style={{ listStyle: 'none', margin: '18px 0 0', padding: 0, display: 'flex', overflowX: 'auto', scrollSnapType: 'x mandatory', overscrollBehaviorX: 'contain', scrollbarWidth: 'none' }}>
           {eleves.map((e) => (
-            <li key={e.id} style={{ flex: '0 0 46%', scrollSnapAlign: 'start', display: 'flex', flexDirection: 'column', alignItems: 'center', textAlign: 'center', padding: '0 4px' }}>
+            <li key={e.id} aria-label={e.prenom} style={{ flex: '0 0 100%', scrollSnapAlign: 'start', scrollSnapStop: 'always', display: 'flex', flexDirection: 'column', alignItems: 'center', textAlign: 'center', padding: '0 4px' }}>
               <AvatarFemme style={e.avatar} label={`Avatar de ${e.prenom}`} />
               <p style={{ margin: '14px 0 0', fontFamily: 'var(--titre)', fontSize: 21, fontWeight: 600, color: 'var(--bordeaux)' }}>{e.prenom}</p>
-              <p className="discret" style={{ margin: '6px 0 4px', fontSize: 13.5, lineHeight: 1.45, maxWidth: 170 }}>{e.raison}</p>
+              <p className="discret" style={{ margin: '6px 0 4px', fontSize: 13.5, lineHeight: 1.45, maxWidth: 240 }}>{e.raison}</p>
               <Link to={`/enseignante/messages/${e.id}`} style={{ marginTop: 'auto', paddingTop: 10, display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: 14, color: 'var(--bordeaux)', textUnderlineOffset: 3, paddingBottom: 6, paddingInline: 4 }}>
                 <IconeBulle /> Lui écrire
               </Link>
             </li>
           ))}
         </ul>
+        {eleves.length > 1 && (
+          <div style={{ display: 'flex', justifyContent: 'center', gap: 2, paddingTop: 8 }}>
+            {eleves.map((e, k) => (
+              <button key={e.id} type="button" onClick={() => aller(k)} aria-label={`Voir ${e.prenom}`} aria-current={k === actif}
+                style={{ width: 24, height: 24, border: 0, background: 'none', padding: 0, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                <span style={{ width: k === actif ? 18 : 5, height: 5, borderRadius: 3, background: k === actif ? 'var(--bordeaux)' : 'var(--sable-fonce)', transition: 'width 250ms' }} />
+              </button>
+            ))}
+          </div>
+        )}
+        </>
       )}
 
       <div style={{ marginTop: 18, borderTop: '1px solid var(--sable)', textAlign: 'center' }}>

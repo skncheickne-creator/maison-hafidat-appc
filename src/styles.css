@@ -157,3 +157,4 @@ button:focus-visible, a:focus-visible, input:focus-visible, textarea:focus-visib
 @media (min-width: 640px) {
   .raccourcis { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); overflow: visible; margin: 20px 0 0; padding: 0; }
 }
+ul[aria-roledescription="carrousel"]::-webkit-scrollbar { display: none; }
