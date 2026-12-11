@@ -1,44 +1,104 @@
 import { useState } from 'react'
+import { Link } from 'react-router-dom'
+import Carrousel, { type Diapo } from '../commun/Carrousel'
+import { Cloche } from '../commun/Icones'
+import { versets } from '../donnees/demo'
+
+const jourLong = () => {
+  const s = new Date().toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' })
+  return s.charAt(0).toUpperCase() + s.slice(1)
+}
+
+// Contenus du carrousel enseignante : un hadith sur l’enseignement du Coran, les versets validés,
+// et les rendez-vous internes de l’équipe (repris de l’espace Notion des Moualimas).
+const diapos: Diapo[] = [
+  {
+    type: 'texte-sacre',
+    arabe: 'خَيْرُكُمْ مَنْ تَعَلَّمَ الْقُرْآنَ وَعَلَّمَهُ',
+    traduction: '« Le meilleur d’entre vous est celui qui apprend le Coran et l’enseigne. »',
+    reference: 'Rapporté par Al-Bukhari · n° 5027'
+  },
+  { type: 'info', titre: 'Rendez-vous de l’équipe', texte: 'Jeudi 10 h · tajweed et réunion Maison Hafidat' },
+  ...versets.map((v) => ({ type: 'texte-sacre' as const, ...v })),
+  { type: 'info', titre: 'Support Maison Hafidat', texte: 'Lundi 17 h · une heure pour vos questions' }
+]
 
 const alertesInitiales = [
   { id: 1, eleve: 'Maryam', date: '9 décembre' },
   { id: 2, eleve: 'Safiya', date: '10 décembre' }
 ]
 
+const AvatarMoualima = () => (
+  <svg width={46} height={46} viewBox="0 0 46 46" role="img" aria-label="Avatar de Moualima Amina">
+    <circle cx="23" cy="23" r="23" fill="#E3CDB0" />
+    <path d="M9 40c2-9 8-14 14-14s12 5 14 14" fill="#2B1D18" />
+    <path d="M12 24c0-8 5-14 11-14s11 6 11 14c0 3-1 6-2 8H14c-1-2-2-5-2-8z" fill="#2B1D18" />
+    <ellipse cx="23" cy="22" rx="6.5" ry="7.5" fill="#8C5A3C" />
+  </svg>
+)
+
 export default function Aujourdhui() {
   const [alertes, setAlertes] = useState(alertesInitiales)
+
   return (
     <div className="ecran">
-      <header>
-        <p className="discret" style={{ margin: 0, fontSize: 12 }}>Espace enseignante</p>
-        <h1 className="titre-page" style={{ fontSize: 30 }}>As salam aleyki Amina</h1>
-        <p style={{ margin: '6px 0 0', fontSize: 14, color: 'var(--encre-douce)' }}>3 cours aujourd’hui · {alertes.length} suivi{alertes.length > 1 ? 's' : ''} à traiter · 4 messages non lus</p>
+      <header style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+        <AvatarMoualima />
+        <div style={{ flex: 1 }}>
+          <p style={{ margin: 0, fontFamily: 'var(--titre)', fontSize: 25, fontWeight: 600, lineHeight: 1.1 }}>As salam aleyki Amina</p>
+          <p className="discret" style={{ margin: '2px 0 0', fontSize: 12 }}>{jourLong()}</p>
+        </div>
+        <button type="button" aria-label="Notifications, 3 non lues" style={{ position: 'relative', width: 44, height: 44, borderRadius: 22, border: '1px solid #E0C9AA', background: 'transparent', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--encre)' }}>
+          <Cloche />
+          <span style={{ position: 'absolute', top: 9, right: 10, width: 8, height: 8, borderRadius: 4, background: 'var(--bordeaux)' }} />
+        </button>
       </header>
 
-      <section className="section">
-        <h2 className="etiquette" style={{ color: 'var(--bordeaux)' }}>À traiter</h2>
-        {alertes.length === 0 && <p className="discret" style={{ fontFamily: 'var(--titre)', fontStyle: 'italic', fontSize: 18 }}>Tout est à jour, alhamdoulillah.</p>}
-        <div className="liste" style={{ borderTop: alertes.length ? undefined : 'none' }}>
-          {alertes.map((a) => (
-            <div key={a.id} style={{ padding: '12px 0', borderBottom: '1px solid var(--sable)' }}>
-              <p style={{ margin: 0, fontSize: 15 }}>{a.eleve} n’a pas renseigné son suivi quotidien du {a.date}.</p>
-              <div style={{ display: 'flex', gap: 8, marginTop: 10, flexWrap: 'wrap' }}>
-                <button type="button" className="bouton-contour">Écrire à {a.eleve}</button>
-                <button type="button" className="bouton" style={{ height: 44, fontSize: 13 }} onClick={() => setAlertes(alertes.filter((x) => x.id !== a.id))}>Suivi effectué</button>
-              </div>
+      <Carrousel diapos={diapos} image="/images/enseignante.jpg" position="50% 62%" />
+
+      <section style={{ marginTop: 18, borderRadius: 18, overflow: 'hidden', background: 'var(--bordeaux)', color: 'var(--beige)' }}>
+        <div style={{ position: 'relative', height: 84 }}>
+          <img src="/images/pupitre.jpg" alt="" style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover', objectPosition: '60% 55%' }} />
+          <div style={{ position: 'absolute', inset: 0, background: 'rgba(110,38,51,0.55)' }} />
+          <h2 className="titre-section" style={{ position: 'absolute', left: 20, bottom: 12 }}>Ma journée</h2>
+        </div>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', padding: '14px 8px 16px' }}>
+          {[['3', 'cours'], [String(alertes.length), alertes.length > 1 ? 'suivis à traiter' : 'suivi à traiter'], ['4', 'messages']].map(([n, l], k) => (
+            <div key={l} style={{ textAlign: 'center', borderLeft: k ? '1px solid rgba(255,240,220,0.3)' : 'none', padding: '0 6px' }}>
+              <p style={{ margin: 0, fontFamily: 'var(--titre)', fontSize: 32, fontWeight: 600, lineHeight: 1 }}>{n}</p>
+              <p style={{ margin: '4px 0 0', fontSize: 12, color: '#F0DCC2' }}>{l}</p>
             </div>
           ))}
         </div>
       </section>
 
       <section className="section">
+        <h2 className="etiquette" style={{ color: 'var(--bordeaux)' }}>À traiter</h2>
+        {alertes.length === 0 ? (
+          <p className="discret" style={{ margin: 0, fontFamily: 'var(--titre)', fontStyle: 'italic', fontSize: 19 }}>Tout est à jour, alhamdoulillah.</p>
+        ) : (
+          <div className="liste">
+            {alertes.map((a) => (
+              <div key={a.id} style={{ padding: '12px 0', borderBottom: '1px solid var(--sable)' }}>
+                <p style={{ margin: 0, fontSize: 15 }}>{a.eleve} n’a pas renseigné son suivi quotidien du {a.date}.</p>
+                <div style={{ display: 'flex', gap: 8, marginTop: 10, flexWrap: 'wrap' }}>
+                  <Link to="/enseignante/messages" className="bouton-contour">Écrire à {a.eleve}</Link>
+                  <button type="button" className="bouton" style={{ height: 44, fontSize: 13 }} onClick={() => setAlertes(alertes.filter((x) => x.id !== a.id))}>Suivi effectué</button>
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+      </section>
+
+      <section className="section">
         <h2 className="etiquette">Cours du jour</h2>
         <ul className="liste">
-          {[['10:00', 'Khadija', 'Révision · Juz ‘Amma', true], ['14:30', 'Imane', 'Reporté au lundi 14', false], ['18:00', 'Nour', 'Apprentissage · Al-Insan', true]].map(([h, n, d, meet]) => (
-            <li key={h as string} style={{ display: 'flex', alignItems: 'center', gap: 14 }}>
+          {([['10:00', 'Khadija', 'Révision · Juz ‘Amma', true], ['14:30', 'Imane', 'Reporté au lundi 14', false], ['18:00', 'Nour', 'Apprentissage · Al-Insan', true]] as const).map(([h, n, d, meet]) => (
+            <li key={h} style={{ display: 'flex', alignItems: 'center', gap: 14 }}>
               <span style={{ width: 54, fontFamily: 'var(--titre)', fontSize: 20, fontWeight: 600 }}>{h}</span>
               <span style={{ flex: 1 }}>{n}<span className="discret" style={{ display: 'block', fontSize: 12 }}>{d}</span></span>
-              {meet ? <a href="https://meet.google.com/" target="_blank" rel="noreferrer" style={{ fontSize: 13, fontWeight: 700 }}>Meet</a> : <span className="discret" style={{ fontSize: 12 }}>reporté</span>}
+              {meet ? <a className="bouton-contour" href="https://meet.google.com/" target="_blank" rel="noreferrer">Meet</a> : <span className="discret" style={{ fontSize: 12 }}>reporté</span>}
             </li>
           ))}
         </ul>
@@ -46,8 +106,10 @@ export default function Aujourdhui() {
 
       <section className="section">
         <h2 className="etiquette">Élèves qui ont besoin de vous</h2>
-        <p style={{ margin: '0 0 8px', fontSize: 14 }}><span style={{ color: '#B3261E' }}>●</span> Maryam · 2 suivis non renseignés cette semaine</p>
-        <p style={{ margin: 0, fontSize: 14 }}><span style={{ color: '#C9821F' }}>●</span> Safiya · révision « en partie » 3 jours de suite</p>
+        <ul className="liste">
+          <li style={{ display: 'flex', gap: 12, alignItems: 'baseline' }}><span style={{ width: 9, height: 9, borderRadius: 5, background: '#B3261E', flexShrink: 0 }} /><span>Maryam · 2 suivis non renseignés cette semaine</span></li>
+          <li style={{ display: 'flex', gap: 12, alignItems: 'baseline' }}><span style={{ width: 9, height: 9, borderRadius: 5, background: '#C9821F', flexShrink: 0 }} /><span>Safiya · révision « en partie » 3 jours de suite</span></li>
+        </ul>
       </section>
     </div>
   )

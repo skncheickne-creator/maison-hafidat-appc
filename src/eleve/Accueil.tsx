@@ -1,6 +1,6 @@
-import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { Avatar, Cloche } from '../commun/Icones'
+import Carrousel, { type Diapo } from '../commun/Carrousel'
 import { devoirs, eleve, pointsATravailler, ressources, versets } from '../donnees/demo'
 import { lireSuivi } from './Suivi'
 
@@ -9,21 +9,14 @@ const jourLong = () => {
   return s.charAt(0).toUpperCase() + s.slice(1)
 }
 
-const diapos = [
-  ...versets.map((v) => ({ type: 'verset' as const, ...v })),
-  { type: 'objectif' as const, titre: 'Objectif de décembre', texte: 'Terminer Al-Qalam et consolider Al-Mulk' },
-  { type: 'annonce' as const, titre: 'Annonce de l’institut', texte: 'Cercle de tajwid jeudi à 10 h, ouvert à toutes les élèves' }
+const diapos: Diapo[] = [
+  ...versets.map((v) => ({ type: 'texte-sacre' as const, ...v })),
+  { type: 'info', titre: 'Objectif de décembre', texte: 'Terminer Al-Qalam et consolider Al-Mulk' },
+  { type: 'info', titre: 'Annonce de l’institut', texte: 'Cercle de tajwid jeudi à 10 h, ouvert à toutes les élèves' }
 ]
 
 export default function Accueil() {
-  const [d, setD] = useState(0)
   const suivi = lireSuivi()
-
-  useEffect(() => {
-    const t = setInterval(() => setD((n) => (n + 1) % diapos.length), 8000)
-    return () => clearInterval(t)
-  }, [])
-  const diapo = diapos[d]
 
   return (
     <div className="ecran">
@@ -39,35 +32,7 @@ export default function Accueil() {
         </button>
       </header>
 
-      <section aria-label="À la une" style={{ marginTop: 18 }}>
-        <button
-          type="button"
-          onClick={() => setD((n) => (n + 1) % diapos.length)}
-          aria-label="Élément suivant"
-          style={{ position: 'relative', display: 'block', width: '100%', height: 236, borderRadius: 18, overflow: 'hidden', border: 0, padding: 0, textAlign: 'left' }}
-        >
-          <img src="/images/ambiance.jpg" alt="" style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover', objectPosition: '70% 50%' }} />
-          <div key={d} style={{ position: 'absolute', left: 0, right: 0, bottom: 0, background: 'rgba(43,29,24,0.74)', padding: '16px 18px 14px', display: 'flex', flexDirection: 'column', gap: 4, color: 'var(--beige)', animation: 'apparition 350ms ease-out' }}>
-            {diapo.type === 'verset' ? (
-              <>
-                <p className="verset-ar" lang="ar" style={{ fontSize: 20 }}>{diapo.arabe}</p>
-                <p className="verset-fr" style={{ fontSize: 17 }}>{diapo.traduction}</p>
-                <p className="verset-ref" style={{ color: '#F0DCC2' }}>{diapo.reference}</p>
-              </>
-            ) : (
-              <>
-                <p className="verset-ref" style={{ color: '#F0DCC2' }}>{diapo.titre}</p>
-                <p style={{ margin: 0, fontFamily: 'var(--titre)', fontSize: 22, fontWeight: 600, lineHeight: 1.2 }}>{diapo.texte}</p>
-              </>
-            )}
-          </div>
-        </button>
-        <div style={{ display: 'flex', justifyContent: 'center', gap: 6, paddingTop: 10 }} aria-hidden="true">
-          {diapos.map((_, k) => (
-            <span key={k} style={{ width: k === d ? 18 : 5, height: 5, borderRadius: 3, background: k === d ? 'var(--bordeaux)' : 'var(--sable-fonce)', transition: 'width 250ms' }} />
-          ))}
-        </div>
-      </section>
+      <Carrousel diapos={diapos} image="/images/ambiance.jpg" position="70% 50%" />
 
       <Link to="/eleve/suivi" style={{ display: 'block', marginTop: 18, padding: '18px 20px', background: 'var(--bordeaux)', borderRadius: 18, color: 'var(--beige)', textDecoration: 'none' }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline' }}>
