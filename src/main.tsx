@@ -1,0 +1,82 @@
+import { StrictMode } from 'react'
+import { createRoot } from 'react-dom/client'
+import { BrowserRouter, Navigate, Outlet, Route, Routes } from 'react-router-dom'
+import { registerSW } from 'virtual:pwa-register'
+import './styles.css'
+import Barre from './commun/Barre'
+import Connexion from './commun/Connexion'
+import { Bulle, Calendrier, Etagere, Groupe, Livre, Maison, Personne, Points, Soleil } from './commun/Icones'
+import Accueil from './eleve/Accueil'
+import Suivi from './eleve/Suivi'
+import MonCoran from './eleve/MonCoran'
+import { Messages, Profil, Ressources } from './eleve/Autres'
+import Aujourdhui from './enseignante/Aujourdhui'
+import VueEnsemble from './admin/VueEnsemble'
+
+registerSW({ immediate: true })
+
+const Demo = () => <span className="demo">Démo</span>
+
+function EspaceEleve() {
+  return (
+    <>
+      <Demo />
+      <Outlet />
+      <Barre label="Navigation principale" onglets={[
+        { vers: '/eleve', libelle: 'Accueil', icone: <Maison />, fin: true },
+        { vers: '/eleve/coran', libelle: 'Mon Coran', icone: <Livre /> },
+        { vers: '/eleve/ressources', libelle: 'Ressources', icone: <Etagere /> },
+        { vers: '/eleve/messages', libelle: 'Messages', icone: <Bulle /> },
+        { vers: '/eleve/profil', libelle: 'Profil', icone: <Personne /> }
+      ]} />
+    </>
+  )
+}
+
+function EspaceEnseignante() {
+  return (
+    <>
+      <Demo />
+      <Outlet />
+      <Barre label="Navigation enseignante" onglets={[
+        { vers: '/enseignante', libelle: 'Aujourd’hui', icone: <Soleil />, fin: true },
+        { vers: '/enseignante/eleves', libelle: 'Élèves', icone: <Groupe /> },
+        { vers: '/enseignante/planning', libelle: 'Planning', icone: <Calendrier /> },
+        { vers: '/enseignante/messages', libelle: 'Messages', icone: <Bulle /> },
+        { vers: '/', libelle: 'Quitter', icone: <Points /> }
+      ]} />
+    </>
+  )
+}
+
+const Bientot = ({ phase }: { phase: number }) => (
+  <div className="ecran">
+    <p className="discret" style={{ fontFamily: 'var(--titre)', fontStyle: 'italic', fontSize: 20 }}>Cette rubrique arrive en phase {phase}.</p>
+  </div>
+)
+
+createRoot(document.getElementById('root')!).render(
+  <StrictMode>
+    <BrowserRouter>
+      <Routes>
+        <Route path="/" element={<Connexion />} />
+        <Route path="/eleve" element={<EspaceEleve />}>
+          <Route index element={<Accueil />} />
+          <Route path="coran" element={<MonCoran />} />
+          <Route path="ressources" element={<Ressources />} />
+          <Route path="messages" element={<Messages />} />
+          <Route path="profil" element={<Profil />} />
+        </Route>
+        <Route path="/eleve/suivi" element={<><Demo /><Suivi /></>} />
+        <Route path="/enseignante" element={<EspaceEnseignante />}>
+          <Route index element={<Aujourdhui />} />
+          <Route path="eleves" element={<Bientot phase={2} />} />
+          <Route path="planning" element={<Bientot phase={3} />} />
+          <Route path="messages" element={<Bientot phase={3} />} />
+        </Route>
+        <Route path="/admin" element={<VueEnsemble />} />
+        <Route path="*" element={<Navigate to="/" replace />} />
+      </Routes>
+    </BrowserRouter>
+  </StrictMode>
+)
