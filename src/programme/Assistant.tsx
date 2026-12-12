@@ -4,8 +4,10 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { Retour } from '../commun/Icones'
-import { devoirs, eleve, pointsATravailler, sourates as progression } from '../donnees/demo'
-import { CATEGORIES_BASE, JOURS, ajouterJours, dateCourte, generer, joursEntre, jourSemaine, libellePassage, lundiDe, nbVersets, nouvelId, pagesDe, resumeConsigne, resumeRevision,
+import { devoirs, eleve, pointsATravailler } from '../donnees/demo'
+import { arrondiPages, memorise, passagesMemorises, statistiques } from '../progression/calcul'
+import { progressionActuelle } from '../progression/store'
+import { CATEGORIES_BASE, JOURS, ajouterJours, dateCourte, generer, joursEntre, jourSemaine, libellePassage, lundiDe, nbVersets, nomSourate, nouvelId, pagesDe, resumeConsigne, resumeRevision,
   type Categorie, type Consigne, type Parametres, type Passage } from './moteur'
 import { comprendre, joursCites, mode as modeCite, normaliser, passagesCites, quantite as quantiteCitee, type Intention } from './comprendre'
 import { CLE_BROUILLON, periodeParDefaut } from './EditeurManuel'
@@ -14,14 +16,21 @@ import { CarteTache } from './VueProgramme'
 
 /* ---------- Ce que l'assistant sait déjà ---------- */
 
-// Progression de l'élève (onglet Progression) : passages mémorisés ou à consolider.
-const ACQUIS_PROGRESSION: Passage[] = [
-  { type: 'pages', de: 2, a: 21 },
-  { type: 'versets', de: { s: 67, a: 1 }, a: { s: 67, a: 30 } },
-  { type: 'versets', de: { s: 78, a: 1 }, a: { s: 78, a: 40 } },
-  { type: 'versets', de: { s: 80, a: 1 }, a: { s: 80, a: 42 } },
-  { type: 'versets', de: { s: 86, a: 1 }, a: { s: 114, a: 6 } },
-]
+// Progression de l'élève (onglet Progression) : passages mémorisés, maîtrisés ou à consolider, regroupés.
+function acquisProgression(): Passage[] {
+  const r: Passage[] = []
+  for (const x of passagesMemorises(progressionActuelle().memo)) {
+    const der = r[r.length - 1]
+    if (der && der.type === 'versets' && der.a.a === nbVersets(der.a.s) && der.a.s + 1 === x.s && x.de === 1) der.a = { s: x.s, a: x.a }
+    else r.push({ type: 'versets', de: { s: x.s, a: x.de }, a: { s: x.s, a: x.a } })
+  }
+  return r
+}
+function resumeProgression() {
+  const st = statistiques(progressionActuelle().memo)
+  const enCours = Array.from({ length: 114 }, (_, i) => i + 1).filter((s) => st.versets[s].apprentissage > 0)
+  return { pages: arrondiPages(memorise(st.global)), consolider: arrondiPages(st.global.consolider), enCours: enCours.map((s) => nomSourate(s)) }
+}
 // Devoir de la dernière fiche de cours, structuré par l'enseignante.
 const DEVOIR = { texte: devoirs[0], passage: { type: 'versets', de: { s: 68, a: 1 }, a: { s: 68, a: 15 } } as Passage }
 const CAT_DEVOIR: Categorie = { cle: 'devoir', nom: 'Devoir', couleur: '#B4685A', perso: true }
@@ -87,9 +96,9 @@ function prochaineQuestion(b: Brouillon, refusees: Set<string>): Message | null 
     choix: [{ libelle: 'Réviser tous mes acquis chaque semaine', intentions: [{ type: 'revision' }] }],
   })
   if (b.revision && b.acquis.length === 0) return msgA([
-    'Quels passages veux-tu réviser ? D’après ta progression, tu as mémorisé ou tu consolides :',
-    ...progression.filter((s) => s.etat !== 'En apprentissage').map((s) => `• ${s.nom} · ${s.detail} (${s.etat.toLowerCase()})`),
-  ], { choix: [{ libelle: 'Oui, réviser tout cela', sujet: 'acquis', intentions: [{ type: 'acquis', passages: ACQUIS_PROGRESSION }] }] })
+    'Quels passages veux-tu réviser ? D’après ta progression, tu as mémorisé :',
+    ...acquisProgression().map((p) => `• ${libPassage(p)}`),
+  ], { choix: acquisProgression().length ? [{ libelle: 'Oui, réviser tout cela', sujet: 'acquis', intentions: [{ type: 'acquis', passages: acquisProgression() }] }] : [] })
   if (b.appr && !b.appr.quantite) return msgA(['Combien veux-tu apprendre chaque jour ?'], {
     choix: [
       { libelle: 'Une demi-page', intentions: [{ type: 'apprentissage', quantite: { valeur: 0.5, unite: 'page' } }] },
@@ -183,7 +192,7 @@ function reponseContextuelle(sujet: string | undefined, texte: string, b: Brouil
   if (!sujet) return []
   const t = normaliser(texte)
   if (sujet === 'repos') { const j = joursCites(t); if (j.length) return [{ type: 'repos', jours: j }]; if (/aucun|pas de/.test(t)) return [{ type: 'repos', jours: [] }] }
-  if (sujet === 'acquis') { const p = passagesCites(t); if (p.length) return [{ type: 'acquis', passages: p }]; if (/^(oui|ok|d'accord|tout)/.test(t)) return [{ type: 'acquis', passages: ACQUIS_PROGRESSION }] }
+  if (sujet === 'acquis') { const p = passagesCites(t); if (p.length) return [{ type: 'acquis', passages: p }]; if (/^(oui|ok|d'accord|tout)/.test(t)) return [{ type: 'acquis', passages: acquisProgression() }] }
   if (sujet === 'quantite') { const q = quantiteCitee(t); if (q) return [{ type: 'apprentissage', quantite: q }] }
   if (sujet === 'depart') { const p = passagesCites(t); if (p.length) return [{ type: 'apprentissage', depart: p[0] }] }
   if (sujet.startsWith('mode:')) { const m = modeCite(t); if (m.mode) return [{ type: 'passage', cat: sujet.slice(5), ...m }] }
@@ -212,7 +221,7 @@ export default function Assistant() {
   const [refusees, setRefusees] = useState<Set<string>>(new Set())
   const [messages, setMessages] = useState<Message[]>(() => [msgA([
     `As salam aleyki ${eleve.prenom}, je suis ton assistant coranique.`,
-    `J’ai repris ta progression : ${progression.filter((s) => s.etat === 'Mémorisée').map((s) => s.nom).join(', ')} mémorisées, ${progression.filter((s) => s.etat === 'À consolider').map((s) => s.nom).join(', ')} à consolider, et ${progression.filter((s) => s.etat === 'En apprentissage').map((s) => `${s.nom} (${s.detail})`).join(', ')} en apprentissage.`,
+    (() => { const r = resumeProgression(); return `J’ai repris ta progression : ${r.pages} pages mémorisées, dont ${r.consolider} à consolider${r.enCours.length ? `, et ${r.enCours.join(', ')} en cours d’apprentissage` : ''}.` })(),
     `Dans ta dernière fiche de cours, ta moualima t’a demandé : ${devoirs.join(' ; ')}. Points à travailler : ${pointsATravailler.join(' ; ')}.`,
     'Explique-moi avec tes mots ce que tu veux travailler, et je te propose un programme. Tu peux choisir la période en haut de l’écran.',
   ], { choix: [{ libelle: 'Exemple : réviser mes acquis, apprendre une demi-page par jour', intentions: [] }] })])

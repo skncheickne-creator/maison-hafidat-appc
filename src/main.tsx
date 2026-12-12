@@ -11,6 +11,9 @@ import Suivi from './eleve/Suivi'
 import MonCoran from './eleve/MonCoran'
 import EditeurManuel from './programme/EditeurManuel'
 import Assistant from './programme/Assistant'
+import { PageJuz, PageSourate } from './progression/Pages'
+import { ListeEleves, ProgressionEleve } from './progression/Enseignante'
+import { eleve } from './donnees/demo'
 import { Profil, Ressources } from './eleve/Autres'
 import { Contacts, Conversation, ListeMessagerie } from './commun/Messagerie'
 import { annuaireEquipe, contactsDeDepart } from './donnees/annuaire'
@@ -81,6 +84,8 @@ createRoot(document.getElementById('root')!).render(
           <Route index element={<Accueil />} />
           <Route path="coran" element={<MonCoran />} />
           <Route path="coran/programme/manuel" element={<EditeurManuel />} />
+          <Route path="coran/juz/:n" element={<PageJuz base="/eleve/coran" retour="/eleve/coran?onglet=progression" auteur={eleve.prenom} />} />
+          <Route path="coran/sourate/:n" element={<PageSourate base="/eleve/coran" retour="/eleve/coran?onglet=progression&vue=sourate" auteur={eleve.prenom} />} />
           <Route path="ressources" element={<Ressources />} />
           <Route path="messages" element={<ListeMessagerie espace="eleve" conversations={conversationsEleve} base="/eleve/messages" />} />
           <Route path="profil" element={<Profil />} />
@@ -92,7 +97,10 @@ createRoot(document.getElementById('root')!).render(
         <Route path="/enseignante/messages/:id" element={<Conversation espace="enseignante" conversations={conversationsEnseignante} contactsDeDepart={contactsDeDepart} base="/enseignante/messages" />} />
         <Route path="/enseignante" element={<EspaceEnseignante />}>
           <Route index element={<Aujourdhui />} />
-          <Route path="eleves" element={<Bientot phase={2} />} />
+          <Route path="eleves" element={<ListeEleves />} />
+          <Route path="eleves/maryam" element={<ProgressionEleve />} />
+          <Route path="eleves/maryam/juz/:n" element={<PageJuz base="/enseignante/eleves/maryam" retour="/enseignante/eleves/maryam" auteur="Moualima Amina" />} />
+          <Route path="eleves/maryam/sourate/:n" element={<PageSourate base="/enseignante/eleves/maryam" retour="/enseignante/eleves/maryam?vue=sourate" auteur="Moualima Amina" />} />
           <Route path="planning" element={<Bientot phase={3} />} />
           <Route path="messages" element={<ListeMessagerie espace="enseignante" conversations={conversationsEnseignante} onglets={[{ cle: 'enseignantes', nom: 'Enseignantes' }, { cle: 'eleves', nom: 'Élèves' }]} base="/enseignante/messages" annuaire={annuaireEquipe} contactsDeDepart={contactsDeDepart} lienContacts="/enseignante/contacts" />} />
           <Route path="contacts" element={<Contacts espace="enseignante" conversations={conversationsEnseignante} annuaire={annuaireEquipe} contactsDeDepart={contactsDeDepart} base="/enseignante/messages" />} />
