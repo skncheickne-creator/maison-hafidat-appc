@@ -1,0 +1,15 @@
+{
+  // Worker Cloudflare de Maison Hafidat : l'application (dist) + l'API de l'assistant coranique.
+  "name": "maison-hafidat-appc",
+  "compatibility_date": "2026-12-01",
+  "main": "./worker/index.ts",
+  "assets": {
+    "directory": "./dist",
+    "binding": "ASSETS",
+    "not_found_handling": "single-page-application",
+    "run_worker_first": ["/api/*"]
+  },
+  // Workers AI, offre gratuite (10 000 neurones par jour). Aucune souscription.
+  "ai": { "binding": "AI" },
+  "observability": { "enabled": true }
+}

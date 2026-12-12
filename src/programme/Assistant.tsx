@@ -11,6 +11,7 @@ import { CATEGORIES_BASE, JOURS, ajouterJours, dateCourte, generer, joursEntre, 
   type Categorie, type Consigne, type Parametres, type Passage } from './moteur'
 import { comprendre, joursCites, mode as modeCite, normaliser, passagesCites, quantite as quantiteCitee, type Intention } from './comprendre'
 import { CLE_BROUILLON, periodeParDefaut } from './EditeurManuel'
+import { comprendreAvecIA } from './ia'
 import { enregistrerProgramme, programmeActuel } from './store'
 import { CarteTache } from './VueProgramme'
 
@@ -243,12 +244,17 @@ export default function Assistant() {
     const sujet = sujetChoix ?? sujetDe(derniere, b)
     setMessages((m) => [...m, { id: nouvelId('m'), de: 'eleve', lignes: [texteEleve] }])
     setReflechit(true)
-    window.setTimeout(() => {
+    window.setTimeout(async () => {
       let intentions = intentionsDirectes ?? comprendre(texteEleve)
       if (!intentionsDirectes) {
         const ctx = reponseContextuelle(sujet, texteEleve, b)
         if (ctx.length && !intentions.some((i) => !['oui', 'non'].includes(i.type))) intentions = ctx
         else if (ctx.length && intentions.length === 0) intentions = ctx
+        // L'IA (Cloudflare Workers AI) prend le relais quand la compréhension locale ne suffit pas.
+        if (intentions.length === 0 || (texteEleve.length > 140 && intentions.length < 2)) {
+          const ia = await comprendreAvecIA(texteEleve, derniere?.lignes.filter((l) => !l.startsWith('• ')).join(' ') ?? '')
+          if (ia && ia.length > intentions.length) intentions = ia
+        }
       }
       const { b: nb, faits, erreurs, valider, refus } = appliquer(b, intentions, sujet)
       const nRef = new Set(refusees); if (refus) nRef.add(refus)
@@ -322,7 +328,7 @@ export default function Assistant() {
           <Link to="/eleve/coran" aria-label="Retour" style={{ width: 44, height: 44, display: 'flex', alignItems: 'center', justifyContent: 'center', marginLeft: -10, color: 'var(--encre)' }}><Retour /></Link>
           <div style={{ flex: 1 }}>
             <h1 className="titre-page" style={{ fontSize: 24 }}>Assistant coranique</h1>
-            <p className="discret" style={{ margin: 0, fontSize: 11.5 }}>Calculs sur le mushaf de Médine, 604 pages</p>
+            <p className="discret" style={{ margin: 0, fontSize: 11.5 }}>IA Cloudflare · calculs sur le mushaf de Médine</p>
           </div>
         </div>
         <div style={{ marginTop: 10, display: 'grid', gridTemplateColumns: 'auto 1fr auto 1fr', alignItems: 'center', gap: 8, fontSize: 12.5, color: 'var(--encre-douce)' }}>
