@@ -4,7 +4,7 @@ import { versets } from '../donnees/demo'
 
 // Carrousel de la page de connexion : les photos se succèdent en fondu.
 const photosConnexion = [
-  { src: '/images/connexion-voile.jpg', position: '66% 50%' },
+  { src: '/images/connexion-lecture.jpg', position: '70% 50%' },
   { src: '/images/connexion-patio.jpg', position: '58% 50%' },
 ]
 
