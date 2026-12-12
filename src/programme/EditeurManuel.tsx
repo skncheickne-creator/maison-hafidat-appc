@@ -119,18 +119,6 @@ function CerclesJours({ valeur, onChange, desactives = [], etiquette }: { valeur
   )
 }
 
-function Interrupteur({ actif, onChange, libelle }: { actif: boolean; onChange: (v: boolean) => void; libelle: string }) {
-  return (
-    <button type="button" role="switch" aria-checked={actif} onClick={() => onChange(!actif)}
-      style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', width: '100%', gap: 12, border: 0, background: 'none', padding: '6px 0', color: 'var(--encre)', fontSize: 15, textAlign: 'left' }}>
-      {libelle}
-      <span aria-hidden="true" style={{ width: 44, height: 26, borderRadius: 13, background: actif ? 'var(--bordeaux)' : '#E2CDB0', position: 'relative', transition: 'background 200ms', flexShrink: 0 }}>
-        <span style={{ position: 'absolute', top: 3, left: actif ? 21 : 3, width: 20, height: 20, borderRadius: 10, background: '#FFF8EE', transition: 'left 200ms' }} />
-      </span>
-    </button>
-  )
-}
-
 function Segments<T extends string | number>({ options, valeur, onChange, etiquette }: { options: [T, string][]; valeur: T | null; onChange: (v: T) => void; etiquette: string }) {
   return (
     <div role="radiogroup" aria-label={etiquette} style={{ display: 'flex', padding: 3, borderRadius: 12, background: BEIGE_SOUTENU }}>
@@ -247,7 +235,6 @@ function FeuilleTache({ initiale, nouvelle, categories, repos, aApprentissage, o
           <Rubrique titre="Mes acquis à réviser" aide="Tout est revu chaque semaine, réparti sur tes jours de travail.">
             {listePassages(c.acquis ?? [], (l) => change({ acquis: l }), 'Ajouter un passage', { type: 'pages', de: 1, a: 21 })}
           </Rubrique>
-          <div style={{ marginTop: 6 }}><Interrupteur actif={!!c.sourates} onChange={(v) => change({ sourates: v })} libelle="Réviser par sourates entières" /></div>
         </>
       )}
 
