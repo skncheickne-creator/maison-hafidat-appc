@@ -56,16 +56,18 @@ export const categories = {
   revision: { nom: 'Révision', couleur: '#6E2633' },
   apprentissage: { nom: 'Apprentissage', couleur: '#8A5A3C' },
   jadid: { nom: 'Jadid récent', couleur: '#5E6B3A' },
-  anciennes: { nom: 'Anciennes révisions', couleur: '#3F5A6B' }
+  tilawah: { nom: 'Tilawah', couleur: '#3F5A6B' },
+  lecture: { nom: 'Lecture', couleur: '#A3803F' },
+  recuperation: { nom: 'Récupération', couleur: '#7A4E6B' }
 } as const
 type Cat = keyof typeof categories
 
 export const programme: { court: string; num: number; repos?: boolean; taches: { cat: Cat; quoi: string }[] }[] = [
-  { court: 'Lun', num: 7, taches: [{ cat: 'revision', quoi: 'An-Naba → An-Nazi‘at' }, { cat: 'apprentissage', quoi: 'Al-Qalam · v. 1–15' }, { cat: 'jadid', quoi: 'Al-Mulk · v. 16–30' }] },
+  { court: 'Lun', num: 7, taches: [{ cat: 'revision', quoi: 'An-Naba → An-Nazi‘at' }, { cat: 'apprentissage', quoi: 'Al-Qalam · v. 1–15' }, { cat: 'jadid', quoi: 'Al-Mulk · v. 16–30' }, { cat: 'tilawah', quoi: 'Juz 28 · 1 hizb' }] },
   { court: 'Mar', num: 8, taches: [{ cat: 'revision', quoi: '‘Abasa → Al-Infitar' }, { cat: 'apprentissage', quoi: 'Al-Qalam · v. 1–15' }, { cat: 'jadid', quoi: 'Al-Mulk · v. 16–30' }] },
-  { court: 'Mer', num: 9, taches: [{ cat: 'revision', quoi: 'Al-Mutaffifin → At-Tariq' }, { cat: 'apprentissage', quoi: 'Al-Qalam · v. 1–15' }, { cat: 'anciennes', quoi: 'Al-Baqara · p. 2–5' }] },
-  { court: 'Jeu', num: 10, taches: [{ cat: 'revision', quoi: 'Al-A‘la → Ash-Shams' }, { cat: 'apprentissage', quoi: 'Al-Qalam · v. 1–15' }, { cat: 'jadid', quoi: 'Al-Mulk · v. 16–30' }] },
-  { court: 'Ven', num: 11, taches: [{ cat: 'revision', quoi: 'Al-Mulk · p. 562–564' }, { cat: 'apprentissage', quoi: 'Al-Qalam · v. 1–15' }, { cat: 'jadid', quoi: 'Al-Mulk · v. 16–30' }] },
+  { court: 'Mer', num: 9, taches: [{ cat: 'revision', quoi: 'Al-Mutaffifin → At-Tariq' }, { cat: 'apprentissage', quoi: 'Al-Qalam · v. 1–15' }, { cat: 'tilawah', quoi: 'Al-Baqara · p. 2–5' }] },
+  { court: 'Jeu', num: 10, taches: [{ cat: 'revision', quoi: 'Al-A‘la → Ash-Shams' }, { cat: 'apprentissage', quoi: 'Al-Qalam · v. 1–15' }, { cat: 'jadid', quoi: 'Al-Mulk · v. 16–30' }, { cat: 'recuperation', quoi: 'Révision de mardi' }] },
+  { court: 'Ven', num: 11, taches: [{ cat: 'revision', quoi: 'Al-Mulk · p. 562–564' }, { cat: 'apprentissage', quoi: 'Al-Qalam · v. 1–15' }, { cat: 'jadid', quoi: 'Al-Mulk · v. 16–30' }, { cat: 'lecture', quoi: 'Juz 29 · 2 pages à voix haute' }] },
   { court: 'Sam', num: 12, repos: true, taches: [] },
   { court: 'Dim', num: 13, repos: true, taches: [] }
 ]
