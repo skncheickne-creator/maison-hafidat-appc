@@ -38,12 +38,12 @@ function ParCategorie({ elements, compact = false }: { elements: Element[]; comp
 export function MesDevoirs() {
   const { derniere } = useCoursEleve(ELEVE)
   return (
-    <section className="section" aria-label="Mes devoirs" style={{ padding: '18px 18px 20px', borderRadius: 14, background: FOND_DOUX }}>
+    <section className="section" aria-label="Mes devoirs" style={{ padding: '18px 20px 20px', borderRadius: 14, background: FOND_DOUX }}>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', gap: 10 }}>
         <h2 className="titre-section" style={{ fontSize: 22 }}>Mes devoirs</h2>
         {derniere?.prochainCours && <span className="discret" style={{ fontSize: 12, textAlign: 'right' }}>pour le {dateLongue(derniere.prochainCours.slice(0, 10)).toLowerCase()} · {heure(derniere.prochainCours)}</span>}
       </div>
-      <div style={{ marginTop: 14 }}>
+      <div style={{ marginTop: 16 }}>
         {derniere?.devoirs.length ? <ParCategorie elements={derniere.devoirs} compact />
           : <p className="discret" style={{ margin: 0, fontFamily: 'var(--titre)', fontStyle: 'italic', fontSize: 17 }}>Aucun devoir pour le moment.</p>}
       </div>
@@ -57,16 +57,18 @@ export function MonDernierCours() {
   return (
     <section className="section" aria-label="Mon dernier cours">
       <h2 style={sousTitre}>Mon dernier cours</h2>
-      <div style={{ marginTop: 12, display: 'flex', alignItems: 'center', gap: 12 }}>
-        <AvatarFemme style={avatars.terre} taille={46} label="" />
+      <div style={{ marginTop: 14, display: 'flex', alignItems: 'center', gap: 12 }}>
+        <AvatarFemme style={avatars.terre} taille={44} label="" />
         <div>
-          <p style={{ margin: 0, fontSize: 15.5, fontWeight: 700 }}>{derniere.enseignante}</p>
-          <p className="discret" style={{ margin: '1px 0 0', fontSize: 12.5 }}>{dateLongue(derniere.date)}</p>
+          <p style={{ margin: 0, fontSize: 15.5, fontWeight: 700, lineHeight: 1.25 }}>{derniere.enseignante}</p>
+          <p className="discret" style={{ margin: '2px 0 0', fontSize: 12.5 }}>{dateLongue(derniere.date)}</p>
         </div>
       </div>
-      <p style={{ margin: '14px 0 0', fontFamily: 'var(--titre)', fontStyle: 'italic', fontSize: 19, lineHeight: 1.4, color: 'var(--encre)' }}>« {derniere.appreciation} »</p>
-      <Link to={`/eleve/coran/fiches/${derniere.id}`} style={{ ...boutonRect, marginTop: 16 }}>Consulter ma fiche de suivi</Link>
-      <p style={{ margin: '10px 0 0', textAlign: 'center' }}><Link to="/eleve/coran?onglet=cours" style={lienDiscret}>Mes anciennes fiches</Link></p>
+      <p style={{ margin: '14px 0 0', fontFamily: 'var(--titre)', fontStyle: 'italic', fontSize: 17, lineHeight: 1.5, color: 'var(--encre-douce)' }}>« {derniere.appreciation} »</p>
+      <div style={{ marginTop: 16, display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
+        <Link to={`/eleve/coran/fiches/${derniere.id}`} style={{ ...boutonRect, width: 'auto', height: 40, padding: '0 16px', fontSize: 13.5 }}>Consulter ma fiche de suivi</Link>
+        <Link to="/eleve/coran?onglet=cours" style={lienDiscret}>Anciennes fiches</Link>
+      </div>
     </section>
   )
 }
@@ -79,10 +81,10 @@ export function MesPoints() {
         <h2 style={sousTitre}>Mes points à retravailler</h2>
         <Link to="/eleve/coran/points" style={lienDiscret}>Tout voir</Link>
       </div>
-      {points.length === 0 ? <p className="discret" style={{ margin: '10px 0 0', fontSize: 14 }}>Aucun point en cours, macha Allah.</p> : (
-        <ul style={{ listStyle: 'none', margin: '6px 0 0', padding: 0 }}>
-          {points.slice(0, 3).map((p) => (
-            <li key={p.id} style={{ padding: '12px 0', borderBottom: '1px solid var(--sable)', display: 'flex', gap: 12 }}>
+      {points.length === 0 ? <p className="discret" style={{ margin: '12px 0 0', fontSize: 14 }}>Aucun point en cours, macha Allah.</p> : (
+        <ul style={{ listStyle: 'none', margin: '8px 0 0', padding: 0 }}>
+          {points.slice(0, 3).map((p, k) => (
+            <li key={p.id} style={{ padding: '12px 0', borderBottom: k < Math.min(points.length, 3) - 1 ? '1px solid var(--sable)' : 'none', display: 'flex', gap: 12 }}>
               <span aria-hidden="true" style={{ width: 2, borderRadius: 1, background: CATS_TRAVAIL[p.cat].couleur, flexShrink: 0 }} />
               <span>
                 <span style={{ display: 'block', fontSize: 10.5, letterSpacing: '0.14em', textTransform: 'uppercase', fontWeight: 700, color: CATS_TRAVAIL[p.cat].couleur }}>{CATS_TRAVAIL[p.cat].nom}</span>

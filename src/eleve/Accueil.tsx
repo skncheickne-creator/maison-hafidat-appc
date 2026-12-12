@@ -28,7 +28,7 @@ export default function Accueil() {
   const { notifs, marquer, archiver, supprimer } = useNotifications('eleve', notifsEleve)
 
   return (
-    <div className="ecran">
+    <div className="ecran accueil">
       <header style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
         <Avatar />
         <div style={{ flex: 1 }}>
@@ -40,7 +40,7 @@ export default function Accueil() {
 
       <Carrousel diapos={diapos} images={[photos.arcadesOlivier, photos.rideauArche, photos.coranPupitre, photos.olivierOmbre, photos.patioOlivier, photos.livresPlume, photos.ombresArcades, photos.olivierEtoffe]} />
 
-      <Link to="/eleve/suivi" style={{ display: 'block', marginTop: 18, padding: '18px 20px', background: 'var(--bordeaux)', borderRadius: 18, color: 'var(--beige)', textDecoration: 'none' }}>
+      <Link to="/eleve/suivi" style={{ display: 'block', marginTop: 22, padding: '18px 20px', background: 'var(--bordeaux)', borderRadius: 18, color: 'var(--beige)', textDecoration: 'none' }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline' }}>
           <h2 className="titre-section">Mon suivi du jour</h2>
           <span style={{ fontSize: 12, color: '#F0DCC2' }}>{suivi ? 'renseigné' : 'non renseigné'}</span>
@@ -56,7 +56,7 @@ export default function Accueil() {
         <p style={{ margin: '12px 0 0', fontSize: 12.5, color: '#F0DCC2' }}>Révision : Al-Mulk, pages 562 à 564 · Apprentissage : Al-Qalam 1 à 15</p>
       </Link>
 
-      <section className="section" aria-label="Prochain cours" style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '12px 14px', borderRadius: 14, background: '#E9D7BD' }}>
+      <section className="section suite" aria-label="Prochain cours" style={{ display: 'flex', alignItems: 'center', gap: 14, padding: '13px 18px', borderRadius: 14, background: '#E9D7BD' }}>
         <div style={{ width: 46, textAlign: 'center', borderRight: '1px solid rgba(110,38,51,0.18)', paddingRight: 12, flexShrink: 0 }}>
           <p style={{ margin: 0, fontSize: 11, textTransform: 'uppercase', letterSpacing: '0.1em', color: 'var(--encre-douce)' }}>Lun.</p>
           <p style={{ margin: 0, fontFamily: 'var(--titre)', fontSize: 30, fontWeight: 600, lineHeight: 1, color: 'var(--bordeaux)' }}>14</p>
@@ -80,14 +80,14 @@ export default function Accueil() {
 
       <section className="section">
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline' }}>
-          <h2 className="etiquette">Nouvelles ressources</h2>
+          <h2 className="etiquette-accueil">Nouvelles ressources</h2>
           <Link to="/eleve/ressources" style={{ fontSize: 12.5 }}>Tout voir</Link>
         </div>
-        <div style={{ display: 'flex', gap: 12, overflowX: 'auto', paddingBottom: 4, margin: '0 -24px', padding: '0 24px 4px', scrollSnapType: 'x mandatory', scrollPaddingLeft: 24, overscrollBehaviorX: 'contain', scrollbarWidth: 'none' }}>
+        <div style={{ display: 'flex', gap: 14, overflowX: 'auto', margin: '14px -24px 0', padding: '0 24px 6px', scrollSnapType: 'x mandatory', scrollPaddingLeft: 24, overscrollBehaviorX: 'contain', scrollbarWidth: 'none' }}>
           {nouvellesRessources.map((r) => (
             <Link key={r.id} to={`/eleve/ressources/${r.id}`} style={{ width: Math.round(168 * (r.couverture.ratio ?? 0.75)), flexShrink: 0, scrollSnapAlign: 'start', textDecoration: 'none', color: 'var(--encre)' }}>
               <Couverture f={r.couverture} style={{ height: 168, aspectRatio: 'auto' }} rayon={10} />
-              <p className="discret" style={{ margin: '6px 0 0', fontSize: 12 }}>{r.categorie}</p>
+              <p className="discret" style={{ margin: '8px 0 0', fontSize: 12 }}>{r.categorie}</p>
             </Link>
           ))}
         </div>

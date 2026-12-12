@@ -158,3 +158,8 @@ button:focus-visible, a:focus-visible, input:focus-visible, textarea:focus-visib
   .raccourcis { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); overflow: visible; margin: 20px 0 0; padding: 0; }
 }
 ul[aria-roledescription="carrousel"]::-webkit-scrollbar { display: none; }
+
+/* Accueil élève : rythme vertical (finition) */
+.accueil > .section { margin-top: 36px; }
+.accueil > .section.suite { margin-top: 14px; }
+.accueil .etiquette-accueil { margin: 0; font-size: 11px; letter-spacing: 0.14em; text-transform: uppercase; color: var(--discret); font-weight: 700; }
