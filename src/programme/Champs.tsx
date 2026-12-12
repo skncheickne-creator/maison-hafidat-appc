@@ -54,11 +54,11 @@ export function EditeurPassage({ valeur, onChange, debutSeulement = false }: { v
   const lib = libellePassage(valeur)
   const onglet = (k: typeof mode, l: string) => (
     <button type="button" aria-pressed={mode === k} onClick={() => { setMode(k); if (k === 'sourates') onChange(versVersets()); else if (k === 'pages') onChange(versPages()); else { const [a, b] = pagesJuz(30); onChange({ type: 'pages', de: a, a: b }) } }}
-      style={{ flex: 1, height: 32, border: 0, borderRadius: 8, fontSize: 12.5, fontWeight: 700, background: mode === k ? 'var(--encre)' : 'transparent', color: mode === k ? 'var(--beige)' : 'var(--encre-douce)' }}>{l}</button>
+      style={{ flex: 1, height: 34, border: 0, borderRadius: 9, fontSize: 12.5, fontWeight: 700, background: mode === k ? 'var(--beige-clair)' : 'transparent', color: mode === k ? 'var(--bordeaux)' : 'var(--encre-douce)', boxShadow: mode === k ? '0 1px 2px rgba(43,29,24,0.08)' : 'none' }}>{l}</button>
   )
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-      <div style={{ display: 'flex', padding: 3, borderRadius: 10, border: '1px solid var(--sable-fonce)' }}>
+      <div style={{ display: 'flex', padding: 3, borderRadius: 12, background: '#F3DFC3' }}>
         {onglet('sourates', 'Sourates')}{onglet('pages', 'Pages')}{onglet('juz', 'Juz')}
       </div>
       {mode === 'sourates' && valeur.type === 'versets' && (

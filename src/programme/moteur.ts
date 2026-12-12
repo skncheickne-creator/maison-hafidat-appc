@@ -16,6 +16,8 @@ export interface Consigne {
   id: string
   cat: string
   passage?: Passage
+  /** Plusieurs passages distincts (tilawah, lecture, récupération, catégories personnelles). Prioritaire sur passage. */
+  passages?: Passage[]
   acquis?: Passage[]
   mode: Mode
   portee?: Portee
@@ -317,15 +319,15 @@ export function generer(par: Parametres, consignes: Consigne[]): Tache[] {
       continue
     }
 
-    if (!c.passage) continue
-    const lib = libellePassage(c.passage)
+    const liste = c.passages?.length ? c.passages : c.passage ? [c.passage] : []
+    if (liste.length === 0) continue
     if (c.mode === 'quotidien') {
-      for (const d of jours) ajoute(c, d, { ...lib, pages: pagesDe(c.passage) })
+      for (const d of jours) for (const p of liste) ajoute(c, d, { ...libellePassage(p), pages: pagesDe(p) })
       continue
     }
 
-    // Répartition d'un passage sur les jours choisis (chaque semaine, ou une fois sur la période)
-    const [p1, p2] = pagesDe(c.passage)
+    // Répartition des passages sur les jours choisis (chaque semaine, ou une fois sur la période)
+    const pagesListe = pagesAcquises(liste)
     const groupes: string[][] = []
     if (c.portee === 'periode') groupes.push(jours)
     else for (const d of jours) {
@@ -333,15 +335,14 @@ export function generer(par: Parametres, consignes: Consigne[]): Tache[] {
       if (der && lundiDe(der[0]) === lundiDe(d)) der.push(d); else groupes.push([d])
     }
     for (const g of groupes) {
-      const n = p2 - p1 + 1
+      const n = pagesListe.length
       const total = g.reduce((t, d) => t + poids(d), 0)
       let pos = 0
       g.forEach((d, k) => {
         const a = Math.round(pos), b = k === g.length - 1 ? n : Math.round(pos + (n * poids(d)) / total)
         pos += (n * poids(d)) / total
         if (b <= a) return
-        const l = libellePages(p1 + a, p1 + b - 1)
-        ajoute(c, d, { ...l, pages: [p1 + a, p1 + b - 1] })
+        ajoute(c, d, libelleIntervalles(pagesListe.slice(a, b)))
       })
     }
   }
@@ -372,8 +373,9 @@ export function resumeConsigne(c: Consigne): string {
     return `${q} par jour à partir de ${depart} · ${jours}`
   }
   if (c.cat === 'jadid' && !c.passage) return `ce que tu as appris ces ${c.derniersJours ?? 5} derniers jours · ${jours}`
-  if (!c.passage) return 'Passage à préciser'
-  const l = libellePassage(c.passage)
+  const liste = c.passages?.length ? c.passages : c.passage ? [c.passage] : []
+  if (!liste.length) return 'Passage à préciser'
+  const l = { titre: liste.map((p) => libellePassage(p).titre).join(' + '), detail: liste.map((p) => libellePassage(p).detail).join(' + ') }
   const freq = c.mode === 'quotidien' ? 'le même passage chaque jour' : c.portee === 'periode' ? 'réparti sur toute la période' : 'réparti sur la semaine'
   return `${l.titre} (${l.detail}) · ${freq} · ${jours}`
 }

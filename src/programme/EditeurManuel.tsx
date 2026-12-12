@@ -1,14 +1,18 @@
-// Création manuelle du programme : période, jours de repos, catégories (couleurs, catégories personnelles),
-// tâches (passage, jours, fréquence), puis aperçu jour par jour où chaque tâche peut être déplacée ou retirée.
+// Création manuelle du programme, en deux temps :
+// 1. une page épurée (période, jours de repos, « Mon travail ») où chaque tâche s'ajoute ou se modifie dans un panneau
+//    qui remonte du bas de l'écran ; les catégories se personnalisent depuis l'icône de réglages ;
+// 2. un aperçu complet de la période, où l'on vérifie, corrige (déplacer, retirer) puis valide.
+// Toutes les règles de calcul restent celles du moteur.
 
 import { useEffect, useMemo, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { Retour } from '../commun/Icones'
-import { ChipsJours, EditeurPassage, ORDRE_JOURS, Palette } from './Champs'
-import { CATEGORIES_BASE, JOURS, PALETTE, ajouterJours, aujourdhuiIso, dateLongue, generer, joursEntre, jourSemaine, lundiDe, nouvelId, resumeConsigne,
-  type Categorie, type Consigne, type Parametres, type Tache } from './moteur'
+import { JUZ_NOMS } from '../donnees/noms'
+import { EditeurPassage, Palette } from './Champs'
+import { CATEGORIES_BASE, JOURS, PALETTE, ajouterJours, aujourdhuiIso, dateAbregee, dateLongue, generer, joursEntre, jourSemaine, libellePassage, lundiDe, nbVersets, nomSourate,
+  nouvelId, pagesDe, pagesJuz, type Categorie, type Consigne, type Parametres, type Passage, type Tache } from './moteur'
 import { enregistrerProgramme, programmeActuel } from './store'
-import { CarteTache, teinte } from './VueProgramme'
+import { CarteTache } from './VueProgramme'
 
 export const CLE_BROUILLON = 'mh-brouillon-programme'
 type Brouillon = { parametres: Parametres; consignes: Consigne[]; categories: Categorie[] }
@@ -29,134 +33,331 @@ function brouillonInitial(): Brouillon {
   return { parametres: periodeParDefaut(), consignes: [], categories: CATEGORIES_BASE }
 }
 
+const AUTRES = (cat: string) => !['revision', 'apprentissage', 'jadid'].includes(cat)
 function consigneVierge(cat: string): Consigne {
   const base = { id: nouvelId('c'), cat, mode: 'repartir' as const }
   if (cat === 'revision') return { ...base, acquis: [{ type: 'pages', de: 582, a: 604 }] }
-  if (cat === 'apprentissage') return { ...base, passage: { type: 'versets', de: { s: 68, a: 1 }, a: { s: 114, a: 6 } }, quantite: { valeur: 5, unite: 'verset' } }
+  if (cat === 'apprentissage') return { ...base, passage: { type: 'versets', de: { s: 68, a: 1 }, a: { s: 114, a: 6 } }, quantite: { valeur: 0.5, unite: 'page' } }
   if (cat === 'jadid') return { ...base, mode: 'quotidien', derniersJours: 5 }
-  return { ...base, portee: 'semaine', passage: { type: 'pages', de: 1, a: 10 } }
+  return { ...base, portee: 'semaine', passages: [{ type: 'pages', de: 2, a: 11 }] }
+}
+const passagesDe = (c: Consigne): Passage[] => (c.passages?.length ? c.passages : c.passage ? [c.passage] : [])
+
+/* ---------- Libellés compacts ---------- */
+
+const ORDRE = [1, 2, 3, 4, 5, 6, 0]
+export function phraseJours(jours: number[]) {
+  const j = ORDRE.filter((x) => jours.includes(x))
+  if (j.length === 0) return 'Aucun jour'
+  if (j.length === 7) return 'Tous les jours'
+  const idx = j.map((x) => ORDRE.indexOf(x))
+  const suite = idx.every((v, k) => k === 0 || v === idx[k - 1] + 1)
+  if (suite && j.length >= 3) return `Du ${JOURS[j[0]].toLowerCase()} au ${JOURS[j[j.length - 1]].toLowerCase()}`
+  const noms = j.map((x) => JOURS[x].toLowerCase())
+  const t = noms.length === 1 ? noms[0] : `${noms.slice(0, -1).join(', ')} et ${noms[noms.length - 1]}`
+  return t.charAt(0).toUpperCase() + t.slice(1)
 }
 
-const Bloc = ({ titre, aide, children }: { titre: string; aide?: string; children: React.ReactNode }) => (
-  <section style={{ marginTop: 26 }}>
-    <h2 className="titre-section" style={{ fontSize: 22 }}>{titre}</h2>
-    {aide && <p className="discret" style={{ margin: '2px 0 0', fontSize: 12.5 }}>{aide}</p>}
-    <div style={{ marginTop: 12 }}>{children}</div>
-  </section>
-)
+function nomPassage(p: Passage): string {
+  const [a, b] = pagesDe(p)
+  for (let j = 1; j <= 30; j++) { const [x, y] = pagesJuz(j); if (x === a && y === b) return j >= 29 ? `Juz ${JUZ_NOMS[j - 1]}` : `Juz ${j}` }
+  if (p.type === 'versets') {
+    if (p.de.s === p.a.s) return p.de.a === 1 && p.a.a === nbVersets(p.de.s) ? nomSourate(p.de.s) : `${nomSourate(p.de.s)} · versets ${p.de.a} à ${p.a.a}`
+    return `${nomSourate(p.de.s)} → ${nomSourate(p.a.s)}`
+  }
+  return `${libellePassage(p).titre} · ${a === b ? `page ${a}` : `pages ${a} à ${b}`}`
+}
 
-const petitBouton = { height: 34, padding: '0 12px', borderRadius: 17, border: '1px solid var(--sable-fonce)', background: 'transparent', color: 'var(--encre)', fontSize: 12.5, fontWeight: 700 } as const
+function quantiteTexte(q: Consigne['quantite']) {
+  if (!q) return ''
+  if (q.unite === 'verset') return `${q.valeur} versets par jour`
+  return q.valeur < 1 ? '½ page par jour' : `${q.valeur} page${q.valeur > 1 ? 's' : ''} par jour`
+}
 
-function FormulaireConsigne({ c, categories, repos, aApprentissage, onChange, onFermer }: {
-  c: Consigne; categories: Categorie[]; repos: number[]; aApprentissage: boolean; onChange: (c: Consigne) => void; onFermer: () => void
-}) {
-  const cat = categories.find((x) => x.cle === c.cat)!
-  const change = (m: Partial<Consigne>) => onChange({ ...c, ...m })
+function resumeCompact(c: Consigne, repos: number[]): { passage: string; jours: string } {
+  const jours = c.jours?.length ? c.jours : ORDRE.filter((j) => !repos.includes(j))
+  let jt = phraseJours(jours)
+  let passage: string
+  if (c.cat === 'revision') passage = (c.acquis ?? []).map(nomPassage).join(' + ') + (c.sourates ? ' · sourates entières' : '')
+  else if (c.cat === 'apprentissage' && c.passage) {
+    const d = c.passage.type === 'pages' ? `Page ${c.passage.de}` : c.passage.de.a > 1 ? `${nomSourate(c.passage.de.s)}, verset ${c.passage.de.a}` : nomSourate(c.passage.de.s)
+    passage = `${d} · ${quantiteTexte(c.quantite)}`
+  } else if (c.cat === 'jadid' && !c.passage) passage = `Mes ${c.derniersJours ?? 5} derniers jours d’apprentissage`
+  else {
+    passage = passagesDe(c).map(nomPassage).join(' + ')
+    if (AUTRES(c.cat)) jt += c.mode === 'quotidien' ? ' · le même passage' : c.portee === 'periode' ? ' · une fois sur la période' : ' · répartie sur la semaine'
+  }
+  return { passage, jours: jt }
+}
+
+/* ---------- Petits éléments ---------- */
+
+const trait = { fill: 'none', stroke: 'currentColor', strokeWidth: 1.5, strokeLinecap: 'round' as const, strokeLinejoin: 'round' as const, 'aria-hidden': true }
+const IconeCrayon = () => <svg width="19" height="19" viewBox="0 0 24 24" {...trait}><path d="M4 20h4L19 9l-4-4L4 16v4zM13.5 6.5l4 4" /></svg>
+const IconeReglages = () => <svg width="20" height="20" viewBox="0 0 24 24" {...trait}><path d="M4 7h10M18 7h2M4 17h4M12 17h8" /><circle cx="16" cy="7" r="2" /><circle cx="10" cy="17" r="2" /></svg>
+const IconeFermer = () => <svg width="20" height="20" viewBox="0 0 24 24" {...trait}><path d="M6 6l12 12M18 6L6 18" /></svg>
+const boutonIcone = { width: 40, height: 40, border: 0, background: 'none', color: 'var(--encre-douce)', display: 'flex', alignItems: 'center', justifyContent: 'center', borderRadius: 20, flexShrink: 0 } as const
+const lienDiscret = { border: 0, background: 'none', padding: '8px 0', color: 'var(--bordeaux)', fontSize: 14, fontWeight: 700, textAlign: 'left' as const }
+const sousTitre = { margin: 0, fontSize: 11, letterSpacing: '0.14em', textTransform: 'uppercase' as const, fontWeight: 700, color: 'var(--discret)' }
+const BEIGE_SOUTENU = '#F3DFC3'
+
+function CerclesJours({ valeur, onChange, desactives = [], etiquette }: { valeur: number[]; onChange: (j: number[]) => void; desactives?: number[]; etiquette: string }) {
   return (
-    <div style={{ marginTop: 10, padding: 14, borderRadius: 12, border: `1px solid ${cat.couleur}`, background: 'var(--beige-clair)', display: 'flex', flexDirection: 'column', gap: 16 }}>
-      <div>
-        <p className="etiquette">Catégorie</p>
-        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
-          {categories.map((k) => (
-            <button key={k.cle} type="button" aria-pressed={k.cle === c.cat} onClick={() => onChange({ ...consigneVierge(k.cle), id: c.id, jours: c.jours })}
-              style={{ ...petitBouton, borderColor: k.cle === c.cat ? k.couleur : 'var(--sable-fonce)', background: k.cle === c.cat ? k.couleur : 'transparent', color: k.cle === c.cat ? '#FFF8EE' : 'var(--encre)' }}>{k.nom}</button>
-          ))}
-        </div>
-      </div>
-
-      {c.cat === 'revision' ? (
-        <div>
-          <p className="etiquette">Mes acquis à réviser</p>
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
-            {(c.acquis ?? []).map((p, k) => (
-              <div key={k} style={{ paddingBottom: 12, borderBottom: '1px solid var(--sable)' }}>
-                <EditeurPassage valeur={p} onChange={(np) => change({ acquis: c.acquis!.map((x, i) => (i === k ? np : x)) })} />
-                {c.acquis!.length > 1 && <button type="button" onClick={() => change({ acquis: c.acquis!.filter((_, i) => i !== k) })} style={{ ...petitBouton, marginTop: 8, color: '#B3261E' }}>Retirer ce passage</button>}
-              </div>
-            ))}
-          </div>
-          <button type="button" onClick={() => change({ acquis: [...(c.acquis ?? []), { type: 'pages', de: 1, a: 21 }] })} style={{ ...petitBouton, marginTop: 10 }}>+ Ajouter un passage</button>
-          <label style={{ marginTop: 14, display: 'flex', alignItems: 'center', gap: 10, fontSize: 14 }}>
-            <input type="checkbox" checked={!!c.sourates} onChange={(e) => change({ sourates: e.target.checked })} style={{ width: 20, height: 20, accentColor: 'var(--bordeaux)' }} />
-            Réviser par sourates entières
-          </label>
-          <p className="discret" style={{ margin: '6px 0 0', fontSize: 12 }}>Tous tes acquis sont revus chaque semaine, répartis sur tes jours de travail.</p>
-        </div>
-      ) : c.cat === 'apprentissage' && c.passage && c.quantite ? (
-        <>
-          <div>
-            <p className="etiquette">Point de départ</p>
-            <EditeurPassage debutSeulement valeur={c.passage} onChange={(p) => change({ passage: p.type === 'pages' ? { ...p, a: 604 } : { ...p, a: { s: 114, a: 6 } } })} />
-          </div>
-          <div>
-            <p className="etiquette">Quantité par jour</p>
-            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, alignItems: 'center' }}>
-              {([[0.5, 'page', '½ page'], [1, 'page', '1 page'], [2, 'page', '2 pages']] as const).map(([v, u, l]) => {
-                const actif = c.quantite!.unite === u && c.quantite!.valeur === v
-                return <button key={l} type="button" aria-pressed={actif} onClick={() => change({ quantite: { valeur: v, unite: u } })} style={{ ...petitBouton, background: actif ? 'var(--encre)' : 'transparent', color: actif ? 'var(--beige)' : 'var(--encre)' }}>{l}</button>
-              })}
-              <span style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 13 }}>
-                <input aria-label="Nombre de versets par jour" type="number" inputMode="numeric" min={1} max={50}
-                  value={c.quantite.unite === 'verset' ? c.quantite.valeur : ''} placeholder="—"
-                  onChange={(e) => change({ quantite: { valeur: Math.max(1, Math.min(50, Number(e.target.value) || 1)), unite: 'verset' } })}
-                  style={{ width: 58, height: 34, borderRadius: 8, border: '1px solid var(--sable-fonce)', background: 'var(--beige)', textAlign: 'center', font: '16px var(--texte)' }} />
-                versets
-              </span>
-            </div>
-          </div>
-        </>
-      ) : c.cat === 'jadid' && !c.passage ? (
-        <div>
-          <p className="etiquette">Ce que tu as appris ces derniers jours</p>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 14 }}>
-            Les
-            <input aria-label="Nombre de jours" type="number" inputMode="numeric" min={1} max={14} value={c.derniersJours ?? 5}
-              onChange={(e) => change({ derniersJours: Math.max(1, Math.min(14, Number(e.target.value) || 5)) })}
-              style={{ width: 58, height: 36, borderRadius: 8, border: '1px solid var(--sable-fonce)', background: 'var(--beige)', textAlign: 'center', font: '16px var(--texte)' }} />
-            derniers jours d’apprentissage
-          </div>
-          {!aApprentissage && <p style={{ margin: '8px 0 0', fontSize: 12.5, color: '#8A4B20' }}>Ajoute une tâche d’apprentissage pour que le jadid récent se calcule, ou choisis un passage fixe.</p>}
-          <button type="button" onClick={() => change({ passage: { type: 'pages', de: 562, a: 564 } })} style={{ ...petitBouton, marginTop: 10 }}>Choisir plutôt un passage fixe</button>
-        </div>
-      ) : c.passage ? (
-        <>
-          <div>
-            <p className="etiquette">Passage</p>
-            <EditeurPassage valeur={c.passage} onChange={(p) => change({ passage: p })} />
-          </div>
-          <div>
-            <p className="etiquette">Fréquence</p>
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-              {([['quotidien', undefined, 'Le même passage chaque jour'], ['repartir', 'semaine', 'Réparti sur la semaine (revu chaque semaine)'], ['repartir', 'periode', 'Réparti sur toute la période (une seule fois)']] as const).map(([m, po, l]) => {
-                const actif = c.mode === m && (m === 'quotidien' || (c.portee ?? 'semaine') === po)
-                return (
-                  <label key={l} style={{ display: 'flex', alignItems: 'center', gap: 10, fontSize: 14 }}>
-                    <input type="radio" name={'freq-' + c.id} checked={actif} onChange={() => change({ mode: m, portee: po })} style={{ width: 18, height: 18, accentColor: 'var(--bordeaux)' }} />{l}
-                  </label>
-                )
-              })}
-            </div>
-          </div>
-        </>
-      ) : null}
-
-      <div>
-        <p className="etiquette">Jours concernés</p>
-        <ChipsJours etiquette="Jours concernés" valeur={c.jours?.length ? c.jours : ORDRE_JOURS.filter((j) => !repos.includes(j))} desactives={repos}
-          onChange={(j) => change({ jours: j.filter((x) => !repos.includes(x)) })} />
-      </div>
-      <button type="button" className="bouton" onClick={onFermer} style={{ height: 44, alignSelf: 'flex-start' }}>Terminé</button>
+    <div role="group" aria-label={etiquette} style={{ display: 'flex', justifyContent: 'space-between', gap: 4 }}>
+      {ORDRE.map((j) => {
+        const actif = valeur.includes(j), off = desactives.includes(j)
+        return (
+          <button key={j} type="button" aria-pressed={actif} aria-label={JOURS[j]} disabled={off} onClick={() => onChange(actif ? valeur.filter((x) => x !== j) : [...valeur, j])}
+            style={{ width: 40, height: 40, borderRadius: 20, padding: 0, fontSize: 13.5, fontWeight: 700, transition: 'background 180ms, color 180ms',
+              border: actif ? '1px solid var(--bordeaux)' : '1px solid rgba(110,38,51,0.18)', background: actif ? 'var(--bordeaux)' : 'transparent',
+              color: actif ? 'var(--beige)' : off ? '#C9B49E' : 'var(--encre)' }}>
+            {JOURS[j].slice(0, 1)}
+          </button>
+        )
+      })}
     </div>
   )
 }
 
+function Interrupteur({ actif, onChange, libelle }: { actif: boolean; onChange: (v: boolean) => void; libelle: string }) {
+  return (
+    <button type="button" role="switch" aria-checked={actif} onClick={() => onChange(!actif)}
+      style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', width: '100%', gap: 12, border: 0, background: 'none', padding: '6px 0', color: 'var(--encre)', fontSize: 15, textAlign: 'left' }}>
+      {libelle}
+      <span aria-hidden="true" style={{ width: 44, height: 26, borderRadius: 13, background: actif ? 'var(--bordeaux)' : '#E2CDB0', position: 'relative', transition: 'background 200ms', flexShrink: 0 }}>
+        <span style={{ position: 'absolute', top: 3, left: actif ? 21 : 3, width: 20, height: 20, borderRadius: 10, background: '#FFF8EE', transition: 'left 200ms' }} />
+      </span>
+    </button>
+  )
+}
+
+function Segments<T extends string | number>({ options, valeur, onChange, etiquette }: { options: [T, string][]; valeur: T | null; onChange: (v: T) => void; etiquette: string }) {
+  return (
+    <div role="radiogroup" aria-label={etiquette} style={{ display: 'flex', padding: 3, borderRadius: 12, background: BEIGE_SOUTENU }}>
+      {options.map(([v, l]) => (
+        <button key={String(v)} type="button" role="radio" aria-checked={valeur === v} onClick={() => onChange(v)}
+          style={{ flex: 1, height: 36, border: 0, borderRadius: 9, fontSize: 13, fontWeight: 700, background: valeur === v ? 'var(--beige-clair)' : 'transparent', color: valeur === v ? 'var(--bordeaux)' : 'var(--encre-douce)', boxShadow: valeur === v ? '0 1px 2px rgba(43,29,24,0.08)' : 'none', transition: 'background 160ms' }}>{l}</button>
+      ))}
+    </div>
+  )
+}
+
+/** Panneau qui remonte depuis le bas de l'écran. */
+function Feuille({ titre, onFermer, children, pied }: { titre: string; onFermer: () => void; children: React.ReactNode; pied?: React.ReactNode }) {
+  const [visible, setVisible] = useState(false)
+  const fermer = () => { setVisible(false); window.setTimeout(onFermer, 220) }
+  useEffect(() => {
+    const id = requestAnimationFrame(() => setVisible(true))
+    const echap = (e: KeyboardEvent) => { if (e.key === 'Escape') { setVisible(false); window.setTimeout(onFermer, 220) } }
+    window.addEventListener('keydown', echap)
+    const avant = document.body.style.overflow; document.body.style.overflow = 'hidden'
+    return () => { cancelAnimationFrame(id); window.removeEventListener('keydown', echap); document.body.style.overflow = avant }
+  }, [onFermer])
+  return (
+    <div role="dialog" aria-modal="true" aria-label={titre} onClick={fermer}
+      style={{ position: 'fixed', inset: 0, zIndex: 50, background: visible ? 'rgba(43,29,24,0.32)' : 'rgba(43,29,24,0)', transition: 'background 240ms ease', display: 'flex', alignItems: 'flex-end', justifyContent: 'center' }}>
+      <div onClick={(e) => e.stopPropagation()}
+        style={{ width: '100%', maxWidth: 560, maxHeight: '90dvh', display: 'flex', flexDirection: 'column', background: 'var(--beige)', borderRadius: '20px 20px 0 0',
+          transform: visible ? 'translateY(0)' : 'translateY(100%)', transition: 'transform 280ms cubic-bezier(.22,.8,.3,1)' }}>
+        <div style={{ padding: '8px 20px 0', flexShrink: 0 }}>
+          <span aria-hidden="true" style={{ display: 'block', width: 36, height: 4, borderRadius: 2, background: '#DCC6A8', margin: '0 auto 10px' }} />
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+            <h2 className="titre-section" style={{ fontSize: 24 }}>{titre}</h2>
+            <button type="button" aria-label="Fermer" onClick={fermer} style={{ ...boutonIcone, marginRight: -10 }}><IconeFermer /></button>
+          </div>
+        </div>
+        <div style={{ overflowY: 'auto', padding: '6px 20px 20px', flex: 1, overscrollBehavior: 'contain' }}>{children}</div>
+        {pied && <div style={{ padding: '12px 20px calc(env(safe-area-inset-bottom) + 14px)', borderTop: '1px solid var(--sable)', flexShrink: 0 }}>{pied}</div>}
+      </div>
+    </div>
+  )
+}
+
+const Rubrique = ({ titre, children, aide }: { titre: string; children: React.ReactNode; aide?: string }) => (
+  <section style={{ marginTop: 22 }}>
+    <p style={sousTitre}>{titre}</p>
+    {aide && <p className="discret" style={{ margin: '3px 0 0', fontSize: 12.5 }}>{aide}</p>}
+    <div style={{ marginTop: 10 }}>{children}</div>
+  </section>
+)
+
+const Compteur = ({ valeur, min, max, onChange, avant, apres, etiquette }: { valeur: number; min: number; max: number; onChange: (v: number) => void; avant?: string; apres: string; etiquette: string }) => (
+  <div style={{ display: 'flex', alignItems: 'center', gap: 12, fontSize: 15 }}>
+    <button type="button" aria-label={`Diminuer : ${etiquette}`} onClick={() => onChange(Math.max(min, valeur - 1))} style={{ ...boutonIcone, border: '1px solid var(--sable-fonce)', width: 36, height: 36, color: 'var(--encre)' }}>−</button>
+    <span style={{ minWidth: 120, textAlign: 'center' }}>{avant} <b style={{ fontFamily: 'var(--titre)', fontSize: 24 }}>{valeur}</b> {apres}</span>
+    <button type="button" aria-label={`Augmenter : ${etiquette}`} onClick={() => onChange(Math.min(max, valeur + 1))} style={{ ...boutonIcone, border: '1px solid var(--sable-fonce)', width: 36, height: 36, color: 'var(--encre)' }}>+</button>
+  </div>
+)
+
+/* ---------- Panneau d'une tâche ---------- */
+
+function FeuilleTache({ initiale, nouvelle, categories, repos, aApprentissage, onEnregistrer, onSupprimer, onFermer }: {
+  initiale: Consigne; nouvelle: boolean; categories: Categorie[]; repos: number[]; aApprentissage: boolean
+  onEnregistrer: (c: Consigne) => void; onSupprimer: () => void; onFermer: () => void
+}) {
+  const [c, setC] = useState<Consigne>(initiale)
+  const change = (m: Partial<Consigne>) => setC({ ...c, ...m })
+  const passages = passagesDe(c)
+  const setPassages = (l: Passage[]) => change({ passages: l, passage: l[0] })
+  const joursEffectifs = c.jours?.length ? c.jours : ORDRE.filter((j) => !repos.includes(j))
+  const [quantiteVersets, setQuantiteVersets] = useState(c.quantite?.unite === 'verset')
+
+  const listePassages = (l: Passage[], maj: (l: Passage[]) => void, libelleAjout: string, defaut: Passage) => (
+    <div style={{ display: 'flex', flexDirection: 'column' }}>
+      {l.map((p, k) => (
+        <div key={k} style={{ padding: '12px 0', borderTop: k ? '1px solid var(--sable)' : 'none' }}>
+          {l.length > 1 && (
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
+              <span className="discret" style={{ fontSize: 12.5 }}>Passage {k + 1}</span>
+              <button type="button" onClick={() => maj(l.filter((_, i) => i !== k))} style={{ ...lienDiscret, padding: 0, fontSize: 12.5, color: '#B3261E', fontWeight: 400 }}>Retirer</button>
+            </div>
+          )}
+          <EditeurPassage valeur={p} onChange={(np) => maj(l.map((x, i) => (i === k ? np : x)))} />
+        </div>
+      ))}
+      <button type="button" onClick={() => maj([...l, defaut])} style={lienDiscret}>+ {libelleAjout}</button>
+    </div>
+  )
+
+  return (
+    <Feuille titre={nouvelle ? 'Nouvelle tâche' : 'Modifier la tâche'} onFermer={onFermer}
+      pied={
+        <div style={{ display: 'flex', alignItems: 'center', gap: 14 }}>
+          {!nouvelle && <button type="button" onClick={onSupprimer} style={{ ...lienDiscret, color: '#B3261E', fontWeight: 400 }}>Supprimer</button>}
+          <button type="button" className="bouton" style={{ flex: 1, height: 50 }} onClick={() => onEnregistrer(c)}>Enregistrer</button>
+        </div>
+      }>
+      <Rubrique titre="Catégorie">
+        <div role="radiogroup" aria-label="Catégorie" style={{ display: 'flex', gap: 18, overflowX: 'auto', margin: '0 -20px', padding: '0 20px 4px', scrollbarWidth: 'none' }}>
+          {categories.map((k) => {
+            const actif = k.cle === c.cat
+            return (
+              <button key={k.cle} type="button" role="radio" aria-checked={actif} onClick={() => { if (!actif) setC({ ...consigneVierge(k.cle), id: c.id, jours: c.jours }) }}
+                style={{ flexShrink: 0, border: 0, background: 'none', padding: '6px 0 8px', display: 'flex', alignItems: 'center', gap: 7, fontSize: 14.5, fontWeight: actif ? 700 : 400,
+                  color: actif ? 'var(--encre)' : 'var(--encre-douce)', borderBottom: `2px solid ${actif ? k.couleur : 'transparent'}`, transition: 'border-color 180ms' }}>
+                <span style={{ width: 9, height: 9, borderRadius: 5, background: k.couleur }} />{k.nom}
+              </button>
+            )
+          })}
+        </div>
+      </Rubrique>
+
+      {c.cat === 'revision' && (
+        <>
+          <Rubrique titre="Mes acquis à réviser" aide="Tout est revu chaque semaine, réparti sur tes jours de travail.">
+            {listePassages(c.acquis ?? [], (l) => change({ acquis: l }), 'Ajouter un passage', { type: 'pages', de: 1, a: 21 })}
+          </Rubrique>
+          <div style={{ marginTop: 6 }}><Interrupteur actif={!!c.sourates} onChange={(v) => change({ sourates: v })} libelle="Réviser par sourates entières" /></div>
+        </>
+      )}
+
+      {c.cat === 'apprentissage' && c.passage && (
+        <>
+          <Rubrique titre="Point de départ">
+            <EditeurPassage debutSeulement valeur={c.passage} onChange={(p) => change({ passage: p.type === 'pages' ? { ...p, a: 604 } : { ...p, a: { s: 114, a: 6 } } })} />
+          </Rubrique>
+          <Rubrique titre="Chaque jour">
+            <Segments etiquette="Quantité par jour" valeur={quantiteVersets ? 'v' : c.quantite?.valeur === 0.5 ? '0.5' : c.quantite?.valeur === 1 ? '1' : c.quantite?.valeur === 2 ? '2' : null}
+              options={[['0.5', '½ page'], ['1', '1 page'], ['2', '2 pages'], ['v', 'Versets']]}
+              onChange={(v) => { if (v === 'v') { setQuantiteVersets(true); change({ quantite: { valeur: c.quantite?.unite === 'verset' ? c.quantite.valeur : 5, unite: 'verset' } }) } else { setQuantiteVersets(false); change({ quantite: { valeur: Number(v), unite: 'page' } }) } }} />
+            {quantiteVersets && <div style={{ marginTop: 12 }}><Compteur etiquette="versets par jour" valeur={c.quantite?.valeur ?? 5} min={1} max={50} apres="versets" onChange={(v) => change({ quantite: { valeur: v, unite: 'verset' } })} /></div>}
+          </Rubrique>
+        </>
+      )}
+
+      {c.cat === 'jadid' && (
+        <Rubrique titre="À revoir chaque jour">
+          <Segments etiquette="Source du jadid" valeur={c.passage ? 'fixe' : 'recent'} options={[['recent', 'Mes derniers jours'], ['fixe', 'Un passage fixe']]}
+            onChange={(v) => change(v === 'fixe' ? { passage: { type: 'pages', de: 562, a: 564 } } : { passage: undefined, passages: undefined })} />
+          {!c.passage ? (
+            <div style={{ marginTop: 14 }}>
+              <Compteur etiquette="jours" valeur={c.derniersJours ?? 5} min={1} max={14} avant="les" apres="derniers jours" onChange={(v) => change({ derniersJours: v })} />
+              {!aApprentissage && <p style={{ margin: '10px 0 0', fontSize: 12.5, color: '#8A4B20' }}>Ajoute aussi une tâche d’apprentissage pour que ce calcul fonctionne.</p>}
+            </div>
+          ) : (
+            <div style={{ marginTop: 12 }}><EditeurPassage valeur={c.passage} onChange={(p) => change({ passage: p })} /></div>
+          )}
+        </Rubrique>
+      )}
+
+      {AUTRES(c.cat) && (
+        <>
+          <Rubrique titre="Passages">{listePassages(passages, setPassages, 'Ajouter un autre passage', { type: 'pages', de: 1, a: 5 })}</Rubrique>
+          <Rubrique titre="Fréquence">
+            <div role="radiogroup" aria-label="Fréquence" style={{ display: 'flex', flexDirection: 'column' }}>
+              {([['quotidien', undefined, 'Le même passage chaque jour'], ['repartir', 'semaine', 'Réparti sur la semaine'], ['repartir', 'periode', 'Une seule fois sur toute la période']] as const).map(([m, po, l]) => {
+                const actif = c.mode === m && (m === 'quotidien' || (c.portee ?? 'semaine') === po)
+                return (
+                  <button key={l} type="button" role="radio" aria-checked={actif} onClick={() => change({ mode: m, portee: po })}
+                    style={{ display: 'flex', alignItems: 'center', gap: 12, border: 0, background: 'none', padding: '9px 0', fontSize: 15, color: 'var(--encre)', textAlign: 'left' }}>
+                    <span aria-hidden="true" style={{ width: 20, height: 20, borderRadius: 10, border: `1.5px solid ${actif ? 'var(--bordeaux)' : '#C9B49E'}`, display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
+                      {actif && <span style={{ width: 10, height: 10, borderRadius: 5, background: 'var(--bordeaux)' }} />}
+                    </span>{l}
+                  </button>
+                )
+              })}
+            </div>
+          </Rubrique>
+        </>
+      )}
+
+      <Rubrique titre="Jours concernés" aide={repos.length ? 'Tes jours de repos ne peuvent pas être choisis.' : undefined}>
+        <CerclesJours etiquette="Jours concernés" valeur={joursEffectifs} desactives={repos} onChange={(j) => change({ jours: j.filter((x) => !repos.includes(x)) })} />
+      </Rubrique>
+    </Feuille>
+  )
+}
+
+/* ---------- Panneau des catégories ---------- */
+
+function FeuilleCategories({ categories, consignes, onChange, onFermer }: { categories: Categorie[]; consignes: Consigne[]; onChange: (c: Categorie[], supprimee?: string) => void; onFermer: () => void }) {
+  const [couleurOuverte, setCouleurOuverte] = useState<string | null>(null)
+  const ajouter = () => {
+    const cle = 'perso-' + Date.now().toString(36)
+    const couleur = PALETTE.find((x) => !categories.some((k) => k.couleur === x)) ?? PALETTE[0]
+    onChange([...categories, { cle, nom: 'Nouvelle catégorie', couleur, perso: true }])
+    setCouleurOuverte(cle)
+  }
+  return (
+    <Feuille titre="Mes catégories" onFermer={onFermer}>
+      <p className="discret" style={{ margin: '0 0 6px', fontSize: 13 }}>Touche un nom pour le modifier, ou une pastille pour changer la couleur.</p>
+      <ul style={{ listStyle: 'none', margin: 0, padding: 0 }}>
+        {categories.map((k) => {
+          const utilisee = consignes.filter((c) => c.cat === k.cle).length
+          return (
+            <li key={k.cle} style={{ padding: '10px 0', borderBottom: '1px solid var(--sable)' }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+                <button type="button" aria-label={`Couleur de ${k.nom}`} aria-expanded={couleurOuverte === k.cle} onClick={() => setCouleurOuverte(couleurOuverte === k.cle ? null : k.cle)}
+                  style={{ width: 28, height: 28, borderRadius: 14, border: 0, background: k.couleur, flexShrink: 0, boxShadow: couleurOuverte === k.cle ? '0 0 0 2px var(--beige), 0 0 0 3px var(--encre)' : 'none' }} />
+                <input aria-label="Nom de la catégorie" value={k.nom} maxLength={24} onChange={(e) => onChange(categories.map((x) => (x.cle === k.cle ? { ...x, nom: e.target.value } : x)))}
+                  style={{ flex: 1, minWidth: 0, height: 40, border: 0, borderBottom: '1px solid transparent', background: 'none', font: '600 19px var(--titre)', color: 'var(--encre)', padding: 0, borderRadius: 0 }}
+                  onFocus={(e) => { e.currentTarget.style.borderBottomColor = 'var(--sable-fonce)' }} onBlur={(e) => { e.currentTarget.style.borderBottomColor = 'transparent' }} />
+                {k.perso && (
+                  <button type="button" onClick={() => onChange(categories.filter((x) => x.cle !== k.cle), k.cle)} style={{ ...lienDiscret, padding: 0, fontSize: 12.5, color: '#B3261E', fontWeight: 400 }}>
+                    Supprimer{utilisee ? ` (${utilisee} tâche${utilisee > 1 ? 's' : ''})` : ''}
+                  </button>
+                )}
+              </div>
+              {couleurOuverte === k.cle && <div style={{ marginTop: 12, paddingLeft: 40 }}><Palette valeur={k.couleur} onChange={(x) => onChange(categories.map((y) => (y.cle === k.cle ? { ...y, couleur: x } : y)))} /></div>}
+            </li>
+          )
+        })}
+      </ul>
+      <button type="button" onClick={ajouter} style={{ ...lienDiscret, marginTop: 8 }}>+ Nouvelle catégorie</button>
+    </Feuille>
+  )
+}
+
+/* ---------- Page ---------- */
+
 export default function EditeurManuel() {
   const naviguer = useNavigate()
   const [b, setB] = useState<Brouillon>(brouillonInitial)
-  const [ouverte, setOuverte] = useState<string | null>(null)
-  const [catEdit, setCatEdit] = useState<string | null>(null)
-  const [alerte, setAlerte] = useState<string | null>(null)
   const { parametres: par, consignes, categories } = b
+  const [tacheOuverte, setTacheOuverte] = useState<{ c: Consigne; nouvelle: boolean } | null>(null)
+  const [categoriesOuvertes, setCategoriesOuvertes] = useState(false)
+  const [alerte, setAlerte] = useState<string | null>(null)
+  const [etape, setEtape] = useState<'travail' | 'apercu'>('travail')
 
   const generees = useMemo(() => generer(par, consignes), [par, consignes])
   const [taches, setTaches] = useState<Tache[]>(generees)
@@ -164,131 +365,59 @@ export default function EditeurManuel() {
   useEffect(() => { setTaches(generees); setAjuste(false) }, [generees])
   const [menu, setMenu] = useState<string | null>(null)
   const [semaine, setSemaine] = useState(0)
+  const fermerTache = useMemo(() => () => setTacheOuverte(null), [])
+  const fermerCategories = useMemo(() => () => setCategoriesOuvertes(false), [])
 
   const setPar = (m: Partial<Parametres>) => setB({ ...b, parametres: { ...par, ...m } })
-  const setConsignes = (c: Consigne[]) => setB({ ...b, consignes: c })
   const dates = joursEntre(par.debut, par.fin)
   const lundis = [...new Set(dates.map(lundiDe))]
   const lundi = lundis[Math.min(semaine, lundis.length - 1)] ?? lundiDe(par.debut)
-  const joursSemaine = dates.filter((d) => lundiDe(d) === lundi)
   const periodeOk = par.debut <= par.fin && dates.length <= 120
 
-  const ajouterCategorie = () => {
-    const cle = 'perso-' + Date.now().toString(36)
-    const couleur = PALETTE.find((c) => !categories.some((k) => k.couleur === c)) ?? PALETTE[0]
-    setB({ ...b, categories: [...categories, { cle, nom: 'Nouvelle catégorie', couleur, perso: true }] })
-    setCatEdit(cle)
+  const enregistrerTache = (c: Consigne) => {
+    const existe = consignes.some((x) => x.id === c.id)
+    setB({ ...b, consignes: existe ? consignes.map((x) => (x.id === c.id ? c : x)) : [...consignes, c] })
+    setTacheOuverte(null)
   }
-  const deplacer = (i: number, d: number) => {
-    const c = [...consignes]; const j = i + d
-    if (j < 0 || j >= c.length) return
-    ;[c[i], c[j]] = [c[j], c[i]]; setConsignes(c)
-  }
-  const enregistrer = () => {
+  const valider = () => {
     enregistrerProgramme({ parametres: par, consignes, categories, taches, source: 'manuel' })
     naviguer('/eleve/coran', { state: { message: 'Ton programme est enregistré. Il apparaît aussi dans ton suivi du jour.' } })
   }
+  const categorie = (cle: string) => categories.find((k) => k.cle === cle) ?? { cle, nom: cle, couleur: '#7A6456' }
+  const champDate = { width: '100%', border: 0, borderBottom: '1px solid var(--sable-fonce)', background: 'none', padding: '6px 0 8px', font: '600 20px var(--titre)', color: 'var(--encre)', borderRadius: 0, minWidth: 0 } as const
 
-  return (
-    <div className="ecran">
-      <header style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-        <Link to="/eleve/coran" aria-label="Retour" style={{ width: 44, height: 44, display: 'flex', alignItems: 'center', justifyContent: 'center', marginLeft: -12, color: 'var(--encre)' }}><Retour /></Link>
-        <div>
-          <p className="etiquette" style={{ margin: 0 }}>Mon programme</p>
-          <h1 className="titre-page" style={{ fontSize: 28 }}>Créer moi-même</h1>
-        </div>
-      </header>
+  /* ----- Étape 2 : aperçu ----- */
+  if (etape === 'apercu') {
+    return (
+      <div className="ecran">
+        <header style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+          <button type="button" aria-label="Revenir à mon travail" onClick={() => setEtape('travail')} style={{ ...boutonIcone, marginLeft: -12, color: 'var(--encre)' }}><Retour /></button>
+          <p style={sousTitre}>Étape 2 sur 2</p>
+        </header>
+        <h1 className="titre-page" style={{ fontSize: 30 }}>Aperçu de mon programme</h1>
+        <p className="discret" style={{ margin: '6px 0 0', fontSize: 13.5 }}>Du {dateAbregee(par.debut)} au {dateAbregee(par.fin)} · {taches.length} tâche{taches.length > 1 ? 's' : ''}. Touche une tâche pour la déplacer ou la retirer.</p>
+        {ajuste && <p style={{ margin: '8px 0 0', fontSize: 12.5, color: '#8A4B20' }}>Tu as ajusté certains jours. Revenir modifier ton travail recalculera l’aperçu.</p>}
 
-      <Bloc titre="Période">
-        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
-          <label className="champ" style={{ minWidth: 0 }}>Du<input type="date" value={par.debut} onChange={(e) => e.target.value && setPar({ debut: e.target.value })} /></label>
-          <label className="champ" style={{ minWidth: 0 }}>Au<input type="date" value={par.fin} min={par.debut} onChange={(e) => e.target.value && setPar({ fin: e.target.value })} /></label>
-        </div>
-        {!periodeOk && <p style={{ margin: '8px 0 0', fontSize: 12.5, color: '#B3261E' }}>Choisis une date de fin après la date de début, sur quatre mois au plus.</p>}
-      </Bloc>
-
-      <Bloc titre="Jours de repos" aide="Deux jours au maximum par semaine.">
-        <ChipsJours etiquette="Jours de repos" valeur={par.repos} onChange={(j) => {
-          if (j.length > 2) { setAlerte('Tu peux garder deux jours de repos au maximum.'); return }
-          setAlerte(null); setPar({ repos: j })
-        }} />
-        {alerte && <p role="alert" style={{ margin: '8px 0 0', fontSize: 12.5, color: '#B3261E' }}>{alerte}</p>}
-      </Bloc>
-
-      <Bloc titre="Mes catégories" aide="Touche une catégorie pour changer sa couleur ou son nom.">
-        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
-          {categories.map((k) => (
-            <button key={k.cle} type="button" aria-expanded={catEdit === k.cle} onClick={() => setCatEdit(catEdit === k.cle ? null : k.cle)}
-              style={{ ...petitBouton, display: 'inline-flex', alignItems: 'center', gap: 7, borderColor: catEdit === k.cle ? k.couleur : 'var(--sable-fonce)' }}>
-              <span style={{ width: 10, height: 10, borderRadius: 3, background: k.couleur }} />{k.nom}
-            </button>
-          ))}
-          <button type="button" onClick={ajouterCategorie} style={{ ...petitBouton, borderStyle: 'dashed' }}>+ Nouvelle</button>
-        </div>
-        {catEdit && (() => {
-          const k = categories.find((x) => x.cle === catEdit)!
-          const maj = (m: Partial<Categorie>) => setB({ ...b, categories: categories.map((x) => (x.cle === k.cle ? { ...x, ...m } : x)) })
-          return (
-            <div style={{ marginTop: 10, padding: 14, borderRadius: 12, background: 'var(--beige-clair)', border: '1px solid var(--sable)', display: 'flex', flexDirection: 'column', gap: 12 }}>
-              {k.perso && <label className="champ">Nom<input value={k.nom} maxLength={24} onChange={(e) => maj({ nom: e.target.value })} /></label>}
-              <Palette valeur={k.couleur} onChange={(c) => maj({ couleur: c })} />
-              {k.perso && (
-                <button type="button" onClick={() => { setB({ ...b, categories: categories.filter((x) => x.cle !== k.cle), consignes: consignes.filter((c) => c.cat !== k.cle) }); setCatEdit(null) }}
-                  style={{ ...petitBouton, alignSelf: 'flex-start', color: '#B3261E' }}>Supprimer cette catégorie</button>
-              )}
-            </div>
-          )
-        })()}
-      </Bloc>
-
-      <Bloc titre="Mes tâches" aide="Chaque tâche indique un passage, ses jours et sa fréquence.">
-        {consignes.length === 0 && <p className="discret" style={{ margin: '0 0 10px', fontFamily: 'var(--titre)', fontStyle: 'italic', fontSize: 18 }}>Aucune tâche pour l’instant.</p>}
-        <ol style={{ listStyle: 'none', margin: 0, padding: 0, display: 'flex', flexDirection: 'column', gap: 10 }}>
-          {consignes.map((c, i) => {
-            const k = categories.find((x) => x.cle === c.cat) ?? categories[0]
-            return (
-              <li key={c.id}>
-                <div style={{ display: 'flex', gap: 12, padding: '12px 12px 12px 14px', borderRadius: 10, background: teinte(k.couleur, 0.07) }}>
-                  <span aria-hidden="true" style={{ width: 3, borderRadius: 2, background: k.couleur, flexShrink: 0 }} />
-                  <div style={{ flex: 1, minWidth: 0 }}>
-                    <p style={{ margin: 0, fontSize: 10.5, letterSpacing: '0.13em', textTransform: 'uppercase', fontWeight: 700, color: k.couleur }}>{k.nom}</p>
-                    <p style={{ margin: '4px 0 0', fontSize: 13.5, lineHeight: 1.45 }}>{resumeConsigne(c)}</p>
-                    <div style={{ display: 'flex', gap: 6, marginTop: 10, flexWrap: 'wrap' }}>
-                      <button type="button" onClick={() => setOuverte(ouverte === c.id ? null : c.id)} style={petitBouton}>{ouverte === c.id ? 'Fermer' : 'Modifier'}</button>
-                      <button type="button" aria-label="Monter" disabled={i === 0} onClick={() => deplacer(i, -1)} style={{ ...petitBouton, opacity: i === 0 ? 0.4 : 1 }}>↑</button>
-                      <button type="button" aria-label="Descendre" disabled={i === consignes.length - 1} onClick={() => deplacer(i, 1)} style={{ ...petitBouton, opacity: i === consignes.length - 1 ? 0.4 : 1 }}>↓</button>
-                      <button type="button" onClick={() => setConsignes(consignes.filter((x) => x.id !== c.id))} style={{ ...petitBouton, color: '#B3261E' }}>Supprimer</button>
-                    </div>
-                  </div>
-                </div>
-                {ouverte === c.id && (
-                  <FormulaireConsigne c={c} categories={categories} repos={par.repos} aApprentissage={consignes.some((x) => x.cat === 'apprentissage')}
-                    onChange={(n) => setConsignes(consignes.map((x) => (x.id === c.id ? n : x)))} onFermer={() => setOuverte(null)} />
-                )}
-              </li>
-            )
-          })}
-        </ol>
-        <button type="button" className="bouton-contour" style={{ marginTop: 12 }} onClick={() => { const c = consigneVierge('revision'); setConsignes([...consignes, c]); setOuverte(c.id) }}>+ Ajouter une tâche</button>
-      </Bloc>
-
-      <Bloc titre="Aperçu" aide={ajuste ? 'Tu as ajusté certains jours. Modifier une tâche plus haut recalcule l’aperçu.' : 'Touche une tâche pour la déplacer à un autre jour ou la retirer.'}>
         {lundis.length > 1 && (
-          <div style={{ display: 'flex', gap: 6, overflowX: 'auto', paddingBottom: 4, scrollbarWidth: 'none' }}>
+          <div role="tablist" aria-label="Semaines" style={{ display: 'flex', gap: 20, overflowX: 'auto', marginTop: 16, borderBottom: '1px solid var(--sable)', scrollbarWidth: 'none' }}>
             {lundis.map((l, i) => (
-              <button key={l} type="button" aria-pressed={i === semaine} onClick={() => setSemaine(i)} className={'puce' + (i === semaine ? ' active' : '')} style={{ flexShrink: 0, height: 32 }}>Semaine {i + 1}</button>
+              <button key={l} type="button" role="tab" aria-selected={i === semaine} onClick={() => setSemaine(i)}
+                style={{ flexShrink: 0, border: 0, background: 'none', padding: '8px 0 10px', fontSize: 14, fontWeight: i === semaine ? 700 : 400, color: i === semaine ? 'var(--bordeaux)' : 'var(--discret)', borderBottom: `2px solid ${i === semaine ? 'var(--bordeaux)' : 'transparent'}`, marginBottom: -1 }}>
+                Semaine {i + 1}
+              </button>
             ))}
           </div>
         )}
-        <div style={{ marginTop: 10, display: 'flex', flexDirection: 'column', gap: 14 }}>
-          {joursSemaine.map((d) => {
+
+        <div style={{ marginTop: 14, display: 'flex', flexDirection: 'column', gap: 18 }}>
+          {dates.filter((d) => lundiDe(d) === lundi).map((d) => {
             const duJour = taches.filter((t) => t.date === d)
             const repos = par.repos.includes(jourSemaine(d))
             return (
               <div key={d}>
                 <p style={{ margin: 0, fontSize: 12, letterSpacing: '0.1em', textTransform: 'uppercase', fontWeight: 700, color: repos ? '#A08A78' : 'var(--encre-douce)' }}>{dateLongue(d)}</p>
                 {duJour.length === 0 ? (
-                  <p className="discret" style={{ margin: '4px 0 0', fontFamily: 'var(--titre)', fontStyle: 'italic', fontSize: 16 }}>{repos ? 'Jour de repos' : 'Rien de prévu'}</p>
+                  <p className="discret" style={{ margin: '4px 0 0', fontFamily: 'var(--titre)', fontStyle: 'italic', fontSize: 17 }}>{repos ? 'Jour de repos' : 'Rien de prévu'}</p>
                 ) : (
                   <div style={{ marginTop: 6, display: 'flex', flexDirection: 'column', gap: 6 }}>
                     {duJour.map((t) => (
@@ -297,14 +426,14 @@ export default function EditeurManuel() {
                           <CarteTache t={t} p={{ ...programmeActuel(), categories }} />
                         </button>
                         {menu === t.id && (
-                          <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center', padding: '8px 2px 2px' }}>
-                            <label style={{ fontSize: 12.5, display: 'flex', alignItems: 'center', gap: 6 }}>Déplacer au
+                          <div style={{ display: 'flex', gap: 14, flexWrap: 'wrap', alignItems: 'center', padding: '8px 2px 2px', animation: 'apparition 180ms ease-out' }}>
+                            <label style={{ fontSize: 13, display: 'flex', alignItems: 'center', gap: 6 }}>Déplacer au
                               <select value={t.date} onChange={(e) => { setTaches(taches.map((x) => (x.id === t.id ? { ...x, date: e.target.value } : x)).sort((x, y) => x.date.localeCompare(y.date))); setAjuste(true); setMenu(null) }}
                                 style={{ height: 34, borderRadius: 8, border: '1px solid var(--sable-fonce)', background: 'var(--beige-clair)', font: '16px var(--texte)', maxWidth: 190 }}>
                                 {dates.map((x) => <option key={x} value={x}>{JOURS[jourSemaine(x)]} {x.slice(8)}/{x.slice(5, 7)}</option>)}
                               </select>
                             </label>
-                            <button type="button" onClick={() => { setTaches(taches.filter((x) => x.id !== t.id)); setAjuste(true); setMenu(null) }} style={{ ...petitBouton, color: '#B3261E' }}>Retirer ce jour</button>
+                            <button type="button" onClick={() => { setTaches(taches.filter((x) => x.id !== t.id)); setAjuste(true); setMenu(null) }} style={{ ...lienDiscret, padding: 0, color: '#B3261E', fontWeight: 400, fontSize: 13 }}>Retirer ce jour</button>
                           </div>
                         )}
                       </div>
@@ -315,12 +444,98 @@ export default function EditeurManuel() {
             )
           })}
         </div>
-      </Bloc>
 
-      <div style={{ marginTop: 28 }}>
-        <button type="button" className="bouton large" disabled={!periodeOk || taches.length === 0} onClick={enregistrer} style={{ opacity: !periodeOk || taches.length === 0 ? 0.5 : 1 }}>Enregistrer mon programme</button>
-        <p className="discret" style={{ margin: '10px 0 0', textAlign: 'center', fontSize: 12 }}>Il remplacera ton programme actuel et sera relié à ton suivi quotidien.</p>
+        <div style={{ marginTop: 28 }}>
+          <button type="button" className="bouton large" disabled={taches.length === 0} onClick={valider}>Valider mon programme</button>
+          <button type="button" onClick={() => setEtape('travail')} style={{ ...lienDiscret, display: 'block', margin: '10px auto 0', fontWeight: 400, color: 'var(--encre-douce)' }}>Revenir modifier mon travail</button>
+          <p className="discret" style={{ margin: '6px 0 0', textAlign: 'center', fontSize: 12 }}>Il remplacera ton programme actuel et sera relié à ton suivi quotidien.</p>
+        </div>
       </div>
+    )
+  }
+
+  /* ----- Étape 1 : mon travail ----- */
+  return (
+    <div className="ecran">
+      <header style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+        <Link to="/eleve/coran" aria-label="Retour" style={{ ...boutonIcone, marginLeft: -12, color: 'var(--encre)' }}><Retour /></Link>
+        <p style={sousTitre}>Étape 1 sur 2</p>
+      </header>
+      <h1 className="titre-page" style={{ fontSize: 30 }}>Créer mon programme</h1>
+
+      <section aria-label="Période et repos" style={{ marginTop: 22, padding: '16px 18px 18px', borderRadius: 16, background: BEIGE_SOUTENU }}>
+        <p style={sousTitre}>Période</p>
+        <div style={{ marginTop: 6, display: 'grid', gridTemplateColumns: 'minmax(0,1fr) auto minmax(0,1fr)', alignItems: 'end', gap: 14 }}>
+          <label style={{ minWidth: 0 }}><span className="discret" style={{ fontSize: 12 }}>Du</span>
+            <input type="date" value={par.debut} onChange={(e) => e.target.value && setPar({ debut: e.target.value, fin: e.target.value > par.fin ? ajouterJours(e.target.value, 6) : par.fin })} style={champDate} />
+          </label>
+          <span aria-hidden="true" style={{ paddingBottom: 10, color: 'var(--discret)' }}>→</span>
+          <label style={{ minWidth: 0 }}><span className="discret" style={{ fontSize: 12 }}>Au</span>
+            <input type="date" value={par.fin} min={par.debut} onChange={(e) => e.target.value && setPar({ fin: e.target.value })} style={champDate} />
+          </label>
+        </div>
+        {!periodeOk && <p style={{ margin: '8px 0 0', fontSize: 12.5, color: '#B3261E' }}>Choisis une fin après le début, sur quatre mois au plus.</p>}
+
+        <p style={{ ...sousTitre, marginTop: 20 }}>Jours de repos</p>
+        <div style={{ marginTop: 10 }}>
+          <CerclesJours etiquette="Jours de repos" valeur={par.repos} onChange={(j) => {
+            if (j.length > 2) { setAlerte('Deux jours de repos au maximum par semaine.'); return }
+            setAlerte(null); setPar({ repos: j })
+          }} />
+        </div>
+        <p role={alerte ? 'alert' : undefined} style={{ margin: '8px 0 0', fontSize: 12, color: alerte ? '#B3261E' : 'var(--discret)' }}>{alerte ?? 'Deux au maximum.'}</p>
+      </section>
+
+      <section aria-label="Mon travail" style={{ marginTop: 28 }}>
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+          <h2 className="titre-section" style={{ fontSize: 24 }}>Mon travail</h2>
+          <button type="button" aria-label="Personnaliser les catégories" onClick={() => setCategoriesOuvertes(true)} style={{ ...boutonIcone, marginRight: -10 }}><IconeReglages /></button>
+        </div>
+
+        {consignes.length === 0 ? (
+          <p className="discret" style={{ margin: '8px 0 0', fontSize: 14.5, lineHeight: 1.5 }}>Ajoute ce que tu veux travailler : ta révision, ton apprentissage, ta tilawah…</p>
+        ) : (
+          <ul style={{ listStyle: 'none', margin: '6px 0 0', padding: 0 }}>
+            {consignes.map((c) => {
+              const k = categorie(c.cat)
+              const r = resumeCompact(c, par.repos)
+              return (
+                <li key={c.id} style={{ borderBottom: '1px solid var(--sable)' }}>
+                  <button type="button" onClick={() => setTacheOuverte({ c, nouvelle: false })} aria-label={`Modifier : ${k.nom}, ${r.passage}`}
+                    style={{ width: '100%', display: 'flex', alignItems: 'stretch', gap: 14, border: 0, background: 'none', padding: '14px 0', textAlign: 'left', color: 'var(--encre)' }}>
+                    <span aria-hidden="true" style={{ width: 2, borderRadius: 1, background: k.couleur, flexShrink: 0 }} />
+                    <span style={{ flex: 1, minWidth: 0 }}>
+                      <span style={{ display: 'block', fontSize: 11, letterSpacing: '0.13em', textTransform: 'uppercase', fontWeight: 700, color: k.couleur }}>{k.nom}</span>
+                      <span style={{ display: 'block', marginTop: 3, fontFamily: 'var(--titre)', fontSize: 19, fontWeight: 600, lineHeight: 1.2 }}>{r.passage}</span>
+                      <span className="discret" style={{ display: 'block', marginTop: 2, fontSize: 13 }}>{r.jours}</span>
+                    </span>
+                    <span style={{ alignSelf: 'center', color: 'var(--discret)' }}><IconeCrayon /></span>
+                  </button>
+                </li>
+              )
+            })}
+          </ul>
+        )}
+        <button type="button" onClick={() => setTacheOuverte({ c: consigneVierge('revision'), nouvelle: true })} style={{ ...lienDiscret, marginTop: 6 }}>+ Ajouter une tâche</button>
+      </section>
+
+      <div style={{ marginTop: 30 }}>
+        <button type="button" className="bouton large" disabled={!periodeOk || consignes.length === 0} style={{ opacity: !periodeOk || consignes.length === 0 ? 0.45 : 1 }}
+          onClick={() => { setSemaine(0); setEtape('apercu'); window.scrollTo({ top: 0 }) }}>Générer mon programme</button>
+        {consignes.length === 0 && <p className="discret" style={{ margin: '8px 0 0', textAlign: 'center', fontSize: 12 }}>Ajoute au moins une tâche pour générer ton programme.</p>}
+      </div>
+
+      {tacheOuverte && (
+        <FeuilleTache initiale={tacheOuverte.c} nouvelle={tacheOuverte.nouvelle} categories={categories} repos={par.repos}
+          aApprentissage={consignes.some((x) => x.cat === 'apprentissage')}
+          onEnregistrer={enregistrerTache}
+          onSupprimer={() => { setB({ ...b, consignes: consignes.filter((x) => x.id !== tacheOuverte.c.id) }); setTacheOuverte(null) }}
+          onFermer={fermerTache} />
+      )}
+      {categoriesOuvertes && (
+        <FeuilleCategories categories={categories} consignes={consignes} onFermer={fermerCategories}
+          onChange={(cats, supprimee) => setB({ ...b, categories: cats, consignes: supprimee ? consignes.filter((c) => c.cat !== supprimee) : consignes })} />
+      )}
     </div>
   )
 }
