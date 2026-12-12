@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { Retour } from './Icones'
 import LigneGlissable, { IconeArchive, IconeCorbeille, IconeRemettre } from './LigneGlissable'
+import { ELEVE_CONNECTEE, lireNotifsPubliees } from '../ressources/store'
 
 export type Notif = {
   id: string
@@ -24,8 +25,13 @@ type Etat = { lues: string[]; archivees: string[]; supprimees: string[]; vues: R
 
 // En démonstration, l’état est gardé sur l’appareil. En phase 1, il sera enregistré en base,
 // et une tâche planifiée supprimera côté serveur les notifications de plus de 2 jours.
-export function useNotifications(espace: string, initiales: Notif[]) {
+export function useNotifications(espace: string, initialesFixes: Notif[]) {
   const cle = 'notifs-' + espace
+  // Côté élève : on ajoute les notifications envoyées depuis l'administration lors d'une publication de ressource.
+  const initiales: Notif[] = espace === 'eleve'
+    ? [...lireNotifsPubliees().filter((n) => n.destinataires === 'toutes' || n.destinataires.includes(ELEVE_CONNECTEE))
+        .map((n) => ({ id: n.id, categorie: 'institut', titre: n.titre, ilYaMin: Math.max(0, Math.round((Date.now() - n.creeLe) / 60_000)), lien: n.lien, action: 'Ouvrir' })), ...initialesFixes]
+    : initialesFixes
   const lire = (): Etat => {
     try { return { lues: [], archivees: [], supprimees: [], vues: {}, ...JSON.parse(localStorage.getItem(cle) ?? '{}') } }
     catch { return { lues: [], archivees: [], supprimees: [], vues: {} } }

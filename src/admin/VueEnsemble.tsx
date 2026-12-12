@@ -1,4 +1,5 @@
 import { Link } from 'react-router-dom'
+import CadreAdmin from './Cadre'
 
 const chiffres = [
   ['38', 'élèves actives'],
@@ -16,17 +17,7 @@ const suivis = [
 
 export default function VueEnsemble() {
   return (
-    <div className="admin">
-      <aside>
-        <p style={{ margin: '0 0 28px', fontFamily: 'var(--titre)', fontSize: 24, fontWeight: 600, color: 'var(--beige)' }}>Maison Hafidat</p>
-        <nav aria-label="Administration" style={{ display: 'flex', flexDirection: 'column', gap: 2, fontSize: 14 }}>
-          {['Vue d’ensemble', 'Personnes', 'Pédagogie', 'Abonnements', 'Contenus', 'Messages automatiques', 'Réglages'].map((r, k) => (
-            <a key={r} href="#" onClick={(e) => e.preventDefault()} style={{ padding: '10px 12px', borderRadius: 8, textDecoration: 'none', color: k === 0 ? 'var(--beige)' : '#F0DCC2', background: k === 0 ? 'rgba(255,240,220,0.12)' : 'transparent', fontWeight: k === 0 ? 700 : 400 }}>{r}</a>
-          ))}
-          <Link to="/" style={{ padding: '10px 12px', marginTop: 16, color: '#F0DCC2', fontSize: 13 }}>Quitter la démo</Link>
-        </nav>
-      </aside>
-      <main>
+    <CadreAdmin actif="Vue d’ensemble">
         <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'flex-end', gap: 16 }}>
           <div>
             <p className="discret" style={{ margin: 0, fontSize: 13 }}>Vue d’ensemble</p>
@@ -34,7 +25,7 @@ export default function VueEnsemble() {
           </div>
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
             <button type="button" className="bouton" style={{ height: 44, fontSize: 13.5 }}>Ajouter une élève</button>
-            <button type="button" className="bouton-contour">Publier une ressource</button>
+            <Link to="/admin/contenus/nouvelle" className="bouton-contour">Publier une ressource</Link>
             <button type="button" className="bouton-contour">Nouvelle annonce</button>
           </div>
         </div>
@@ -73,7 +64,6 @@ export default function VueEnsemble() {
             <p style={{ margin: 0, fontSize: 14, lineHeight: 1.6 }}>2 absences justifiées · 1 absence non justifiée (Hawa, mardi) · 1 cours reporté</p>
           </section>
         </div>
-      </main>
-    </div>
+    </CadreAdmin>
   )
 }

@@ -14,12 +14,14 @@ import Assistant from './programme/Assistant'
 import { PageJuz, PageSourate } from './progression/Pages'
 import { ListeEleves, ProgressionEleve } from './progression/Enseignante'
 import { eleve } from './donnees/demo'
-import { Profil, Ressources } from './eleve/Autres'
+import { Profil } from './eleve/Autres'
+import { LecteurRessource, Ressources } from './ressources/Bibliotheque'
 import { Contacts, Conversation, ListeMessagerie } from './commun/Messagerie'
 import { annuaireEquipe, contactsDeDepart } from './donnees/annuaire'
 import { conversationsEleve, conversationsEnseignante } from './donnees/messagerie'
 import Aujourdhui from './enseignante/Aujourdhui'
 import VueEnsemble from './admin/VueEnsemble'
+import { FormulaireContenu, ListeContenus } from './admin/Contenus'
 import Notifications from './commun/Notifications'
 import { categoriesEleve, categoriesEnseignante, notifsEleve, notifsEnseignante } from './donnees/notifications'
 
@@ -87,6 +89,7 @@ createRoot(document.getElementById('root')!).render(
           <Route path="coran/juz/:n" element={<PageJuz base="/eleve/coran" retour="/eleve/coran?onglet=progression" auteur={eleve.prenom} />} />
           <Route path="coran/sourate/:n" element={<PageSourate base="/eleve/coran" retour="/eleve/coran?onglet=progression&vue=sourate" auteur={eleve.prenom} />} />
           <Route path="ressources" element={<Ressources />} />
+          <Route path="ressources/:id" element={<LecteurRessource />} />
           <Route path="messages" element={<ListeMessagerie espace="eleve" conversations={conversationsEleve} base="/eleve/messages" />} />
           <Route path="profil" element={<Profil />} />
           <Route path="notifications" element={<Notifications espace="eleve" categories={categoriesEleve} initiales={notifsEleve} retour="/eleve" />} />
@@ -107,6 +110,8 @@ createRoot(document.getElementById('root')!).render(
           <Route path="notifications" element={<Notifications espace="enseignante" categories={categoriesEnseignante} initiales={notifsEnseignante} retour="/enseignante" />} />
         </Route>
         <Route path="/admin" element={<VueEnsemble />} />
+        <Route path="/admin/contenus" element={<ListeContenus />} />
+        <Route path="/admin/contenus/:id" element={<FormulaireContenu />} />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
     </BrowserRouter>

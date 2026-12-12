@@ -131,8 +131,8 @@ button:focus-visible, a:focus-visible, input:focus-visible, textarea:focus-visib
 
 /* Administration (ordinateur) */
 .admin { display: flex; flex-wrap: wrap; min-height: 100dvh; }
-.admin aside { flex: 1 1 220px; max-width: 240px; background: var(--encre); color: #f0dcc2; padding: 28px 20px; }
-.admin main { flex: 999 1 560px; min-width: 0; padding: 32px clamp(20px, 4vw, 44px) 48px; }
+.admin > aside { flex: 1 1 220px; max-width: 240px; background: var(--encre); color: #f0dcc2; padding: 28px 20px; }
+.admin > main { flex: 999 1 560px; min-width: 0; padding: 32px clamp(20px, 4vw, 44px) 48px; }
 .tableau { width: 100%; border-collapse: collapse; font-size: 14px; }
 .tableau th, .tableau td { text-align: left; padding: 12px 12px 12px 0; border-bottom: 1px solid var(--sable); }
 .tableau thead th { font-size: 11px; letter-spacing: 0.12em; text-transform: uppercase; color: var(--discret); }

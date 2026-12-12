@@ -1,26 +1,6 @@
 import { Link } from 'react-router-dom'
 import { Avatar } from '../commun/Icones'
-import { eleve, ressources } from '../donnees/demo'
-
-export function Ressources() {
-  return (
-    <div className="ecran">
-      <h1 className="titre-page">Ressources</h1>
-      <p className="discret" style={{ margin: '6px 0 0', fontSize: 14 }}>Les supports préparés pour t’accompagner dans ton apprentissage.</p>
-      <div style={{ marginTop: 20, display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: 14 }}>
-        {ressources.map((r) => (
-          <div key={r.titre}>
-            <div style={{ aspectRatio: '3 / 4', borderRadius: 10, background: r.fond, padding: 14, display: 'flex', alignItems: 'flex-end' }}>
-              <p style={{ margin: 0, fontFamily: 'var(--titre)', fontSize: 19, fontWeight: 600, lineHeight: 1.1, color: r.encre }}>{r.titre}</p>
-            </div>
-            <p className="discret" style={{ margin: '6px 0 0', fontSize: 12 }}>{r.theme} · PDF</p>
-          </div>
-        ))}
-      </div>
-      <p style={{ marginTop: 24, fontSize: 12, color: 'var(--bordeaux)' }}>Ces ressources sont réservées aux élèves de Maison Hafidat. Merci de ne pas les partager.</p>
-    </div>
-  )
-}
+import { eleve } from '../donnees/demo'
 
 export function Profil() {
   return (
