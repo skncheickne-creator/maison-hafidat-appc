@@ -1,0 +1,148 @@
+// Côté enseignante : fiches de suivi d'une élève (démonstration : Maryam).
+// Ce qu'elle remplit ici apparaît chez l'élève (accueil et Mon Coran › Cours), sauf la note privée.
+
+import { useState } from 'react'
+import { Link, useNavigate, useParams } from 'react-router-dom'
+import { Retour } from '../commun/Icones'
+import { eleve } from '../donnees/demo'
+import { aujourdhuiIso, dateCourte, dateLongue } from '../programme/moteur'
+import { CATS_TRAVAIL, enregistrerFiche, enregistrerPoints, nouvelIdCours, useCoursEnseignante, type CatTravail, type Element, type Fiche, type Point } from './store'
+
+const ID_ELEVE = 'maryam'
+const BASE = '/enseignante/eleves/maryam/fiches'
+const sousTitre = { margin: 0, fontSize: 11, letterSpacing: '0.14em', textTransform: 'uppercase' as const, fontWeight: 700, color: 'var(--discret)' }
+const champ = { width: '100%', borderRadius: 8, border: '1px solid var(--sable-fonce)', background: 'var(--beige-clair)', padding: '10px 12px', font: '16px/1.45 var(--texte)', color: 'var(--encre)' } as const
+const lienDiscret = { border: 0, background: 'none', padding: '8px 0', color: 'var(--bordeaux)', fontSize: 14, fontWeight: 700, textAlign: 'left' as const }
+const CATS = Object.keys(CATS_TRAVAIL) as CatTravail[]
+
+const EnTete = ({ retour, etiquette }: { retour: string; etiquette: string }) => (
+  <header style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+    <Link to={retour} aria-label="Retour" style={{ width: 44, height: 44, display: 'flex', alignItems: 'center', justifyContent: 'center', marginLeft: -12, color: 'var(--encre)' }}><Retour /></Link>
+    <p style={sousTitre}>{etiquette}</p>
+  </header>
+)
+
+export function ListeFichesEnseignante() {
+  const { fiches } = useCoursEnseignante(ID_ELEVE)
+  return (
+    <div className="ecran">
+      <EnTete retour="/enseignante/eleves" etiquette="Mes élèves" />
+      <h1 className="titre-page">Fiches de {eleve.prenom}</h1>
+      <p className="discret" style={{ margin: '6px 0 0', fontSize: 13.5 }}>Chaque fiche enregistrée apparaît aussitôt chez {eleve.prenom}, sans votre note privée.</p>
+      <Link to={`${BASE}/nouvelle`} className="bouton" style={{ marginTop: 18, height: 46, borderRadius: 8, width: '100%' }}>Remplir une nouvelle fiche</Link>
+      <ul style={{ listStyle: 'none', margin: '14px 0 0', padding: 0 }}>
+        {fiches.map((f) => (
+          <li key={f.id} style={{ borderBottom: '1px solid var(--sable)' }}>
+            <Link to={`${BASE}/${f.id}`} style={{ display: 'block', padding: '14px 0', textDecoration: 'none', color: 'var(--encre)' }}>
+              <span style={{ display: 'flex', justifyContent: 'space-between', gap: 10 }}>
+                <span style={{ fontFamily: 'var(--titre)', fontSize: 19, fontWeight: 600 }}>{dateLongue(f.date)}</span>
+                <span style={{ fontSize: 12.5, color: 'var(--bordeaux)' }}>Modifier</span>
+              </span>
+              <span className="discret" style={{ display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden', fontSize: 13.5, marginTop: 3 }}>{f.appreciation}</span>
+              {f.notePrivee && <span style={{ display: 'block', marginTop: 4, fontSize: 12, color: '#8A5A3C' }}>Note privée enregistrée</span>}
+            </Link>
+          </li>
+        ))}
+      </ul>
+    </div>
+  )
+}
+
+function ListeElements({ titre, elements, onChange, ajout }: { titre: string; elements: Element[]; onChange: (e: Element[]) => void; ajout: string }) {
+  return (
+    <section style={{ marginTop: 24 }}>
+      <p style={sousTitre}>{titre}</p>
+      <div style={{ marginTop: 8, display: 'flex', flexDirection: 'column', gap: 10 }}>
+        {elements.map((e, k) => (
+          <div key={k} style={{ display: 'flex', gap: 8, alignItems: 'flex-start' }}>
+            <select aria-label="Catégorie" value={e.cat} onChange={(x) => onChange(elements.map((y, i) => (i === k ? { ...y, cat: x.target.value as CatTravail } : y)))}
+              style={{ ...champ, width: 140, flexShrink: 0, padding: '10px 8px', borderLeft: `3px solid ${CATS_TRAVAIL[e.cat].couleur}` }}>
+              {CATS.map((c) => <option key={c} value={c}>{CATS_TRAVAIL[c].nom}</option>)}
+            </select>
+            <input aria-label="Texte" value={e.texte} onChange={(x) => onChange(elements.map((y, i) => (i === k ? { ...y, texte: x.target.value } : y)))} style={{ ...champ, flex: 1, minWidth: 0 }} />
+            <button type="button" aria-label="Retirer" onClick={() => onChange(elements.filter((_, i) => i !== k))} style={{ border: 0, background: 'none', color: '#B3261E', width: 32, height: 44, flexShrink: 0 }}>✕</button>
+          </div>
+        ))}
+      </div>
+      <button type="button" onClick={() => onChange([...elements, { cat: 'apprentissage', texte: '' }])} style={lienDiscret}>+ {ajout}</button>
+    </section>
+  )
+}
+
+export function FormulaireFiche() {
+  const { id } = useParams()
+  const naviguer = useNavigate()
+  const { fiches, points: pointsActuels } = useCoursEnseignante(ID_ELEVE)
+  const existante = fiches.find((f) => f.id === id)
+  const nouvelle = !existante
+  const [f, setF] = useState<Fiche>(existante ?? {
+    id: nouvelIdCours('f'), eleve: ID_ELEVE, enseignante: 'Moualima Amina', date: aujourdhuiIso(), travail: '', appreciation: '', devoirs: [], recitation: { passage: '', niveau: 'Bien' },
+  })
+  const [points, setPoints] = useState<Point[]>(pointsActuels)
+  const [nouveauxPoints, setNouveauxPoints] = useState<Element[]>([])
+  const [erreur, setErreur] = useState<string | null>(null)
+  const change = (m: Partial<Fiche>) => setF({ ...f, ...m })
+
+  const enregistrer = () => {
+    if (!f.appreciation.trim()) { setErreur('Ajoutez une appréciation pour l’élève.'); return }
+    const fiche: Fiche = { ...f, devoirs: f.devoirs.filter((d) => d.texte.trim()), recitation: f.recitation?.passage.trim() ? f.recitation : undefined, notePrivee: f.notePrivee?.trim() || undefined }
+    enregistrerFiche(fiche, nouvelle)
+    enregistrerPoints(ID_ELEVE, [...points, ...nouveauxPoints.filter((p) => p.texte.trim()).map((p) => ({ id: nouvelIdCours('p'), eleve: ID_ELEVE, cat: p.cat, texte: p.texte.trim(), depuis: f.date }))])
+    naviguer(BASE)
+  }
+
+  return (
+    <div className="ecran">
+      <EnTete retour={BASE} etiquette={`Fiche de ${eleve.prenom}`} />
+      <h1 className="titre-page" style={{ fontSize: 30 }}>{nouvelle ? 'Nouvelle fiche de suivi' : 'Modifier la fiche'}</h1>
+
+      <section style={{ marginTop: 20, display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
+        <label style={{ minWidth: 0 }}><span style={sousTitre}>Date du cours</span><input type="date" value={f.date} onChange={(e) => e.target.value && change({ date: e.target.value })} style={{ ...champ, marginTop: 6 }} /></label>
+        <label style={{ minWidth: 0 }}><span style={sousTitre}>Prochain cours</span><input type="datetime-local" value={f.prochainCours ?? ''} onChange={(e) => change({ prochainCours: e.target.value || undefined })} style={{ ...champ, marginTop: 6 }} /></label>
+      </section>
+
+      <p style={{ margin: '26px 0 0', fontSize: 12.5, color: 'var(--bordeaux)', fontWeight: 700 }}>Visible par {eleve.prenom}</p>
+      <section style={{ marginTop: 10 }}>
+        <label><span style={sousTitre}>Appréciation pédagogique</span>
+          <textarea rows={3} value={f.appreciation} onChange={(e) => change({ appreciation: e.target.value })} style={{ ...champ, marginTop: 6, resize: 'vertical' }} placeholder="Ce que l’élève lira sur son accueil" /></label>
+      </section>
+      <section style={{ marginTop: 18 }}>
+        <label><span style={sousTitre}>Travail réalisé pendant le cours</span>
+          <textarea rows={2} value={f.travail} onChange={(e) => change({ travail: e.target.value })} style={{ ...champ, marginTop: 6, resize: 'vertical' }} /></label>
+      </section>
+      <section style={{ marginTop: 18, display: 'grid', gridTemplateColumns: '2fr 1fr', gap: 10 }}>
+        <label style={{ minWidth: 0 }}><span style={sousTitre}>Récitation</span><input value={f.recitation?.passage ?? ''} placeholder="Al-Mulk, versets 1 à 30" onChange={(e) => change({ recitation: { passage: e.target.value, niveau: f.recitation?.niveau ?? 'Bien' } })} style={{ ...champ, marginTop: 6 }} /></label>
+        <label style={{ minWidth: 0 }}><span style={sousTitre}>Niveau</span>
+          <select value={f.recitation?.niveau ?? 'Bien'} onChange={(e) => change({ recitation: { passage: f.recitation?.passage ?? '', niveau: e.target.value } })} style={{ ...champ, marginTop: 6 }}>
+            {['Excellent', 'Très bien', 'Bien', 'À consolider', 'À reprendre'].map((n) => <option key={n}>{n}</option>)}
+          </select></label>
+      </section>
+      <ListeElements titre="Devoirs pour le prochain cours" elements={f.devoirs} onChange={(d) => change({ devoirs: d })} ajout="Ajouter un devoir" />
+
+      <section style={{ marginTop: 24 }}>
+        <p style={sousTitre}>Points à retravailler</p>
+        <ul style={{ listStyle: 'none', margin: '6px 0 0', padding: 0 }}>
+          {points.map((p) => (
+            <li key={p.id} style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '10px 0', borderBottom: '1px solid var(--sable)' }}>
+              <span aria-hidden="true" style={{ width: 2, alignSelf: 'stretch', background: CATS_TRAVAIL[p.cat].couleur }} />
+              <span style={{ flex: 1, fontSize: 14.5, color: p.acquisLe ? 'var(--discret)' : 'var(--encre)', textDecoration: p.acquisLe ? 'line-through' : 'none' }}>{p.texte}</span>
+              <button type="button" aria-pressed={!!p.acquisLe} onClick={() => setPoints(points.map((x) => (x.id === p.id ? { ...x, acquisLe: x.acquisLe ? undefined : f.date } : x)))}
+                style={{ height: 32, padding: '0 10px', borderRadius: 6, border: '1px solid var(--sable-fonce)', background: p.acquisLe ? '#E9EDDF' : 'transparent', color: p.acquisLe ? '#3F4A26' : 'var(--encre-douce)', fontSize: 12.5 }}>
+                {p.acquisLe ? `Acquis ${dateCourte(p.acquisLe)}` : 'Marquer acquis'}
+              </button>
+            </li>
+          ))}
+        </ul>
+        <ListeElements titre="" elements={nouveauxPoints} onChange={setNouveauxPoints} ajout="Ajouter un point à retravailler" />
+      </section>
+
+      <section style={{ marginTop: 28, padding: '16px 16px', borderRadius: 10, background: '#EFE3D3', border: '1px dashed #C9B49E' }}>
+        <label><span style={{ ...sousTitre, color: '#6B5A4C' }}>Note privée · visible uniquement par l’équipe</span>
+          <textarea rows={2} value={f.notePrivee ?? ''} onChange={(e) => change({ notePrivee: e.target.value })} style={{ ...champ, marginTop: 8, background: '#F7EEE3', resize: 'vertical' }} placeholder={`Jamais affichée à ${eleve.prenom}`} /></label>
+      </section>
+
+      {erreur && <p role="alert" style={{ margin: '14px 0 0', fontSize: 13.5, color: '#B3261E' }}>{erreur}</p>}
+      <button type="button" className="bouton large" style={{ marginTop: 22, borderRadius: 8 }} onClick={enregistrer}>{nouvelle ? 'Enregistrer et envoyer à l’élève' : 'Enregistrer les modifications'}</button>
+    </div>
+  )
+}

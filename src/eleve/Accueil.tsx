@@ -4,7 +4,8 @@ import ClocheNotifs from '../commun/Cloche'
 import Carrousel, { photos, type Diapo } from '../commun/Carrousel'
 import { useNotifications } from '../commun/Notifications'
 import { categoriesEleve, notifsEleve } from '../donnees/notifications'
-import { devoirs, eleve, pointsATravailler, versets } from '../donnees/demo'
+import { eleve, versets } from '../donnees/demo'
+import { MesDevoirs, MesPoints, MonDernierCours } from '../cours/Eleve'
 import { Couverture } from '../ressources/Bibliotheque'
 import { ELEVE_CONNECTEE, triees, useBibliotheque, visiblePour } from '../ressources/store'
 import { lireSuivi } from './Suivi'
@@ -55,10 +56,7 @@ export default function Accueil() {
         <p style={{ margin: '12px 0 0', fontSize: 12.5, color: '#F0DCC2' }}>Révision : Al-Mulk, pages 562 à 564 · Apprentissage : Al-Qalam 1 à 15</p>
       </Link>
 
-      <section className="section">
-        <h2 className="etiquette">Pour le prochain cours</h2>
-        <ul className="liste">{devoirs.map((x) => <li key={x}>{x}</li>)}</ul>
-      </section>
+      <MesDevoirs />
 
       <section className="section" style={{ display: 'flex', alignItems: 'center', gap: 14 }}>
         <div style={{ width: 54, textAlign: 'center', borderRight: '1px solid var(--sable)', paddingRight: 14 }}>
@@ -71,6 +69,8 @@ export default function Accueil() {
         </div>
         <a className="bouton-contour" href="https://meet.google.com/" target="_blank" rel="noreferrer">Rejoindre</a>
       </section>
+
+      <MonDernierCours />
 
       <section className="section">
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline' }}>
@@ -87,18 +87,7 @@ export default function Accueil() {
         </div>
       </section>
 
-      <section className="section">
-        <h2 className="etiquette">Mes points à travailler</h2>
-        <p style={{ margin: 0, fontSize: 15, lineHeight: 1.5 }}>{pointsATravailler.join(' · ')}</p>
-      </section>
-
-      <section className="section" style={{ borderTop: '1px solid var(--sable)', paddingTop: 14, display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-        <div>
-          <p className="etiquette" style={{ margin: 0 }}>Dernière évaluation</p>
-          <p style={{ margin: '3px 0 0', fontSize: 15 }}>Examen de tajwid · niveau 1</p>
-        </div>
-        <p style={{ margin: 0, fontFamily: 'var(--titre)', fontSize: 26, fontWeight: 600, color: 'var(--bordeaux)' }}>16/20</p>
-      </section>
+      <MesPoints />
     </div>
   )
 }

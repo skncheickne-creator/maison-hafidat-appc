@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
 import Tracker from '../progression/Tracker'
 import VueProgramme from '../programme/VueProgramme'
+import { OngletCours } from '../cours/Eleve'
 
 export default function MonCoran() {
   const location = useLocation()
@@ -20,10 +21,9 @@ export default function MonCoran() {
       </div>
       {onglet === 'programme' && <VueProgramme />}
       {onglet === 'progression' && <Tracker base="/eleve/coran" />}
-      {(onglet === 'historique' || onglet === 'cours') && (
-        <p className="discret" style={{ marginTop: 24, fontFamily: 'var(--titre)', fontStyle: 'italic', fontSize: 19 }}>
-          {onglet === 'historique' ? 'Le calendrier de tes suivis arrive en phase 1.' : 'Tes fiches de cours, points à travailler et évaluations arrivent en phase 2.'}
-        </p>
+      {onglet === 'cours' && <OngletCours />}
+      {onglet === 'historique' && (
+        <p className="discret" style={{ marginTop: 24, fontFamily: 'var(--titre)', fontStyle: 'italic', fontSize: 19 }}>Le calendrier de tes suivis arrive en phase 1.</p>
       )}
     </div>
   )

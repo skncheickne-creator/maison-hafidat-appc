@@ -12,7 +12,9 @@ import MonCoran from './eleve/MonCoran'
 import EditeurManuel from './programme/EditeurManuel'
 import Assistant from './programme/Assistant'
 import { PageJuz, PageSourate } from './progression/Pages'
+import { PageEvaluation, PageFiche, PagePoints } from './cours/Eleve'
 import { ListeEleves, ProgressionEleve } from './progression/Enseignante'
+import { FormulaireFiche, ListeFichesEnseignante } from './cours/Enseignante'
 import { eleve } from './donnees/demo'
 import { Profil } from './eleve/Autres'
 import { LecteurRessource, Ressources } from './ressources/Bibliotheque'
@@ -86,6 +88,9 @@ createRoot(document.getElementById('root')!).render(
           <Route index element={<Accueil />} />
           <Route path="coran" element={<MonCoran />} />
           <Route path="coran/programme/manuel" element={<EditeurManuel />} />
+          <Route path="coran/fiches/:id" element={<PageFiche />} />
+          <Route path="coran/evaluations/:id" element={<PageEvaluation />} />
+          <Route path="coran/points" element={<PagePoints />} />
           <Route path="coran/juz/:n" element={<PageJuz base="/eleve/coran" retour="/eleve/coran?onglet=progression" auteur={eleve.prenom} />} />
           <Route path="coran/sourate/:n" element={<PageSourate base="/eleve/coran" retour="/eleve/coran?onglet=progression&vue=sourate" auteur={eleve.prenom} />} />
           <Route path="ressources" element={<Ressources />} />
@@ -103,6 +108,8 @@ createRoot(document.getElementById('root')!).render(
           <Route index element={<Aujourdhui />} />
           <Route path="eleves" element={<ListeEleves />} />
           <Route path="eleves/maryam" element={<ProgressionEleve />} />
+          <Route path="eleves/maryam/fiches" element={<ListeFichesEnseignante />} />
+          <Route path="eleves/maryam/fiches/:id" element={<FormulaireFiche />} />
           <Route path="eleves/maryam/juz/:n" element={<PageJuz base="/enseignante/eleves/maryam" retour="/enseignante/eleves/maryam" auteur="Moualima Amina" />} />
           <Route path="eleves/maryam/sourate/:n" element={<PageSourate base="/enseignante/eleves/maryam" retour="/enseignante/eleves/maryam?vue=sourate" auteur="Moualima Amina" />} />
           <Route path="planning" element={<Bientot phase={3} />} />

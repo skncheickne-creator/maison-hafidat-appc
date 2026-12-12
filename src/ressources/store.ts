@@ -90,6 +90,6 @@ const CLE_NOTIFS = 'mh-notifs-publiees'
 export function lireNotifsPubliees(): NotifPubliee[] {
   try { return JSON.parse(localStorage.getItem(CLE_NOTIFS) ?? '[]') } catch { return [] }
 }
-function ajouterNotifPubliee(n: NotifPubliee) {
+export function ajouterNotifPubliee(n: NotifPubliee) {
   try { localStorage.setItem(CLE_NOTIFS, JSON.stringify([n, ...lireNotifsPubliees()].slice(0, 30))) } catch { /* stockage indisponible */ }
 }
