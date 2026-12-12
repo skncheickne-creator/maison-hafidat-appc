@@ -42,7 +42,7 @@ export default function Accueil() {
 
       <Link to="/eleve/suivi" style={{ display: 'block', marginTop: 22, padding: '18px 20px', background: 'var(--bordeaux)', borderRadius: 18, color: 'var(--beige)', textDecoration: 'none' }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline' }}>
-          <h2 className="titre-section">Mon suivi du jour</h2>
+          <h2 className="titre-rubrique" style={{ color: 'var(--beige)' }}>Mon suivi du jour</h2>
           <span style={{ fontSize: 12, color: '#F0DCC2' }}>{suivi ? 'renseigné' : 'non renseigné'}</span>
         </div>
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: 10, marginTop: 14 }}>
@@ -62,8 +62,8 @@ export default function Accueil() {
           <p style={{ margin: 0, fontFamily: 'var(--titre)', fontSize: 30, fontWeight: 600, lineHeight: 1, color: 'var(--bordeaux)' }}>14</p>
         </div>
         <div style={{ flex: 1, minWidth: 0 }}>
-          <p className="etiquette" style={{ margin: 0, color: 'var(--bordeaux)', whiteSpace: 'nowrap', letterSpacing: '0.1em' }}>Prochain cours</p>
-          <p style={{ margin: '3px 0 0', fontSize: 16, fontWeight: 700, lineHeight: 1.2 }}>18 h 00</p>
+          <h2 className="titre-rubrique" style={{ fontSize: 18, color: 'var(--bordeaux)', whiteSpace: 'nowrap' }}>Prochain cours</h2>
+          <p style={{ margin: '2px 0 0', fontSize: 15.5, fontWeight: 700, lineHeight: 1.2 }}>18 h 00</p>
           <p style={{ margin: '1px 0 0', fontSize: 13.5, color: 'var(--encre-douce)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{eleve.moualima}</p>
         </div>
         <a href="https://meet.google.com/" target="_blank" rel="noreferrer"
@@ -79,9 +79,9 @@ export default function Accueil() {
       <MonDernierCours />
 
       <section className="section">
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline' }}>
-          <h2 className="etiquette-accueil">Nouvelles ressources</h2>
-          <Link to="/eleve/ressources" style={{ fontSize: 12.5 }}>Tout voir</Link>
+        <div className="entete-rubrique">
+          <h2 className="titre-rubrique">Nouvelles ressources</h2>
+          <Link to="/eleve/ressources" className="lien-rubrique">Tout voir</Link>
         </div>
         <div style={{ display: 'flex', gap: 14, overflowX: 'auto', margin: '14px -24px 0', padding: '0 24px 6px', scrollSnapType: 'x mandatory', scrollPaddingLeft: 24, overscrollBehaviorX: 'contain', scrollbarWidth: 'none' }}>
           {nouvellesRessources.map((r) => (

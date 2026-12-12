@@ -163,3 +163,7 @@ ul[aria-roledescription="carrousel"]::-webkit-scrollbar { display: none; }
 .accueil > .section { margin-top: 36px; }
 .accueil > .section.suite { margin-top: 14px; }
 .accueil .etiquette-accueil { margin: 0; font-size: 11px; letter-spacing: 0.14em; text-transform: uppercase; color: var(--discret); font-weight: 700; }
+
+.accueil .titre-rubrique { font-family: var(--titre); font-weight: 600; font-size: 22px; line-height: 1.15; margin: 0; color: var(--encre); }
+.accueil .entete-rubrique { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }
+.accueil .lien-rubrique { font-size: 12.5px; color: var(--bordeaux); white-space: nowrap; }

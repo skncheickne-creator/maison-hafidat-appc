@@ -39,11 +39,9 @@ export function MesDevoirs() {
   const { derniere } = useCoursEleve(ELEVE)
   return (
     <section className="section" aria-label="Mes devoirs" style={{ padding: '18px 20px 20px', borderRadius: 14, background: FOND_DOUX }}>
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', gap: 10 }}>
-        <h2 className="titre-section" style={{ fontSize: 22 }}>Mes devoirs</h2>
-        {derniere?.prochainCours && <span className="discret" style={{ fontSize: 12, textAlign: 'right' }}>pour le {dateLongue(derniere.prochainCours.slice(0, 10)).toLowerCase()} · {heure(derniere.prochainCours)}</span>}
-      </div>
-      <div style={{ marginTop: 16 }}>
+      <h2 className="titre-rubrique">Mes devoirs</h2>
+      {derniere?.prochainCours && <p className="discret" style={{ margin: '3px 0 0', fontSize: 12.5 }}>Pour le {dateLongue(derniere.prochainCours.slice(0, 10)).toLowerCase()} · {heure(derniere.prochainCours)}</p>}
+      <div style={{ marginTop: 14 }}>
         {derniere?.devoirs.length ? <ParCategorie elements={derniere.devoirs} compact />
           : <p className="discret" style={{ margin: 0, fontFamily: 'var(--titre)', fontStyle: 'italic', fontSize: 17 }}>Aucun devoir pour le moment.</p>}
       </div>
@@ -56,7 +54,7 @@ export function MonDernierCours() {
   if (!derniere) return null
   return (
     <section className="section" aria-label="Mon dernier cours">
-      <h2 style={sousTitre}>Mon dernier cours</h2>
+      <h2 className="titre-rubrique">Mon dernier cours</h2>
       <div style={{ marginTop: 14, display: 'flex', alignItems: 'center', gap: 12 }}>
         <AvatarFemme style={avatars.terre} taille={44} label="" />
         <div>
@@ -77,14 +75,14 @@ export function MesPoints() {
   const { points } = useCoursEleve(ELEVE)
   return (
     <section className="section" aria-label="Mes points à retravailler">
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline' }}>
-        <h2 style={sousTitre}>Mes points à retravailler</h2>
-        <Link to="/eleve/coran/points" style={lienDiscret}>Tout voir</Link>
+      <div className="entete-rubrique">
+        <h2 className="titre-rubrique">Mes points à retravailler</h2>
+        <Link to="/eleve/coran/points" className="lien-rubrique">Tout voir</Link>
       </div>
       {points.length === 0 ? <p className="discret" style={{ margin: '12px 0 0', fontSize: 14 }}>Aucun point en cours, macha Allah.</p> : (
-        <ul style={{ listStyle: 'none', margin: '8px 0 0', padding: 0 }}>
-          {points.slice(0, 3).map((p, k) => (
-            <li key={p.id} style={{ padding: '12px 0', borderBottom: k < Math.min(points.length, 3) - 1 ? '1px solid var(--sable)' : 'none', display: 'flex', gap: 12 }}>
+        <ul style={{ listStyle: 'none', margin: '4px 0 0', padding: 0 }}>
+          {points.slice(0, 2).map((p, k) => (
+            <li key={p.id} style={{ padding: '12px 0', borderBottom: k < Math.min(points.length, 2) - 1 ? '1px solid var(--sable)' : 'none', display: 'flex', gap: 12 }}>
               <span aria-hidden="true" style={{ width: 2, borderRadius: 1, background: CATS_TRAVAIL[p.cat].couleur, flexShrink: 0 }} />
               <span>
                 <span style={{ display: 'block', fontSize: 10.5, letterSpacing: '0.14em', textTransform: 'uppercase', fontWeight: 700, color: CATS_TRAVAIL[p.cat].couleur }}>{CATS_TRAVAIL[p.cat].nom}</span>
@@ -94,7 +92,7 @@ export function MesPoints() {
           ))}
         </ul>
       )}
-      {points.length > 3 && <p className="discret" style={{ margin: '8px 0 0', fontSize: 12.5 }}>et {points.length - 3} autre{points.length - 3 > 1 ? 's' : ''}</p>}
+      {points.length > 2 && <p className="discret" style={{ margin: '6px 0 0', fontSize: 12.5 }}>et {points.length - 2} autre{points.length - 2 > 1 ? 's' : ''} à retrouver dans « Tout voir »</p>}
     </section>
   )
 }
