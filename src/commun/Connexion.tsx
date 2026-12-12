@@ -36,8 +36,8 @@ export default function Connexion() {
             opacity: n === photo ? 1 : 0, transition: 'opacity 1400ms ease-in-out',
           }} />
         ))}
-        <div aria-hidden="true" style={{ position: 'absolute', inset: '0 0 auto 0', height: 170, background: 'linear-gradient(to bottom, rgba(252,245,239,0.7), rgba(252,245,239,0.35) 55%, rgba(252,245,239,0))' }} />
-        <img src="/images/logo-complet.png" alt="Maison Hafidat · Science de la mémorisation" style={{ position: 'absolute', left: 14, top: 'calc(env(safe-area-inset-top) + 10px)', width: 150, height: 'auto' }} />
+        <div aria-hidden="true" style={{ position: 'absolute', inset: '0 0 auto 0', height: 190, background: 'linear-gradient(to bottom, rgba(30,18,12,0.38), rgba(30,18,12,0.18) 55%, rgba(30,18,12,0))' }} />
+        <img src="/images/logo-complet-blanc.png" alt="Maison Hafidat · Science de la mémorisation" style={{ filter: 'drop-shadow(0 1px 4px rgba(0,0,0,0.35))', position: 'absolute', left: 14, top: 'calc(env(safe-area-inset-top) + 10px)', width: 150, height: 'auto' }} />
       </div>
 
       <div style={{ padding: '0 26px calc(env(safe-area-inset-bottom) + 28px)', display: 'flex', flexDirection: 'column', gap: 22, marginTop: -18, position: 'relative' }}>
