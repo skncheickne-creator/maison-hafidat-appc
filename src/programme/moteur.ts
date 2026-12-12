@@ -18,6 +18,8 @@ export interface Consigne {
   passage?: Passage
   /** Plusieurs passages distincts (tilawah, lecture, récupération, catégories personnelles). Prioritaire sur passage. */
   passages?: Passage[]
+  /** Création manuelle : les jours choisis s'appliquent tels quels, même un jour de repos. */
+  joursLibres?: boolean
   acquis?: Passage[]
   mode: Mode
   portee?: Portee
@@ -204,7 +206,8 @@ function libelleSegments(segs: Segment[]) {
 
 const arrondi = (x: number) => (Math.round(x * 2) / 2).toString().replace('.', ',')
 
-export function joursTravail(par: Parametres, jours?: number[]) {
+export function joursTravail(par: Parametres, jours?: number[], libres = false) {
+  if (libres && jours?.length) return joursEntre(par.debut, par.fin).filter((d) => jours.includes(jourSemaine(d)))
   return joursEntre(par.debut, par.fin).filter((d) => !par.repos.includes(jourSemaine(d)) && (!jours || jours.length === 0 || jours.includes(jourSemaine(d))))
 }
 
@@ -223,13 +226,13 @@ export function generer(par: Parametres, consignes: Consigne[]): Tache[] {
   const ordre = [...consignes].sort((x, y) => (x.cat === 'apprentissage' ? -1 : 0) - (y.cat === 'apprentissage' ? -1 : 0))
 
   for (const c of ordre) {
-    const jours = joursTravail(par, c.jours)
+    const jours = joursTravail(par, c.jours, c.joursLibres)
     if (jours.length === 0) continue
 
     if (c.cat === 'revision' && c.acquis?.length) {
       const pages = pagesAcquises(c.acquis)
       if (pages.length === 0) continue
-      const motif = c.jours?.length ? motifSemaine.filter((j) => c.jours!.includes(j)) : motifSemaine
+      const motif = c.joursLibres && c.jours?.length ? [0, 1, 2, 3, 4, 5, 6].filter((j) => c.jours!.includes(j)) : c.jours?.length ? motifSemaine.filter((j) => c.jours!.includes(j)) : motifSemaine
       const sommeSemaine = motif.reduce((t, j) => t + (par.allege.includes(j) ? 0.5 : 1), 0) || 1
       if (c.sourates) {
         const segs = segmentsSourates(pages)

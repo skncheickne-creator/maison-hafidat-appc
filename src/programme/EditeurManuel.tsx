@@ -30,7 +30,7 @@ function brouillonInitial(): Brouillon {
   } catch { /* rien */ }
   const p = programmeActuel()
   if (p.source !== 'demo' && p.consignes.length) return { parametres: p.parametres, consignes: p.consignes, categories: p.categories }
-  return { parametres: periodeParDefaut(), consignes: [], categories: CATEGORIES_BASE }
+  return { parametres: { ...periodeParDefaut(), repos: [] }, consignes: [], categories: CATEGORIES_BASE }
 }
 
 const AUTRES = (cat: string) => !['revision', 'apprentissage', 'jadid'].includes(cat)
@@ -212,27 +212,23 @@ function FeuilleTache({ initiale, nouvelle, categories, repos, aApprentissage, o
       pied={
         <div style={{ display: 'flex', alignItems: 'center', gap: 14 }}>
           {!nouvelle && <button type="button" onClick={onSupprimer} style={{ ...lienDiscret, color: '#B3261E', fontWeight: 400 }}>Supprimer</button>}
-          <button type="button" className="bouton" style={{ flex: 1, height: 50 }} onClick={() => onEnregistrer(c)}>Enregistrer</button>
+          <button type="button" className="bouton" style={{ flex: 1, height: 50 }} disabled={joursEffectifs.length === 0} onClick={() => onEnregistrer(c)}>Enregistrer</button>
         </div>
       }>
       <Rubrique titre="Catégorie">
-        <div role="radiogroup" aria-label="Catégorie" style={{ display: 'flex', gap: 18, overflowX: 'auto', margin: '0 -20px', padding: '0 20px 4px', scrollbarWidth: 'none' }}>
-          {categories.map((k) => {
-            const actif = k.cle === c.cat
-            return (
-              <button key={k.cle} type="button" role="radio" aria-checked={actif} onClick={() => { if (!actif) setC({ ...consigneVierge(k.cle), id: c.id, jours: c.jours }) }}
-                style={{ flexShrink: 0, border: 0, background: 'none', padding: '6px 0 8px', display: 'flex', alignItems: 'center', gap: 7, fontSize: 14.5, fontWeight: actif ? 700 : 400,
-                  color: actif ? 'var(--encre)' : 'var(--encre-douce)', borderBottom: `2px solid ${actif ? k.couleur : 'transparent'}`, transition: 'border-color 180ms' }}>
-                <span style={{ width: 9, height: 9, borderRadius: 5, background: k.couleur }} />{k.nom}
-              </button>
-            )
-          })}
+        <div style={{ position: 'relative' }}>
+          <span aria-hidden="true" style={{ position: 'absolute', left: 14, top: '50%', transform: 'translateY(-50%)', width: 10, height: 10, borderRadius: 5, background: (categories.find((k) => k.cle === c.cat) ?? categories[0]).couleur, pointerEvents: 'none' }} />
+          <select aria-label="Catégorie" value={c.cat} onChange={(e) => { if (e.target.value !== c.cat) setC({ ...consigneVierge(e.target.value), id: c.id, jours: c.jours, joursLibres: c.joursLibres }) }}
+            style={{ width: '100%', height: 48, borderRadius: 10, border: '1px solid var(--sable-fonce)', background: 'var(--beige-clair)', padding: '0 40px 0 34px', font: '16px var(--texte)', color: 'var(--encre)', appearance: 'none', WebkitAppearance: 'none' }}>
+            {categories.map((k) => <option key={k.cle} value={k.cle}>{k.nom}</option>)}
+          </select>
+          <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="var(--encre-douce)" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" style={{ position: 'absolute', right: 14, top: '50%', transform: 'translateY(-50%)', pointerEvents: 'none' }}><path d="M6 9l6 6 6-6" /></svg>
         </div>
       </Rubrique>
 
       {c.cat === 'revision' && (
         <>
-          <Rubrique titre="Mes acquis à réviser" aide="Tout est revu chaque semaine, réparti sur tes jours de travail.">
+          <Rubrique titre="Mes acquis à réviser" aide="Tes révisions seront automatiquement réparties sur les jours sélectionnés.">
             {listePassages(c.acquis ?? [], (l) => change({ acquis: l }), 'Ajouter un passage', { type: 'pages', de: 1, a: 21 })}
           </Rubrique>
         </>
@@ -288,8 +284,8 @@ function FeuilleTache({ initiale, nouvelle, categories, repos, aApprentissage, o
         </>
       )}
 
-      <Rubrique titre="Jours concernés" aide={repos.length ? 'Tes jours de repos ne peuvent pas être choisis.' : undefined}>
-        <CerclesJours etiquette="Jours concernés" valeur={joursEffectifs} desactives={repos} onChange={(j) => change({ jours: j.filter((x) => !repos.includes(x)) })} />
+      <Rubrique titre="Jours concernés">
+        <CerclesJours etiquette="Jours concernés" valeur={joursEffectifs} onChange={(j) => change({ jours: j, joursLibres: true })} />
       </Rubrique>
     </Feuille>
   )
@@ -470,7 +466,7 @@ export default function EditeurManuel() {
             setAlerte(null); setPar({ repos: j })
           }} />
         </div>
-        <p role={alerte ? 'alert' : undefined} style={{ margin: '8px 0 0', fontSize: 12, color: alerte ? '#B3261E' : 'var(--discret)' }}>{alerte ?? 'Deux au maximum.'}</p>
+        <p role={alerte ? 'alert' : undefined} style={{ margin: '8px 0 0', fontSize: 12.5, minHeight: 18, color: alerte ? '#B3261E' : 'var(--bordeaux)' }}>{alerte ?? (par.repos.length ? '' : 'Sélectionne tes jours de repos.')}</p>
       </section>
 
       <section aria-label="Mon travail" style={{ marginTop: 28 }}>
@@ -479,9 +475,8 @@ export default function EditeurManuel() {
           <button type="button" aria-label="Personnaliser les catégories" onClick={() => setCategoriesOuvertes(true)} style={{ ...boutonIcone, marginRight: -10 }}><IconeReglages /></button>
         </div>
 
-        {consignes.length === 0 ? (
-          <p className="discret" style={{ margin: '8px 0 0', fontSize: 14.5, lineHeight: 1.5 }}>Ajoute ce que tu veux travailler : ta révision, ton apprentissage, ta tilawah…</p>
-        ) : (
+        <p className="discret" style={{ margin: '4px 0 0', fontSize: 13.5, lineHeight: 1.5 }}>Ajoute une tâche pour chaque catégorie de travail : révision, apprentissage, tilawah…</p>
+        {consignes.length === 0 ? null : (
           <ul style={{ listStyle: 'none', margin: '6px 0 0', padding: 0 }}>
             {consignes.map((c) => {
               const k = categorie(c.cat)
@@ -507,9 +502,9 @@ export default function EditeurManuel() {
       </section>
 
       <div style={{ marginTop: 30 }}>
-        <button type="button" className="bouton large" disabled={!periodeOk || consignes.length === 0} style={{ opacity: !periodeOk || consignes.length === 0 ? 0.45 : 1 }}
+        <button type="button" className="bouton large" disabled={!periodeOk || consignes.length === 0 || par.repos.length === 0} style={{ opacity: !periodeOk || consignes.length === 0 || par.repos.length === 0 ? 0.45 : 1 }}
           onClick={() => { setSemaine(0); setEtape('apercu'); window.scrollTo({ top: 0 }) }}>Générer mon programme</button>
-        {consignes.length === 0 && <p className="discret" style={{ margin: '8px 0 0', textAlign: 'center', fontSize: 12 }}>Ajoute au moins une tâche pour générer ton programme.</p>}
+        {(consignes.length === 0 || par.repos.length === 0) && <p className="discret" style={{ margin: '8px 0 0', textAlign: 'center', fontSize: 12 }}>{par.repos.length === 0 ? 'Sélectionne tes jours de repos pour générer ton programme.' : 'Ajoute au moins une tâche pour générer ton programme.'}</p>}
       </div>
 
       {tacheOuverte && (
