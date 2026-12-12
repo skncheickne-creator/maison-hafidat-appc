@@ -38,7 +38,7 @@ export default function Connexion() {
         ))}
         <div aria-hidden="true" style={{ position: 'absolute', inset: '0 0 auto 0', height: 190, background: 'linear-gradient(to bottom, rgba(252,245,239,0.35), rgba(252,245,239,0))' }} />
         <div aria-hidden="false" style={{ position: 'absolute', left: -14, top: 'calc(env(safe-area-inset-top) - 14px)', padding: '26px 40px 30px', background: 'radial-gradient(ellipse closest-side at center, rgba(252,245,239,0.78) 0%, rgba(252,245,239,0.62) 45%, rgba(252,245,239,0.3) 72%, rgba(252,245,239,0.08) 90%, rgba(252,245,239,0) 100%)' }}>
-          <img src="/images/logo-complet-or.png" alt="Maison Hafidat · Science de la mémorisation" style={{ display: 'block', width: 128, height: 'auto', filter: 'drop-shadow(0 0 6px rgba(252,245,239,0.9))' }} />
+          <img src="/images/logo-complet-or.png" alt="Maison Hafidat · Science de la mémorisation" style={{ display: 'block', width: 116, height: 'auto', filter: 'drop-shadow(0 0 6px rgba(252,245,239,0.9))' }} />
         </div>
       </div>
 
