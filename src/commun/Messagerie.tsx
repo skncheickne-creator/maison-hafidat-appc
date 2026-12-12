@@ -39,6 +39,7 @@ export function ListeMessagerie({ espace, conversations: base, onglets, base: ch
     .filter((c) => !compteNeuf || c.groupe !== 'enseignantes')
     .filter((c) => !q || c.nom.toLowerCase().includes(q) || c.apercu.toLowerCase().includes(q))
   const mesContacts = compteNeuf ? [] : (annuaire ?? []).filter((c) => contacts.includes(c.id))
+  const eleve = espace === 'eleve'
 
   return (
     <div className="ecran">
@@ -73,7 +74,7 @@ export function ListeMessagerie({ espace, conversations: base, onglets, base: ch
               <Link to={lienContacts ?? '#'} style={{ width: mesContacts.length ? 88 : 'auto', display: 'flex', flexDirection: mesContacts.length ? 'column' : 'row', alignItems: 'center', gap: mesContacts.length ? 8 : 14, textDecoration: 'none', color: 'var(--encre)' }}>
                 <span style={{ width: 60, height: 60, borderRadius: 30, border: '1px solid var(--bordeaux)', color: 'var(--bordeaux)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 26, fontWeight: 300, flexShrink: 0 }}>+</span>
                 <span style={{ fontSize: 12.5, whiteSpace: 'nowrap', textAlign: 'center' }}>
-                  {mesContacts.length ? 'Tous les contacts' : <><strong style={{ display: 'block', fontSize: 14, textAlign: 'left' }}>Ajouter un contact</strong><span className="discret" style={{ display: 'block', textAlign: 'left', marginTop: 2 }}>La directrice et les enseignantes</span></>}
+                  {mesContacts.length ? 'Tous les contacts' : <><strong style={{ display: 'block', fontSize: 14, textAlign: 'left' }}>Ajouter un contact</strong><span className="discret" style={{ display: 'block', textAlign: 'left', marginTop: 2 }}>{eleve ? 'Ton enseignante et la directrice' : 'La directrice et les enseignantes'}</span></>}
                 </span>
               </Link>
             </li>
@@ -101,9 +102,9 @@ export function ListeMessagerie({ espace, conversations: base, onglets, base: ch
           <p style={{ margin: 0, fontFamily: 'var(--titre)', fontStyle: 'italic', fontSize: 20, color: 'var(--encre-douce)' }}>
             {q ? 'Aucun résultat.' : 'Aucune discussion pour le moment.'}
           </p>
-          {!q && annuaire && actif === 'enseignantes' && (
+          {!q && annuaire && (!onglets || actif === 'enseignantes') && (
             <>
-              <p className="discret" style={{ margin: '8px auto 0', fontSize: 14, maxWidth: 280 }}>Ajoutez la directrice ou une enseignante à vos contacts pour commencer à échanger.</p>
+              <p className="discret" style={{ margin: '8px auto 0', fontSize: 14, maxWidth: 280 }}>{eleve ? 'Ajoute ton enseignante ou la directrice à tes contacts pour commencer à échanger.' : 'Ajoutez la directrice ou une enseignante à vos contacts pour commencer à échanger.'}</p>
               <Link to={lienContacts ?? '#'} className="bouton" style={{ marginTop: 16, height: 46, fontSize: 14 }}>Nouvelle discussion</Link>
             </>
           )}
@@ -137,9 +138,10 @@ export function Contacts({ espace, conversations: base, annuaire, contactsDeDepa
   const { contacts, ajouterContact, retirerContact, discussionAvec } = useMessagerie(espace, base, contactsDeDepart)
   const [q, setQ] = useState('')
   const liste = annuaire.filter((c) => !q.trim() || `${c.prenom} ${c.nom} ${c.role}`.toLowerCase().includes(q.trim().toLowerCase()))
+  const eleve = espace === 'eleve'
   const groupes = [
     { nom: 'Direction', items: liste.filter((c) => c.id === 'direction') },
-    { nom: 'Enseignantes', items: liste.filter((c) => c.id !== 'direction') }
+    { nom: eleve ? 'Mon enseignante' : 'Enseignantes', items: liste.filter((c) => c.id !== 'direction') }
   ]
 
   return (
@@ -148,12 +150,12 @@ export function Contacts({ espace, conversations: base, annuaire, contactsDeDepa
         <Link to={`${chemin}?onglet=enseignantes`} aria-label="Retour" style={{ width: 44, height: 44, display: 'flex', alignItems: 'center', justifyContent: 'center', marginLeft: -12, color: 'var(--encre)' }}><Retour /></Link>
         <h1 className="titre-page" style={{ fontSize: 30, color: 'var(--bordeaux)' }}>Contacts</h1>
       </header>
-      <p className="discret" style={{ margin: '4px 0 0', fontSize: 14 }}>L’équipe de Maison Hafidat. Ajoutez une personne à vos contacts ou écrivez-lui directement.</p>
-      <label style={{ display: 'block', marginTop: 14 }}>
+      <p className="discret" style={{ margin: '4px 0 0', fontSize: 14 }}>{eleve ? 'Tu peux écrire à ton enseignante et à la directrice de Maison Hafidat.' : 'L’équipe de Maison Hafidat. Ajoutez une personne à vos contacts ou écrivez-lui directement.'}</p>
+      {!eleve && <label style={{ display: 'block', marginTop: 14 }}>
         <span style={{ position: 'absolute', width: 1, height: 1, overflow: 'hidden', clip: 'rect(0 0 0 0)' }}>Rechercher dans l’équipe</span>
         <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Rechercher une enseignante…"
           style={{ width: '100%', height: 44, borderRadius: 22, border: '1px solid var(--sable-fonce)', background: 'var(--beige-clair)', padding: '0 16px', font: '16px var(--texte)', color: 'var(--encre)' }} />
-      </label>
+      </label>}
 
       {groupes.map((g) => g.items.length > 0 && (
         <section key={g.nom} className="section">

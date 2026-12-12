@@ -12,3 +12,10 @@ export const annuaireEquipe: Contact[] = [
 
 // Contacts déjà ajoutés au départ de la démonstration (un compte neuf commence sans aucun contact).
 export const contactsDeDepart = ['souad', 'direction']
+
+// Côté élève : elle ne peut écrire qu’à son enseignante et à la directrice.
+export const annuaireEleve: Contact[] = [
+  { id: 'direction', prenom: 'Directrice', nom: 'Direction Maison Hafidat', role: 'Directrice de l’institut', avatar: avatars.bordeaux },
+  { id: 'amina', prenom: 'Amina', nom: 'Moualima Amina', role: 'Ton enseignante', avatar: avatars.terre }
+]
+export const contactsDeDepartEleve = ['amina']
