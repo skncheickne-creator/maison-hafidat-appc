@@ -5,7 +5,7 @@ import { versets } from '../donnees/demo'
 // Carrousel de la page de connexion : les photos se succèdent en fondu.
 const photosConnexion = [
   { src: '/images/connexion-lecture.jpg', position: '70% 50%' },
-  { src: '/images/connexion-patio.jpg', position: '58% 50%' },
+  { src: '/images/connexion-patio.jpg', position: '8% 50%' },
 ]
 
 export default function Connexion() {
@@ -36,10 +36,7 @@ export default function Connexion() {
             opacity: n === photo ? 1 : 0, transition: 'opacity 1400ms ease-in-out',
           }} />
         ))}
-        <div aria-hidden="true" style={{ position: 'absolute', inset: '0 0 auto 0', height: 190, background: 'linear-gradient(to bottom, rgba(252,245,239,0.35), rgba(252,245,239,0))' }} />
-        <div aria-hidden="false" style={{ position: 'absolute', left: -14, top: 'calc(env(safe-area-inset-top) - 14px)', padding: '26px 40px 30px', background: 'radial-gradient(ellipse closest-side at center, rgba(252,245,239,0.78) 0%, rgba(252,245,239,0.62) 45%, rgba(252,245,239,0.3) 72%, rgba(252,245,239,0.08) 90%, rgba(252,245,239,0) 100%)' }}>
-          <img src="/images/logo-complet-or.png" alt="Maison Hafidat · Science de la mémorisation" style={{ display: 'block', width: 128, height: 'auto', filter: 'drop-shadow(0 0 6px rgba(252,245,239,0.9))' }} />
-        </div>
+        <img src="/images/logo-complet-or.png" alt="Maison Hafidat · Science de la mémorisation" style={{ position: 'absolute', left: 16, top: 'calc(env(safe-area-inset-top) + 12px)', width: 108, height: 'auto' }} />
       </div>
 
       <div style={{ padding: '0 26px calc(env(safe-area-inset-bottom) + 28px)', display: 'flex', flexDirection: 'column', gap: 22, marginTop: -18, position: 'relative' }}>
