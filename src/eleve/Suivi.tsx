@@ -2,9 +2,11 @@ import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { Retour } from '../commun/Icones'
 import { semaine, type Etat } from '../donnees/demo'
+import { aujourdhuiIso } from '../programme/moteur'
+import { categorieDe, tachesDu } from '../programme/store'
 
 type Choix = 'fait' | 'partiel' | 'non-fait'
-type SuiviDuJour = { revision: Choix | null; apprentissage: Choix | null; commentaire: string }
+type SuiviDuJour = { revision: Choix | null; apprentissage: Choix | null; commentaire: string; taches?: Record<string, Choix> }
 
 // Démonstration : le suivi est gardé sur l’appareil. En phase 1, il sera enregistré dans Supabase.
 const cle = () => 'suivi-' + new Date().toISOString().slice(0, 10)
@@ -35,6 +37,34 @@ export default function Suivi() {
     try { localStorage.setItem(cle(), JSON.stringify(s)) } catch { /* stockage indisponible */ }
     setEnregistre(true)
   }
+
+  // Les tâches du jour viennent du programme (Mon Coran › Programme). Sans programme ce jour-là, on garde les deux lignes habituelles.
+  const duJour = tachesDu(aujourdhuiIso())
+  const choisir = (id: string, cat: string, v: Choix) => {
+    const taches = { ...(s.taches ?? {}), [id]: v }
+    const premier = (c: string) => { const t = duJour.find((x) => x.cat === c && taches[x.id]); return t ? taches[t.id] : null }
+    setS({ ...s, taches, revision: cat === 'revision' ? premier('revision') : s.revision ?? premier('revision'), apprentissage: cat === 'apprentissage' ? premier('apprentissage') : s.apprentissage ?? premier('apprentissage') })
+    setEnregistre(false)
+  }
+  const ligneTache = (id: string, cat: string, nom: string, couleur: string, detail: string) => (
+    <section key={id} style={{ borderTop: '1px solid var(--sable)', paddingTop: 14 }}>
+      <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', gap: 10 }}>
+        <h2 className="titre-section" style={{ color: couleur }}>{nom}</h2>
+        <span className="discret" style={{ fontSize: 12.5, textAlign: 'right' }}>{detail}</span>
+      </div>
+      <div role="group" aria-label={nom} style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: 8, marginTop: 10 }}>
+        {([['fait', 'Fait'], ['partiel', 'En partie'], ['non-fait', 'Pas fait']] as const).map(([v, l]) => {
+          const actif = s.taches?.[id] === v
+          return (
+            <button key={v} type="button" aria-pressed={actif} onClick={() => choisir(id, cat, v)}
+              style={{ height: 46, borderRadius: 12, fontWeight: 700, fontSize: 13.5, background: actif ? couleur : 'transparent', color: actif ? 'var(--beige)' : 'var(--encre)', border: `1px solid ${actif ? couleur : 'var(--sable-fonce)'}`, transition: 'background 150ms' }}>
+              {l}
+            </button>
+          )
+        })}
+      </div>
+    </section>
+  )
 
   const ligne = (cle: 'revision' | 'apprentissage', nom: string, couleur: string, detail: string) => (
     <section style={{ borderTop: '1px solid var(--sable)', paddingTop: 14 }}>
@@ -81,8 +111,12 @@ export default function Suivi() {
       </p>
 
       <div style={{ marginTop: 20, display: 'flex', flexDirection: 'column', gap: 18 }}>
-        {ligne('revision', 'Révision', '#6E2633', 'Al-Mulk · p. 562–564')}
-        {ligne('apprentissage', 'Apprentissage', '#8A5A3C', 'Al-Qalam · v. 1–15')}
+        {duJour.length > 0
+          ? duJour.map((t) => { const c = categorieDe(t.cat); return ligneTache(t.id, t.cat, c.nom, c.couleur, [t.titre, t.detail].filter(Boolean).join(' · ')) })
+          : <>
+            {ligne('revision', 'Révision', '#6E2633', 'Al-Mulk · p. 562–564')}
+            {ligne('apprentissage', 'Apprentissage', '#8A5A3C', 'Al-Qalam · v. 1–15')}
+          </>}
       </div>
 
       <label className="champ" style={{ marginTop: 20 }}>
@@ -92,8 +126,8 @@ export default function Suivi() {
       </label>
 
       <div style={{ marginTop: 24 }}>
-        <button type="button" className="bouton large" onClick={enregistrer} disabled={!s.revision && !s.apprentissage}
-          style={{ opacity: !s.revision && !s.apprentissage ? 0.5 : 1 }}>
+        <button type="button" className="bouton large" onClick={enregistrer} disabled={!s.revision && !s.apprentissage && !Object.keys(s.taches ?? {}).length}
+          style={{ opacity: !s.revision && !s.apprentissage && !Object.keys(s.taches ?? {}).length ? 0.5 : 1 }}>
           {enregistre ? 'Suivi enregistré, qu’Allah te facilite' : 'Enregistrer mon suivi'}
         </button>
         <p className="discret" style={{ margin: '10px 0 0', textAlign: 'center', fontSize: 12 }}>Tu peux revenir le modifier jusqu’à demain midi.</p>

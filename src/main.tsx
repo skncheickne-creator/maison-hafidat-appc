@@ -9,6 +9,8 @@ import { Bulle, Calendrier, Etagere, Groupe, Livre, Maison, Personne, Points, So
 import Accueil from './eleve/Accueil'
 import Suivi from './eleve/Suivi'
 import MonCoran from './eleve/MonCoran'
+import EditeurManuel from './programme/EditeurManuel'
+import Assistant from './programme/Assistant'
 import { Profil, Ressources } from './eleve/Autres'
 import { Contacts, Conversation, ListeMessagerie } from './commun/Messagerie'
 import { annuaireEquipe, contactsDeDepart } from './donnees/annuaire'
@@ -78,12 +80,14 @@ createRoot(document.getElementById('root')!).render(
         <Route path="/eleve" element={<EspaceEleve />}>
           <Route index element={<Accueil />} />
           <Route path="coran" element={<MonCoran />} />
+          <Route path="coran/programme/manuel" element={<EditeurManuel />} />
           <Route path="ressources" element={<Ressources />} />
           <Route path="messages" element={<ListeMessagerie espace="eleve" conversations={conversationsEleve} base="/eleve/messages" />} />
           <Route path="profil" element={<Profil />} />
           <Route path="notifications" element={<Notifications espace="eleve" categories={categoriesEleve} initiales={notifsEleve} retour="/eleve" />} />
         </Route>
         <Route path="/eleve/suivi" element={<><Demo /><Suivi /></>} />
+        <Route path="/eleve/coran/programme/assistant" element={<Assistant />} />
         <Route path="/eleve/messages/:id" element={<Conversation espace="eleve" conversations={conversationsEleve} base="/eleve/messages" />} />
         <Route path="/enseignante/messages/:id" element={<Conversation espace="enseignante" conversations={conversationsEnseignante} contactsDeDepart={contactsDeDepart} base="/enseignante/messages" />} />
         <Route path="/enseignante" element={<EspaceEnseignante />}>

@@ -1,52 +1,11 @@
 import { useState } from 'react'
-import { categories, programme, sourates, type EtatPassage } from '../donnees/demo'
+import { sourates, type EtatPassage } from '../donnees/demo'
+import VueProgramme from '../programme/VueProgramme'
 
 const styleEtat: Record<EtatPassage, { background: string; color: string }> = {
   'Mémorisée': { background: '#6E2633', color: '#FFF0DC' },
   'À consolider': { background: '#F0D4CB', color: '#5A1E29' },
   'En apprentissage': { background: '#EBD7BC', color: '#4A3527' }
-}
-
-function Programme() {
-  const aujourdhui = 11
-  return (
-    <>
-      <div style={{ paddingTop: 16, display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12 }}>
-        <div>
-          <p style={{ margin: 0, fontSize: 15, fontWeight: 700 }}>Semaine du 7 au 13 décembre</p>
-          <p className="discret" style={{ margin: '2px 0 0', fontSize: 12 }}>Version du 1er décembre</p>
-        </div>
-        <button type="button" className="bouton-contour">Modifier</button>
-      </div>
-      <div style={{ paddingTop: 12, display: 'flex', flexWrap: 'wrap', gap: '6px 14px', fontSize: 12 }}>
-        {Object.values(categories).map((c) => (
-          <span key={c.nom} style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-            <span style={{ width: 10, height: 10, borderRadius: 3, background: c.couleur }} />{c.nom}
-          </span>
-        ))}
-      </div>
-      <ol className="liste" style={{ marginTop: 14 }}>
-        {programme.map((j) => (
-          <li key={j.num} style={{ display: 'flex', gap: 14, background: j.num === aujourdhui ? '#F7E2CC' : 'transparent', marginInline: j.num === aujourdhui ? -8 : 0, paddingInline: j.num === aujourdhui ? 8 : 0, borderRadius: 6 }}>
-            <div style={{ width: 40, flexShrink: 0 }}>
-              <p className="discret" style={{ margin: 0, fontSize: 11, textTransform: 'uppercase', letterSpacing: '0.1em' }}>{j.court}</p>
-              <p style={{ margin: 0, fontFamily: 'var(--titre)', fontSize: 24, fontWeight: 600, lineHeight: 1 }}>{j.num}</p>
-            </div>
-            <div style={{ flex: 1, display: 'flex', flexDirection: 'column', gap: 5 }}>
-              {j.repos && <p className="discret" style={{ margin: '6px 0 0', fontFamily: 'var(--titre)', fontStyle: 'italic', fontSize: 17 }}>Jour de repos</p>}
-              {j.taches.map((t, k) => (
-                <p key={k} style={{ margin: 0, fontSize: 13.5, display: 'flex', gap: 8, alignItems: 'baseline' }}>
-                  <span style={{ width: 8, height: 8, borderRadius: 2, flexShrink: 0, background: categories[t.cat].couleur }} />
-                  <span style={{ color: 'var(--encre-douce)', width: 104, flexShrink: 0 }}>{categories[t.cat].nom}</span>
-                  <span>{t.quoi}</span>
-                </p>
-              ))}
-            </div>
-          </li>
-        ))}
-      </ol>
-    </>
-  )
 }
 
 function Progression() {
@@ -106,7 +65,7 @@ export default function MonCoran() {
           <button key={k} role="tab" aria-selected={onglet === k} className={onglet === k ? 'active' : ''} onClick={() => setOnglet(k)}>{l}</button>
         ))}
       </div>
-      {onglet === 'programme' && <Programme />}
+      {onglet === 'programme' && <VueProgramme />}
       {onglet === 'progression' && <Progression />}
       {(onglet === 'historique' || onglet === 'cours') && (
         <p className="discret" style={{ marginTop: 24, fontFamily: 'var(--titre)', fontStyle: 'italic', fontSize: 19 }}>
