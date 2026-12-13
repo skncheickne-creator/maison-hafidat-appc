@@ -1,4 +1,4 @@
-// Maison Hafidat · fonction serveur « inviter » (Supabase › Edge Functions)
+// Maison Hafidat · fonction serveur « Inviter » (nom exact, avec majuscule) (Supabase › Edge Functions)
 // Réservée à l'administration : envoie l'invitation (e-mail Brevo via Supabase), suspend ou réactive un accès.
 // La clé secrète SUPABASE_SERVICE_ROLE_KEY est fournie automatiquement par Supabase : elle ne quitte jamais le serveur.
 

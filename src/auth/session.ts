@@ -105,7 +105,7 @@ const ERREURS: Record<string, string> = {
 /** Appelle la fonction serveur « inviter » (Edge Function Supabase, qui détient la clé secrète). */
 export async function actionCompte(corps: { action: 'inviter' | 'suspendre' | 'reactiver'; email: string; role?: Role; prenom?: string; nom?: string; dossier?: string }): Promise<{ ok: boolean; message?: string }> {
   if (!authConfiguree) return { ok: false, message: 'Le service de comptes n’est pas configuré.' }
-  const { data, error } = await supabase().functions.invoke('inviter', { body: corps })
+  const { data, error } = await supabase().functions.invoke('Inviter', { body: corps })
   if (error) {
     let code = ''
     try { code = (await (error as { context?: Response }).context?.json())?.erreur ?? '' } catch { /* réponse illisible */ }
