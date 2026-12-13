@@ -4,6 +4,7 @@ import { Retour } from './Icones'
 import LigneGlissable, { IconeArchive, IconeCorbeille, IconeRemettre } from './LigneGlissable'
 import { eleveConnectee, lireNotifsPubliees } from '../ressources/store'
 import { cleLocale } from '../auth/local'
+import { useNotifsEleve, useNotifsEnseignante } from '../suivi/notifs'
 
 export type Notif = {
   id: string
@@ -29,6 +30,9 @@ type Etat = { lues: string[]; archivees: string[]; supprimees: string[]; vues: R
 export function useNotifications(espace: string, initialesFixes: Notif[]) {
   const cle = cleLocale('notifs-' + espace)
   // Côté élève : on ajoute les notifications envoyées depuis l'administration lors d'une publication de ressource.
+  // Notifications calculées à partir des données partagées (suivis, fiches, commentaires).
+  const dynEns = useNotifsEnseignante(), dynEleve = useNotifsEleve()
+  initialesFixes = [...(espace === 'enseignante' ? dynEns : espace === 'eleve' ? dynEleve : []), ...initialesFixes]
   const initiales: Notif[] = espace === 'eleve'
     ? [...lireNotifsPubliees().filter((n) => n.destinataires === 'toutes' || n.destinataires.includes(eleveConnectee()))
         .map((n) => ({ id: n.id, categorie: 'institut', titre: n.titre, ilYaMin: Math.max(0, Math.round((Date.now() - n.creeLe) / 60_000)), lien: n.lien, action: 'Ouvrir' })), ...initialesFixes]

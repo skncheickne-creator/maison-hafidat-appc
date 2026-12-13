@@ -9,6 +9,9 @@ import { useProfils } from '../profil/store'
 import { conversationsAdmin } from './conversations'
 import { TYPES_EVENEMENT_ADMIN, aujourdhui, compteActif, peut, useAdmin, type Permission } from './store'
 import CadreAdmin, { IA, dateFr } from './ui'
+import { joursManquants, useSuivis } from '../suivi/store'
+import { SEUIL_ALERTE } from '../suivi/notifs'
+import { useProgrammes } from '../programme/store'
 
 export const ACTIONS_RAPIDES: [string, string, ReactNode, Permission | null][] = [
   ['Ajouter une élève', '/admin/eleves/nouvelle', IA.ajoutEleve, 'eleves'],
@@ -38,10 +41,10 @@ export default function AccueilAdmin() {
   const aRenouveler = Object.entries(abonnements).filter(([id, a]) => suivi(id) && joursAvant(a.renouvellement) >= 0 && joursAvant(a.renouvellement) <= 14).length
   const nonLus = conversations.reduce((t, c) => t + (c.nonLus ?? 0), 0)
   const notifs = d.notifications.filter((n) => !n.lu).length
+  const ds = useSuivis(); useProgrammes()
 
   const aTraiter: { icone: ReactNode; titre: string; sous?: string; nb: number; lien: string; permission: Permission | null }[] = [
-    { icone: IA.suivi, titre: 'Suivis non renseignés', sous: 'Élèves à relancer', nb: d.suivis.filter((s) => s.statut === 'non-renseigne').length, lien: '/admin/pedagogie?statut=non-renseigne', permission: 'pedagogie' },
-    { icone: IA.enseignantes, titre: 'Suivis non traités', sous: 'Enseignantes à relancer', nb: d.suivis.filter((s) => s.statut === 'attente').length, lien: '/admin/pedagogie?statut=attente', permission: 'pedagogie' },
+    { icone: IA.suivi, titre: 'Suivis non renseignés', sous: `Élèves sans suivi depuis ${SEUIL_ALERTE} jours ou plus`, nb: Object.values(d.eleves).filter((x) => (x.statut === 'active' || x.statut === 'inscription') && joursManquants(x.id, 7, ds).length >= SEUIL_ALERTE).length, lien: '/admin/pedagogie?statut=non-renseigne', permission: 'pedagogie' },
     { icone: IA.ajoutEleve, titre: 'Inscriptions en cours', sous: 'Dossiers à finaliser', nb: Object.values(d.eleves).filter((e) => e.statut === 'inscription').length, lien: '/admin/eleves?statut=inscription', permission: 'eleves' },
     { icone: IA.abonnements, titre: 'Paiements à relancer', sous: 'Échéances dépassées', nb: d.paiements.filter((p) => p.statut === 'attente').length, lien: '/admin/abonnements?onglet=paiements', permission: 'paiements' },
     { icone: IA.calendrier, titre: 'Abonnements à renouveler', sous: 'Prochaines échéances', nb: aRenouveler, lien: '/admin/abonnements?filtre=renouveler', permission: 'paiements' },

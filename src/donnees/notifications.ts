@@ -4,15 +4,15 @@ import { demoOu } from '../auth/local'
 // Notifications fictives de démonstration.
 
 export const categoriesEnseignante: Categorie[] = [
-  { cle: 'suivis', nom: 'Suivis à traiter', couleur: '#6E2633' },
+  { cle: 'suivis', nom: 'Suivis des élèves', couleur: '#6E2633' },
   { cle: 'cours', nom: 'Cours', couleur: '#8A5A3C' },
   { cle: 'messages', nom: 'Messages', couleur: '#3F5A6B' },
   { cle: 'institut', nom: 'Institut', couleur: '#5E6B3A' }
 ]
 
 const notifsEnseignante_DEMO: Notif[] = [
-  { id: 'e-s1', categorie: 'suivis', titre: 'Maryam n’a pas renseigné son suivi quotidien du 9 décembre.', ilYaMin: 2170, lien: '/enseignante/messages/maryam', action: 'Écrire à Maryam', libelleLu: 'Suivi effectué' },
-  { id: 'e-s2', categorie: 'suivis', titre: 'Safiya n’a pas renseigné son suivi quotidien du 10 décembre.', ilYaMin: 730, lien: '/enseignante/messages/safiya', action: 'Écrire à Safiya', libelleLu: 'Suivi effectué' },
+  { id: 'e-s1', categorie: 'suivis', titre: 'Maryam n’a pas renseigné son suivi quotidien du 9 décembre.', ilYaMin: 2170, lien: '/enseignante/messages/maryam', action: 'Écrire à Maryam' },
+  { id: 'e-s2', categorie: 'suivis', titre: 'Safiya n’a pas renseigné son suivi quotidien du 10 décembre.', ilYaMin: 730, lien: '/enseignante/messages/safiya', action: 'Écrire à Safiya' },
   { id: 'e-c1', categorie: 'cours', titre: 'Cours avec Khadija à 10 h 00', detail: 'Révision · Juz ‘Amma', ilYaMin: 790, lien: '/enseignante/planning', action: 'Voir le planning' },
   { id: 'e-c2', categorie: 'cours', titre: 'Le cours d’Imane de 14 h 30 est reporté au lundi 14', ilYaMin: 840, lien: '/enseignante/planning', action: 'Voir le planning' },
   { id: 'e-c3', categorie: 'cours', titre: 'Cours avec Nour à 18 h 00', detail: 'Apprentissage · Al-Insan', ilYaMin: 850, lien: '/enseignante/planning', action: 'Voir le planning' },

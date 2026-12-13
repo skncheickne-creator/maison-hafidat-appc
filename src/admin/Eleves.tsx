@@ -7,13 +7,14 @@ import { avatars } from '../commun/AvatarFemme'
 import { useMessagerie } from '../commun/messagerieStore'
 import { useCoursEleve, useCoursEnseignante, CATS_TRAVAIL } from '../cours/store'
 import { statistiques, arrondiPages } from '../progression/calcul'
-import { useProgression } from '../progression/store'
-import { useProgramme } from '../programme/store'
+import { progressionDe, useProgression } from '../progression/store'
+import { programmeDe, useProgrammes } from '../programme/store'
+import { BILANS, bilan, commentaireDe, joursManquants, suivisDe, useSuivis } from '../suivi/store'
 import { documentsEleve, useEquipe, TYPES_DOCUMENT } from '../profil/equipe'
 import { useProfils, type Formule } from '../profil/store'
 import { conversationsAdmin } from './conversations'
 import {
-  ETATS_INVITATION, STATUTS_ELEVE, envoyerInvitation, etapesInscription, STATUTS_PRESENCE, STATUTS_SUIVI, aujourdhui, ajouterEleve, attribuerBinome, majDossierEleve, nouvelId,
+  ETATS_INVITATION, STATUTS_ELEVE, envoyerInvitation, etapesInscription, STATUTS_PRESENCE, aujourdhui, ajouterEleve, attribuerBinome, majDossierEleve, nouvelId,
   compteActif, useAdmin, type StatutEleve,
 } from './store'
 import { BlocCompte, EtapesInscription, inviterPourDe } from './Compte'
@@ -319,11 +320,13 @@ function PedagogieEleve({ id }: { id: string }) {
   const d = useAdmin()
   const { fiches, points } = useCoursEnseignante(id)
   const { evaluations } = useCoursEleve(id)
-  const progression = useProgression()
-  const programme = useProgramme()
-  const demoUnique = id === 'maryam' // la progression et le programme de démonstration appartiennent à Maryam
-  const stats = useMemo(() => (demoUnique ? statistiques(progression.memo) : null), [demoUnique, progression.memo])
-  const suivis = d.suivis.filter((s) => s.eleve === id).sort((a, b) => b.date.localeCompare(a.date))
+  useProgression(); useProgrammes()
+  const progression = progressionDe(id)
+  const programme = programmeDe(id)
+  const stats = useMemo(() => (Object.keys(progression.memo).length ? statistiques(progression.memo) : null), [progression.memo])
+  const ds = useSuivis()
+  const suivis = suivisDe(id, ds)
+  const manquants = joursManquants(id, 7, ds)
   const presences = d.presences.filter((s) => s.eleve === id).sort((a, b) => b.date.localeCompare(a.date))
   const devoirs = fiches[0]?.devoirs ?? []
   const auj = aujourdhui()
@@ -341,18 +344,20 @@ function PedagogieEleve({ id }: { id: string }) {
           ) : <Vide>Aucune progression enregistrée.</Vide>}
         </Section>
         <Section titre="Programme de travail">
-          {demoUnique ? (
+          {programme && programme.taches.length ? (
             <dl className="a-dl">
               <dt>Période</dt><dd>{dateFr(programme.parametres.debut)} au {dateFr(programme.parametres.fin)}</dd>
               <dt>Tâches prévues</dt><dd>{programme.taches.length} ({programme.taches.filter((t) => t.date === auj).length} aujourd’hui)</dd>
+              <dt>Jours de repos</dt><dd>{programme.parametres.repos.length ? programme.parametres.repos.map((j) => ['dimanche', 'lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi'][j]).join(', ') : 'Aucun'}</dd>
               <dt>Créé</dt><dd>{{ demo: 'Programme de départ', manuel: 'Par l’élève', assistant: 'Avec l’assistant' }[programme.source]}</dd>
             </dl>
           ) : <Vide>Aucun programme enregistré.</Vide>}
         </Section>
       </div>
       <Section titre="Suivis quotidiens" action={<Link to={`/admin/pedagogie?eleve=${id}`} style={{ fontSize: 13, color: 'var(--bordeaux)' }}>Superviser</Link>}>
-        <Tableau colonnes={[{ titre: 'Date', largeur: '.7fr', mobile: 'titre' }, { titre: 'Statut', largeur: '1fr', mobile: 'droite' }, { titre: 'Contenu', largeur: '2fr' }]}
-          lignes={suivis.map((s) => ({ cle: s.id, cellules: [dateFr(s.date), <Statut fond={STATUTS_SUIVI[s.statut].fond} encre={STATUTS_SUIVI[s.statut].encre}>{STATUTS_SUIVI[s.statut].nom}</Statut>, s.resume ?? '—'] }))} vide="Aucun suivi." />
+        {manquants.length > 0 && <Note ton="alerte">{manquants.length} jour{manquants.length > 1 ? 's' : ''} sans suivi sur les 7 derniers (jours de repos exclus) : {manquants.map((j) => dateFr(j)).join(', ')}.</Note>}
+        <Tableau colonnes={[{ titre: 'Date', largeur: '.7fr', mobile: 'titre' }, { titre: 'Bilan', largeur: '.8fr', mobile: 'droite' }, { titre: 'Commentaire de l’élève', largeur: '2fr' }, { titre: 'Retour de l’enseignante', largeur: '1.6fr' }]}
+          lignes={suivis.slice(0, 14).map((x) => { const b = BILANS[bilan(x)]; const c = commentaireDe(id, x.date, ds); return { cle: x.date, cellules: [dateFr(x.date), <Statut fond={b.fond} encre={b.encre}>{b.nom}</Statut>, x.commentaire || '—', c ? c.texte : '—'] } })} vide="Aucun suivi renseigné." />
       </Section>
       <div className="a-deux">
         <Section titre="Fiches de cours">

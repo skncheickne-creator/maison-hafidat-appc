@@ -4,12 +4,18 @@
 // de ce que chacune peut lire ou modifier : ce fichier n'est qu'un transport.
 //
 // Étape A : profils des élèves, abonnements, profils des enseignantes, dossiers administratifs.
+// Étape B : programmes, progressions, suivis quotidiens et mots de l'enseignante, fiches de cours (la note privée
+// est une ligne à part, jamais lisible par l'élève), points à retravailler, évaluations.
 
 import { supabase } from '../auth/client'
 import { lireSession, marquerDonneesPretes, type Role } from '../auth/session'
 import { ecouterAdmin, injecterAdmin, lireAdmin } from '../admin/store'
 import { ecouterProfils, injecterProfils, lireProfils, type ProfilEleve } from '../profil/store'
 import { ecouterEquipe, injecterEquipe, lireEquipe } from '../profil/equipe'
+import { ecouterProgrammes, injecterProgrammes, lireProgrammes, type ProgrammeEleve } from '../programme/store'
+import { ecouterProgressions, injecterProgressions, lireProgressions, type Progression } from '../progression/store'
+import { cleSuivi, ecouterSuivis, injecterSuivis, lireSuivis, type CommentaireSuivi, type SuiviJour } from '../suivi/store'
+import { ecouterCours, injecterCours, lireCours, type Evaluation, type Fiche, type Point } from '../cours/store'
 
 interface Ligne { collection: string; cle: string; eleve: string | null; enseignante: string | null; donnees: unknown }
 type Portee = Pick<Ligne, 'eleve' | 'enseignante' | 'donnees'>
@@ -17,7 +23,8 @@ type Portee = Pick<Ligne, 'eleve' | 'enseignante' | 'donnees'>
 interface Liaison {
   collection: string
   roles: Role[]                                          // qui charge cette collection
-  ecrit: (role: Role, cle: string, moi: string) => boolean // qui peut l'envoyer (l'administration : tout)
+  ecrit: (role: Role, cle: string, moi: string, eleve: string | null) => boolean // qui peut l'envoyer (l'administration : tout)
+  cree?: boolean                                         // une élève ou une enseignante peut créer et supprimer des lignes
   extraire: () => Record<string, Portee>
   injecter: (lignes: Ligne[]) => void
   ecouter: (f: () => void) => () => void
@@ -62,6 +69,74 @@ const LIAISONS: Liaison[] = [
     ecouter: ecouterAdmin,
   },
 ]
+
+/* ---------- Étape B ---------- */
+
+const parEleve = <T,>(collection: string, lireTout: () => Record<string, T>, injecterTout: (t: Record<string, T>) => void, ecouter: Liaison['ecouter']): Liaison => ({
+  collection, roles: ['admin', 'eleve', 'enseignante'], cree: true,
+  ecrit: (role, cle, moi) => role === 'enseignante' || (role === 'eleve' && cle === moi),
+  extraire: () => Object.fromEntries(Object.entries(lireTout()).map(([id, v]) => [id, { eleve: id, enseignante: null, donnees: v }])),
+  injecter: (l) => injecterTout(Object.fromEntries(l.map((x) => [x.cle, x.donnees as T]))),
+  ecouter,
+})
+const sansNote = (f: Fiche) => { const c = { ...f }; delete c.notePrivee; return c }
+
+LIAISONS.push(
+  parEleve<ProgrammeEleve>('programme', lireProgrammes, injecterProgrammes, ecouterProgrammes),
+  parEleve<Progression>('progression', lireProgressions, injecterProgressions, ecouterProgressions),
+  {
+    collection: 'suivi', roles: ['admin', 'eleve', 'enseignante'], cree: true,
+    ecrit: (role, _cle, moi, eleve) => role === 'eleve' && eleve === moi,
+    extraire: () => Object.fromEntries(Object.entries(lireSuivis().suivis).map(([k, v]) => [k, { eleve: v.eleve, enseignante: null, donnees: v }])),
+    injecter: (l) => injecterSuivis({ suivis: Object.fromEntries(l.map((x) => { const v = x.donnees as SuiviJour; return [cleSuivi(v.eleve, v.date), v] })) }),
+    ecouter: ecouterSuivis,
+  },
+  {
+    collection: 'suivi_commentaire', roles: ['admin', 'eleve', 'enseignante'], cree: true,
+    ecrit: (role) => role === 'enseignante',
+    extraire: () => Object.fromEntries(Object.entries(lireSuivis().commentaires).map(([k, v]) => [k, { eleve: v.eleve, enseignante: null, donnees: v }])),
+    injecter: (l) => injecterSuivis({ commentaires: Object.fromEntries(l.map((x) => { const v = x.donnees as CommentaireSuivi; return [cleSuivi(v.eleve, v.date), v] })) }),
+    ecouter: ecouterSuivis,
+  },
+  {
+    collection: 'fiche', roles: ['admin', 'eleve', 'enseignante'], cree: true,
+    ecrit: (role) => role === 'enseignante',
+    extraire: () => Object.fromEntries(lireCours().fiches.map((f) => [f.id, { eleve: f.eleve, enseignante: null, donnees: sansNote(f) }])),
+    injecter: (l) => {
+      const notes = new Map(lireCours().fiches.filter((f) => f.notePrivee).map((f) => [f.id, f.notePrivee]))
+      injecterCours({ fiches: l.map((x) => { const f = x.donnees as Fiche; return notes.has(f.id) ? { ...f, notePrivee: notes.get(f.id) } : f }) })
+    },
+    ecouter: ecouterCours,
+  },
+  {
+    collection: 'note_privee', roles: ['admin', 'enseignante'], cree: true,
+    ecrit: (role) => role === 'enseignante',
+    extraire: () => Object.fromEntries(lireCours().fiches.filter((f) => f.notePrivee?.trim()).map((f) => [f.id, { eleve: f.eleve, enseignante: null, donnees: { texte: f.notePrivee } }])),
+    injecter: (l) => {
+      const notes = new Map(l.map((x) => [x.cle, (x.donnees as { texte: string }).texte]))
+      injecterCours({ fiches: lireCours().fiches.map((f) => { const c = sansNote(f); return notes.has(f.id) ? { ...c, notePrivee: notes.get(f.id) } : c }) })
+    },
+    ecouter: ecouterCours,
+  },
+  {
+    collection: 'point', roles: ['admin', 'eleve', 'enseignante'], cree: true,
+    ecrit: (role) => role === 'enseignante',
+    extraire: () => {
+      const par: Record<string, Point[]> = {}
+      for (const p of lireCours().points) (par[p.eleve] ??= []).push(p)
+      return Object.fromEntries(Object.entries(par).map(([e, ps]) => [e, { eleve: e, enseignante: null, donnees: ps }]))
+    },
+    injecter: (l) => injecterCours({ points: l.flatMap((x) => x.donnees as Point[]) }),
+    ecouter: ecouterCours,
+  },
+  {
+    collection: 'evaluation', roles: ['admin', 'eleve', 'enseignante'], cree: true,
+    ecrit: (role) => role === 'enseignante',
+    extraire: () => Object.fromEntries(lireCours().evaluations.map((e) => [e.id, { eleve: e.eleve, enseignante: null, donnees: e }])),
+    injecter: (l) => injecterCours({ evaluations: l.map((x) => x.donnees as Evaluation) }),
+    ecouter: ecouterCours,
+  },
+)
 
 /* ---------- État ---------- */
 
@@ -121,9 +196,17 @@ async function envoyer() {
       if (error) { echec = true; console.warn('Synchronisation', l.collection, error.message) } else changees.forEach(([k, v]) => { nouveau[k] = empreinte(v) })
     } else {
       for (const [cle, v] of changees) {
-        if (!l.ecrit(compte.role, cle, compte.dossier ?? '')) { nouveau[cle] = empreinte(v); continue } // modification locale non autorisée : ignorée
-        const { error } = await supabase().from('enregistrements').update({ donnees: v.donnees }).eq('collection', l.collection).eq('cle', cle)
+        if (!l.ecrit(compte.role, cle, compte.dossier ?? '', v.eleve)) { nouveau[cle] = empreinte(v); continue } // modification locale non autorisée : ignorée
+        const { error } = l.cree
+          ? await supabase().from('enregistrements').upsert({ collection: l.collection, cle, eleve: v.eleve, enseignante: null, donnees: v.donnees }, { onConflict: 'collection,cle' })
+          : await supabase().from('enregistrements').update({ donnees: v.donnees }).eq('collection', l.collection).eq('cle', cle)
         if (error) { echec = true; console.warn('Synchronisation', l.collection, error.message) } else nouveau[cle] = empreinte(v)
+      }
+      const aSupprimer = l.cree ? supprimees.filter((k) => l.ecrit(compte.role, k, compte.dossier ?? '', null)) : []
+      supprimees.filter((k) => !aSupprimer.includes(k)).forEach((k) => { delete nouveau[k] })
+      if (aSupprimer.length) {
+        const { error } = await supabase().from('enregistrements').delete().eq('collection', l.collection).in('cle', aSupprimer)
+        if (error) { echec = true; console.warn('Synchronisation', l.collection, error.message) } else aSupprimer.forEach((k) => { delete nouveau[k] })
       }
     }
     if (admin && supprimees.length) {

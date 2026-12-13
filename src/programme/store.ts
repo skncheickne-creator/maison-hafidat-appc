@@ -3,6 +3,7 @@
 
 import { useSyncExternalStore } from 'react'
 import { cleLocale, MODE_REEL } from '../auth/local'
+import { ecouterCible, lireCible } from '../donnees/cible'
 import { programme as programmeDemo } from '../donnees/demo'
 import { CATEGORIES_BASE, ajouterJours, aujourdhuiIso, lundiDe, nouvelId, type Categorie, type Consigne, type Parametres, type Tache } from './moteur'
 
@@ -47,23 +48,49 @@ const initial = (): ProgrammeEleve => (MODE_REEL
   ? { parametres: { debut: aujourdhuiIso(), fin: ajouterJours(aujourdhuiIso(), 13), repos: [], allege: [] }, consignes: [], categories: CATEGORIES_BASE, taches: [], maj: aujourdhuiIso(), source: 'manuel' } as unknown as ProgrammeEleve
   : programmeDeDemo())
 
-function lire(): ProgrammeEleve {
-  if (cache) return cache
+/** Programmes connus, par élève (en démonstration : celui de Maryam). */
+let tous: Record<string, ProgrammeEleve> | null = null
+function lireTous(): Record<string, ProgrammeEleve> {
+  if (tous) return tous
   try {
-    const brut = localStorage.getItem(cleLocale(CLE))
-    cache = brut ? (JSON.parse(brut) as ProgrammeEleve) : initial()
-  } catch { cache = initial() }
+    const brut = localStorage.getItem(cleLocale(CLE)); const s = brut ? JSON.parse(brut) : null
+    tous = s ? (s.parametres ? { maryam: s } : s) : (MODE_REEL ? {} : { maryam: programmeDeDemo() })
+  } catch { tous = MODE_REEL ? {} : { maryam: programmeDeDemo() } }
+  return tous!
+}
+function ecrireTous(t: Record<string, ProgrammeEleve>) {
+  tous = t; cache = null
+  try { localStorage.setItem(cleLocale(CLE), JSON.stringify(t)) } catch { /* stockage indisponible */ }
+  abonnes.forEach((f) => f())
+}
+let cacheCible = ''
+const vide = initial()
+function lire(): ProgrammeEleve {
+  const c = lireCible()
+  if (cache && cacheCible === c) return cache
+  cacheCible = c; cache = lireTous()[c] ?? vide
   return cache
 }
+ecouterCible(() => { cache = null; abonnes.forEach((f) => f()) })
 
 export function enregistrerProgramme(p: Omit<ProgrammeEleve, 'maj'>) {
-  cache = { ...p, maj: aujourdhuiIso() }
-  try { localStorage.setItem(cleLocale(CLE), JSON.stringify(cache)) } catch { /* stockage indisponible */ }
-  abonnes.forEach((f) => f())
+  ecrireTous({ ...lireTous(), [lireCible()]: { ...p, maj: aujourdhuiIso() } })
 }
 
 export function useProgramme(): ProgrammeEleve {
   return useSyncExternalStore((f) => { abonnes.add(f); return () => abonnes.delete(f) }, lire, lire)
+}
+export const lireProgrammes = lireTous
+export const injecterProgrammes = (t: Record<string, ProgrammeEleve>) => ecrireTous(t)
+export const ecouterProgrammes = (f: () => void) => { abonnes.add(f); return () => { abonnes.delete(f) } }
+/** Programme d'une élève donnée (sans changer l'élève ouverte). */
+export const programmeDe = (eleve: string): ProgrammeEleve | undefined => lireTous()[eleve]
+export const useProgrammes = () => useSyncExternalStore((f) => { abonnes.add(f); return () => abonnes.delete(f) }, lireTous, lireTous)
+/** Jour de repos : jour de la semaine choisi comme repos dans le programme, sans tâche prévue ce jour-là. */
+export function estJourDeRepos(eleve: string, date: string, p = programmeDe(eleve)) {
+  if (!p) return false
+  const j = new Date(date + 'T12:00:00').getDay()
+  return p.parametres.repos.includes(j) && !p.taches.some((t) => t.date === date)
 }
 
 export const programmeActuel = lire

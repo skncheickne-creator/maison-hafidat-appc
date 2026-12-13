@@ -5,11 +5,14 @@ import { Link, useLocation, useNavigate, useParams } from 'react-router-dom'
 import AvatarPerso from '../commun/AvatarPerso'
 import { ajouterEnseignante, documentsPour, majEnseignante, useEquipe, TYPES_DOCUMENT } from '../profil/equipe'
 import { useProfils } from '../profil/store'
-import { envoyerInvitation, STATUTS_PRESENCE, STATUTS_SUIVI, aujourdhui, compteActif, majDossierEleve, majDossierEnseignante, maj, nouvelId, useAdmin } from './store'
+import { envoyerInvitation, STATUTS_PRESENCE, aujourdhui, compteActif, majDossierEleve, majDossierEnseignante, maj, nouvelId, useAdmin } from './store'
 import { ChoixInvitation, NotesPrivees, useEcrire } from './Eleves'
 import { BlocCompte, inviterPourDe } from './Compte'
 import { MODE_REEL } from '../auth/local'
 import CadreAdmin, { EnTeteAdmin, Filtres, IA, Note, Recherche, Section, Statut, Tableau, dateFr } from './ui'
+import { joursManquants, suivisDe, useSuivis } from '../suivi/store'
+import { SEUIL_ALERTE } from '../suivi/notifs'
+import { useProgrammes } from '../programme/store'
 
 const ACTIVE = { fond: '#E1E7D3', encre: '#3F4A26' }, SUSPENDUE = { fond: '#F2D9D3', encre: '#8A2A22' }
 
@@ -22,14 +25,15 @@ export default function ListeEnseignantesAdmin() {
     .filter((e) => statut === 'toutes' || (d.enseignantes[e.id]?.statut ?? 'active') === statut)
     .filter((e) => { const t = q.trim().toLowerCase(); return !t || `${e.prenom} ${e.nom} ${d.enseignantes[e.id]?.email ?? ''}`.toLowerCase().includes(t) })
   const nbEleves = (id: string) => Object.values(d.eleves).filter((x) => x.enseignante === id && (x.statut === 'active' || x.statut === 'inscription')).length
-  const enAttente = (id: string) => d.suivis.filter((s) => s.enseignante === id && s.statut === 'attente').length
+  const ds = useSuivis(); useProgrammes()
+  const enAttente = (id: string) => Object.values(d.eleves).filter((x) => x.enseignante === id && (x.statut === 'active' || x.statut === 'inscription') && joursManquants(x.id, 7, ds).length >= SEUIL_ALERTE).length
   return (
     <CadreAdmin actif="enseignantes">
       <EnTeteAdmin titre="Enseignantes" actions={<Link to="/admin/enseignantes/nouvelle" className="a-btn">{IA.plus}Ajouter une enseignante</Link>} />
       <div className="a-outils"><Recherche valeur={q} onChange={setQ} placeholder="Rechercher une enseignante…" /></div>
       <Filtres label="Statut" valeur={statut} onChange={setStatut} options={[['toutes', 'Toutes'], ['active', 'Actives'], ['suspendue', 'Suspendues']]} />
       <Tableau
-        colonnes={[{ titre: 'Enseignante', largeur: '1.5fr', mobile: 'titre' }, { titre: 'Statut', largeur: '.8fr', mobile: 'droite' }, { titre: 'Élèves', largeur: '.6fr' }, { titre: 'Suivis en attente', largeur: '.9fr' }, { titre: 'Fonction', largeur: '1.4fr', mobile: 'cache' }]}
+        colonnes={[{ titre: 'Enseignante', largeur: '1.5fr', mobile: 'titre' }, { titre: 'Statut', largeur: '.8fr', mobile: 'droite' }, { titre: 'Élèves', largeur: '.6fr' }, { titre: 'Élèves sans suivi', largeur: '.9fr' }, { titre: 'Fonction', largeur: '1.4fr', mobile: 'cache' }]}
         lignes={liste.map((e) => {
           const dos = d.enseignantes[e.id], s = dos?.statut === 'suspendue' ? SUSPENDUE : ACTIVE, att = enAttente(e.id)
           return {
@@ -38,7 +42,7 @@ export default function ListeEnseignantesAdmin() {
               <span style={{ display: 'inline-flex', alignItems: 'center', gap: 10 }}><AvatarPerso p={e} taille={30} label="" />{e.prenom} {e.nom}</span>,
               <Statut fond={s.fond} encre={s.encre}>{dos?.statut === 'suspendue' ? 'Suspendue' : 'Active'}</Statut>,
               `${nbEleves(e.id)} élève${nbEleves(e.id) > 1 ? 's' : ''}`,
-              <span style={{ color: att ? '#6B4A1F' : undefined }}>{att} suivi{att > 1 ? 's' : ''} en attente</span>,
+              <span style={{ color: att ? '#8A2A22' : undefined }}>{att ? `${att} élève${att > 1 ? 's' : ''} à relancer` : 'Aucune'}</span>,
               e.fonction,
             ],
           }
@@ -107,13 +111,14 @@ export function DossierEnseignanteAdmin() {
   const [onglet, setOnglet] = useState<Onglet>('profil')
   const [message, setMessage] = useState<string | null>((location.state as { message?: string } | null)?.message ?? null)
   const [ajout, setAjout] = useState('')
+  const dsE = useSuivis(); useProgrammes()
   const e = enseignantes[id], dos = d.enseignantes[id]
   if (!e || !dos) return <CadreAdmin actif="enseignantes"><EnTeteAdmin titre="Enseignante introuvable" surtitre="Enseignantes" retour="/admin/enseignantes" /></CadreAdmin>
   const nom = `${e.prenom} ${e.nom}`
   const flash = (m: string) => { setMessage(m); window.setTimeout(() => setMessage(null), 4000) }
   const sesEleves = Object.values(d.eleves).filter((x) => x.enseignante === id && x.statut !== 'ancienne')
   const sansEnseignante = Object.values(d.eleves).filter((x) => x.enseignante !== id && (x.statut === 'active' || x.statut === 'inscription'))
-  const suivis = d.suivis.filter((s) => s.enseignante === id)
+  const sesElevesSuivi = sesEleves.filter((x) => x.statut === 'active' || x.statut === 'inscription')
   const cours = d.presences.filter((c) => c.enseignante === id).sort((a, b) => b.date.localeCompare(a.date))
   const s = dos.statut === 'suspendue' ? SUSPENDUE : ACTIVE
 
@@ -182,11 +187,9 @@ export function DossierEnseignanteAdmin() {
             <Note>Le planning détaillé des cours sera relié à l’agenda des enseignantes avec le serveur.</Note>
           </Section>
           <Section titre="Supervision des suivis" action={<Link to={`/admin/pedagogie?enseignante=${id}`} style={{ fontSize: 13, color: 'var(--bordeaux)' }}>Tout voir</Link>}>
-            <div style={{ display: 'flex', gap: 22, flexWrap: 'wrap', fontSize: 14, marginBottom: 6 }}>
-              {(['attente', 'non-renseigne', 'traite'] as const).map((k) => <span key={k}><strong style={{ fontFamily: 'var(--titre)', fontSize: 26, marginRight: 6 }}>{suivis.filter((x) => x.statut === k).length}</strong>{STATUTS_SUIVI[k].nom.toLowerCase()}</span>)}
-            </div>
-            <Tableau colonnes={[{ titre: 'Élève', largeur: '1fr', mobile: 'titre' }, { titre: 'Date', largeur: '.7fr' }, { titre: 'Statut', largeur: '1fr', mobile: 'droite' }]}
-              lignes={suivis.filter((x) => x.statut !== 'traite').map((x) => ({ cle: x.id, lien: `/admin/pedagogie?enseignante=${id}`, cellules: [eleves[x.eleve]?.prenom ?? x.eleve, dateFr(x.date), <Statut fond={STATUTS_SUIVI[x.statut].fond} encre={STATUTS_SUIVI[x.statut].encre}>{STATUTS_SUIVI[x.statut].nom}</Statut>] }))} vide="Aucun suivi en attente." />
+            <Tableau colonnes={[{ titre: 'Élève', largeur: '1fr', mobile: 'titre' }, { titre: 'Dernier suivi', largeur: '.8fr' }, { titre: 'Sur 7 jours', largeur: '1fr', mobile: 'droite' }]}
+              lignes={sesElevesSuivi.map((x) => { const m = joursManquants(x.id, 7, dsE).length; const der = suivisDe(x.id, dsE)[0]; return { cle: x.id, lien: `/admin/eleves/${x.id}`, cellules: [eleves[x.id]?.prenom ?? x.id, der ? dateFr(der.date) : '—', m ? <Statut fond={m >= SEUIL_ALERTE ? '#F2D9D3' : '#EFE0C6'} encre={m >= SEUIL_ALERTE ? '#8A2A22' : '#6B4A1F'}>{m} jour{m > 1 ? 's' : ''} sans suivi</Statut> : <Statut fond="#E1E7D3" encre="#3F4A26">À jour</Statut>] } })} vide="Aucune élève attribuée." />
+            <p className="discret" style={{ fontSize: 12, margin: '8px 0 0' }}>Les jours de repos du programme ne sont pas comptés.</p>
           </Section>
           <Section titre="Cours réalisés">
             <Tableau colonnes={[{ titre: 'Cours', largeur: '1fr', mobile: 'titre' }, { titre: 'Élève', largeur: '1fr' }, { titre: 'Statut', largeur: '1fr', mobile: 'droite' }]}

@@ -8,7 +8,8 @@ import { eleve, versets } from '../donnees/demo'
 import { MODE_REEL } from '../auth/local'
 import { moiId } from '../auth/session'
 import { useProfils } from '../profil/store'
-import { tachesDu } from '../programme/store'
+import { estJourDeRepos, tachesDu, useProgramme } from '../programme/store'
+import { useSuivis } from '../suivi/store'
 import { aujourdhuiIso } from '../programme/moteur'
 import AvatarPerso from '../commun/AvatarPerso'
 import { MesDevoirs, MesPoints, MonDernierCours } from '../cours/Eleve'
@@ -32,7 +33,9 @@ const diapos: Diapo[] = [
 export default function Accueil() {
   const { ressources: bibliotheque } = useBibliotheque()
   const nouvellesRessources = triees(bibliotheque.filter((r) => visiblePour(r, eleveConnectee()))).slice(0, 4)
+  useSuivis(); useProgramme()
   const suivi = lireSuivi()
+  const repos = !suivi && estJourDeRepos(moiId('maryam'), aujourdhuiIso())
   const { notifs, marquer, archiver, supprimer } = useNotifications('eleve', notifsEleve)
   const moi = useProfils().eleves[moiId('maryam')]
   const prenom = MODE_REEL ? moi?.prenom ?? '' : eleve.prenom
@@ -57,7 +60,7 @@ export default function Accueil() {
       <Link to="/eleve/suivi" style={{ display: 'block', marginTop: 22, padding: '18px 20px', background: 'var(--bordeaux)', borderRadius: 18, color: 'var(--beige)', textDecoration: 'none' }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline' }}>
           <h2 className="titre-rubrique" style={{ color: 'var(--beige)' }}>Mon suivi du jour</h2>
-          <span style={{ fontSize: 12, color: '#F0DCC2' }}>{suivi ? 'renseigné' : 'non renseigné'}</span>
+          <span style={{ fontSize: 12, color: '#F0DCC2' }}>{suivi ? 'renseigné' : repos ? 'jour de repos' : 'non renseigné'}</span>
         </div>
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: 10, marginTop: 14 }}>
           {(['revision', 'apprentissage'] as const).map((c) => (
@@ -67,7 +70,7 @@ export default function Accueil() {
             </span>
           ))}
         </div>
-        <p style={{ margin: '12px 0 0', fontSize: 12.5, color: '#F0DCC2' }}>{resume}</p>
+        <p style={{ margin: '12px 0 0', fontSize: 12.5, color: '#F0DCC2' }}>{repos ? 'Aujourd’hui est un jour de repos : aucun suivi n’est attendu.' : resume}</p>
       </Link>
 
       {!MODE_REEL && <section className="section suite" aria-label="Prochain cours" style={{ display: 'flex', alignItems: 'center', gap: 14, padding: '13px 18px', borderRadius: 14, background: '#E9D7BD' }}>

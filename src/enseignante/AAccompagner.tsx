@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import AvatarFemme, { type StyleAvatar } from '../commun/AvatarFemme'
 
-export type EleveAAccompagner = { id: string; prenom: string; raison: string; avatar: StyleAvatar }
+export type EleveAAccompagner = { id: string; prenom: string; raison: string; avatar: StyleAvatar; lien?: string; action?: string }
 
 const IconeBulle = () => (
   <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M20 11.5a8 8 0 0 1-11.6 7.1L4 20l1.4-4.2A8 8 0 1 1 20 11.5z" /></svg>
@@ -45,8 +45,8 @@ export default function AAccompagner({ eleves, lienTout }: { eleves: EleveAAccom
               <AvatarFemme style={e.avatar} taille={92} label={`Avatar de ${e.prenom}`} />
               <p style={{ margin: '18px 0 0', fontFamily: 'var(--titre)', fontSize: 21, fontWeight: 600, color: 'var(--bordeaux)' }}>{e.prenom}</p>
               <p className="discret" style={{ margin: '14px 0 4px', fontSize: 13.5, lineHeight: 1.45, maxWidth: 240 }}>{e.raison}</p>
-              <Link to={`/enseignante/messages/${e.id}`} style={{ marginTop: 'auto', paddingTop: 26, display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: 14, color: 'var(--bordeaux)', textUnderlineOffset: 3, paddingBottom: 6, paddingInline: 4 }}>
-                <IconeBulle /> Lui écrire
+              <Link to={e.lien ?? `/enseignante/messages/${e.id}`} style={{ marginTop: 'auto', paddingTop: 26, display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: 14, color: 'var(--bordeaux)', textUnderlineOffset: 3, paddingBottom: 6, paddingInline: 4 }}>
+                {!e.lien && <IconeBulle />} {e.action ?? 'Lui écrire'}
               </Link>
             </li>
           ))}

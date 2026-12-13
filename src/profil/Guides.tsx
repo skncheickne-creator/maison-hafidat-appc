@@ -10,7 +10,7 @@ type Rubrique = { titre: string; points: string[] }
 
 const GUIDE_ELEVE: Rubrique[] = [
   { titre: 'Ton accueil', points: [
-    'Ton suivi du jour : renseigne chaque jour ce que tu as révisé, appris et lu. Ton enseignante le lit et te répond.',
+    'Ton suivi du jour : renseigne chaque jour ce que tu as révisé, appris et lu. Ton enseignante le lit et peut te laisser un mot. Les jours de repos de ton programme, aucun suivi n’est demandé.',
     'Ton prochain cours apparaît juste en dessous, avec le bouton « Rejoindre » au moment du cours.',
     'Mes cours : retrouve ton dernier cours, tes fiches de suivi, tes évaluations et tes devoirs.',
   ] },
@@ -41,11 +41,11 @@ const GUIDE_ELEVE: Rubrique[] = [
 
 const GUIDE_ENSEIGNANTE: Rubrique[] = [
   { titre: 'Aujourd’hui', points: [
-    'Ma journée : vos cours du jour, les suivis à traiter et les élèves à accompagner.',
-    'Les élèves « à accompagner » sont celles dont les suivis ou les révisions demandent une attention particulière.',
+    'Ma journée : vos cours du jour, les nouveaux suivis de vos élèves et celles à accompagner.',
+    'Les élèves « à accompagner » sont celles qui n’ont pas renseigné leur suivi depuis deux jours ou plus (jours de repos non comptés).',
   ] },
   { titre: 'Élèves', points: [
-    'Ouvrez une élève pour voir sa progression, son programme et ses fiches de suivi.',
+    'Ouvrez une élève pour voir sa progression, ses suivis quotidiens (avec un mot facultatif de votre part) et ses fiches de suivi.',
     'Après chaque cours, remplissez la fiche de suivi : travail réalisé, appréciation, devoirs. L’élève la reçoit aussitôt.',
     'La note privée d’une fiche n’est jamais visible par l’élève ; elle reste réservée à l’équipe.',
   ] },
@@ -63,7 +63,7 @@ const GUIDE_ENSEIGNANTE: Rubrique[] = [
     'Pour une simple question, préférez « Contacter la direction ».',
   ] },
   { titre: 'Bonnes pratiques', points: [
-    'Traitez les suivis de vos élèves dans les 48 heures.',
+    'Lisez les suivis de vos élèves ; un mot d’encouragement est toujours bienvenu, mais il reste facultatif.',
     'Ne partagez jamais les coordonnées, photos ou échanges d’une élève.',
   ] },
 ]

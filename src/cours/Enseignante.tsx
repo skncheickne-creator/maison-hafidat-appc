@@ -38,7 +38,7 @@ export function ListeFichesEnseignante() {
     <div className="ecran">
       <EnTete retour="/enseignante/eleves" etiquette="Mes élèves" />
       <h1 className="titre-page">Fiches de {eleve.prenom}</h1>
-      <p className="discret" style={{ margin: '6px 0 0', fontSize: 13.5 }}>{MODE_REEL ? `Pour l’instant, les fiches restent enregistrées sur cet appareil. Leur partage avec ${eleve.prenom} arrive à la prochaine mise à jour.` : `Chaque fiche enregistrée apparaît aussitôt chez ${eleve.prenom}, sans votre note privée.`}</p>
+      <p className="discret" style={{ margin: '6px 0 0', fontSize: 13.5 }}>Chaque fiche enregistrée apparaît aussitôt chez {eleve.prenom}, sans votre note privée.</p>
       <Link to={`${BASE}/nouvelle`} className="bouton" style={{ marginTop: 18, height: 46, borderRadius: 8, width: '100%' }}>Remplir une nouvelle fiche</Link>
       <ul style={{ listStyle: 'none', margin: '14px 0 0', padding: 0 }}>
         {fiches.map((f) => (

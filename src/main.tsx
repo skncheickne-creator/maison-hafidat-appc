@@ -18,6 +18,7 @@ import Assistant from './programme/Assistant'
 import { PageJuz, PageSourate } from './progression/Pages'
 import { PageEvaluation, PageFiche, PagePoints } from './cours/Eleve'
 import { JuzEleve, ListeEleves, ProgressionEleve, SourateEleve } from './progression/Enseignante'
+import { SuivisEleve } from './suivi/Enseignante'
 import { FormulaireFiche, ListeFichesEnseignante } from './cours/Enseignante'
 import { eleve } from './donnees/demo'
 import { MODE_REEL } from './auth/local'
@@ -147,6 +148,7 @@ createRoot(document.getElementById('root')!).render(
           <Route path="eleves" element={<ListeEleves />} />
           <Route path="eleves/:eleve" element={<ProgressionEleve />} />
           <Route path="eleves/:eleve/fiches" element={<ListeFichesEnseignante />} />
+          <Route path="eleves/:eleve/suivis" element={<SuivisEleve />} />
           <Route path="eleves/:eleve/fiches/:id" element={<FormulaireFiche />} />
           <Route path="eleves/:eleve/juz/:n" element={<JuzEleve />} />
           <Route path="eleves/:eleve/sourate/:n" element={<SourateEleve />} />

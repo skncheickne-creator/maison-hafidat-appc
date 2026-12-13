@@ -169,7 +169,7 @@ export function PageNotificationsEnseignante() {
   const { notifications } = useEquipe()
   const lignes: [string, string, string][] = [
     ['messages', 'Messages', 'Quand une élève ou la direction vous écrit'],
-    ['suivis', 'Suivis des élèves', 'Quand un suivi quotidien demande votre attention'],
+    ['suivis', 'Suivis des élèves', 'Quand une élève renseigne son suivi, ou n’en a pas renseigné depuis plusieurs jours'],
     ['cours', 'Rappels de cours', 'Avant chacune de vos séances'],
     ['equipe', 'Vie de l’équipe', 'Réunions et rendez-vous pédagogiques'],
     ['institut', 'Annonces de l’institut', 'Vacances, séminaires et événements'],

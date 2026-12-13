@@ -28,6 +28,7 @@ export interface Fiche {
   devoirs: Element[]           // pour le prochain cours (visible)
   prochainCours?: string       // AAAA-MM-JJTHH:MM
   notePrivee?: string          // réservée à l'équipe, jamais montrée à l'élève
+  publieeLe?: string           // date et heure de la dernière publication (notification de l'élève)
 }
 export interface Point { id: string; eleve: string; cat: CatTravail; texte: string; depuis: string; acquisLe?: string }
 export interface Evaluation {
@@ -93,6 +94,9 @@ function ecrire(d: Donnees) {
   try { localStorage.setItem(cleLocale(CLE), JSON.stringify(d)) } catch { /* stockage indisponible */ }
   abonnes.forEach((f) => f())
 }
+export const lireCours = lire
+export const injecterCours = (m: Partial<Donnees>) => ecrire({ ...lire(), ...m })
+export const ecouterCours = (f: () => void) => { abonnes.add(f); return () => { abonnes.delete(f) } }
 const useDonnees = () => useSyncExternalStore((f) => { abonnes.add(f); return () => abonnes.delete(f) }, lire, lire)
 
 /** Vue élève : la note privée de l'enseignante est retirée ici, avant tout affichage. */
@@ -122,6 +126,7 @@ export function useCoursEnseignante(eleve: string) {
 
 export function enregistrerFiche(f: Fiche, nouvelle: boolean) {
   const d = lire()
+  f = { ...f, publieeLe: new Date().toISOString() }
   const fiches = d.fiches.some((x) => x.id === f.id) ? d.fiches.map((x) => (x.id === f.id ? f : x)) : [f, ...d.fiches]
   ecrire({ ...d, fiches })
   ajouterNotifPubliee({ id: `fiche-${f.id}-${Date.now().toString(36)}`, titre: nouvelle ? 'Ta fiche de suivi est disponible' : 'Ta fiche de suivi a été mise à jour',

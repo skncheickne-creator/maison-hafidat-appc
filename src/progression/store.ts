@@ -4,6 +4,7 @@
 
 import { useSyncExternalStore } from 'react'
 import { cleLocale, demoOu } from '../auth/local'
+import { ecouterCible, lireCible } from '../donnees/cible'
 import { aujourdhuiIso } from '../programme/moteur'
 import type { EtatSourate, Memorisation } from './calcul'
 import { SOURATES } from '../donnees/mushaf'
@@ -31,18 +32,38 @@ const DEMO: Progression = {
   },
 }
 
-function lire(): Progression {
-  if (cache) return cache
-  const initial = demoOu<Progression>(DEMO, { memo: {}, objectifs: { mois: { texte: '' }, longTerme: { texte: '' } } } as unknown as Progression)
-  try { const b = localStorage.getItem(cleLocale(CLE)); cache = b ? JSON.parse(b) : initial } catch { cache = initial }
-  return cache!
+const VIDE: Progression = { memo: {}, objectifs: { mois: { texte: '' }, longTerme: { texte: '' } } }
+
+/** Toutes les progressions connues, par élève (une seule en démonstration : Maryam). */
+let toutes: Record<string, Progression> | null = null
+function lireToutes(): Record<string, Progression> {
+  if (toutes) return toutes
+  try {
+    const b = localStorage.getItem(cleLocale(CLE)); const s = b ? JSON.parse(b) : null
+    // Ancien format (une seule progression) : rattachée à l'élève de démonstration.
+    toutes = s ? (s.memo ? { maryam: s } : s) : demoOu<Record<string, Progression>>({ maryam: DEMO }, {})
+  } catch { toutes = demoOu<Record<string, Progression>>({ maryam: DEMO }, {}) }
+  return toutes!
 }
-function ecrire(p: Progression) {
-  cache = p
-  try { localStorage.setItem(cleLocale(CLE), JSON.stringify(p)) } catch { /* stockage indisponible */ }
+function ecrireToutes(t: Record<string, Progression>) {
+  toutes = t; cache = null
+  try { localStorage.setItem(cleLocale(CLE), JSON.stringify(t)) } catch { /* stockage indisponible */ }
   abonnes.forEach((f) => f())
 }
+let cacheCible = ''
+function lire(): Progression {
+  const c = lireCible()
+  if (cache && cacheCible === c) return cache
+  cacheCible = c; cache = lireToutes()[c] ?? VIDE
+  return cache
+}
+function ecrire(p: Progression) { ecrireToutes({ ...lireToutes(), [lireCible()]: p }) }
+ecouterCible(() => { cache = null; abonnes.forEach((f) => f()) })
 
+export const lireProgressions = lireToutes
+export const injecterProgressions = (t: Record<string, Progression>) => ecrireToutes(t)
+export const ecouterProgressions = (f: () => void) => { abonnes.add(f); return () => { abonnes.delete(f) } }
+export const progressionDe = (eleve: string) => lireToutes()[eleve] ?? VIDE
 export const useProgression = () => useSyncExternalStore((f) => { abonnes.add(f); return () => abonnes.delete(f) }, lire, lire)
 export const progressionActuelle = lire
 

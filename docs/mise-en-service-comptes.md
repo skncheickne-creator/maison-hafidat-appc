@@ -66,3 +66,14 @@ Aucun service ne sera souscrit sans votre accord.
 - En service réel, aucune donnée fictive n'est affichée ; les données sur l'appareil sont rangées par personne.
 - Restent sur l'appareil jusqu'aux étapes suivantes : programme, suivis, fiches de cours, progression, messagerie,
   documents, ressources, calendrier, paiements, e-mails.
+
+## Étape B : pédagogie partagée (branché)
+
+- `supabase/migrations/003_pedagogie.sql` : programmes, progressions, suivis quotidiens, mots de l'enseignante,
+  fiches de cours, note privée (ligne à part, jamais lisible par l'élève), points à retravailler, évaluations.
+  La colonne `enseignante` est recalculée par le serveur ; changer l'enseignante d'une élève met à jour toutes ses fiches.
+- Jours de repos : jours choisis dans le programme, sans tâche ce jour-là. Aucun suivi demandé, jamais comptés manquants.
+- Plus de statut « traité / non traité ». Alertes : élève sans suivi depuis 2 jours ou plus (repos exclus, le suivi
+  d'un jour restant modifiable jusqu'au lendemain midi), visibles par l'enseignante et l'administration.
+- Notifications calculées (`src/suivi/notifs.ts`) : nouveau suivi et alerte pour l'enseignante ; nouvelle fiche et mot
+  de l'enseignante pour l'élève. Les rappels du soir et les e-mails automatiques relèvent de l'étape C (serveur).

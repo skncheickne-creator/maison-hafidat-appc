@@ -12,6 +12,11 @@ import { MODE_REEL } from '../auth/local'
 import { moiId } from '../auth/session'
 import { useEquipe } from '../profil/equipe'
 import AvatarPerso from '../commun/AvatarPerso'
+import { useMesEleves } from '../donnees/mesEleves'
+import { joursManquants, useSuivis } from '../suivi/store'
+import { SEUIL_ALERTE } from '../suivi/notifs'
+import { useProgrammes } from '../programme/store'
+import type { CleAvatar } from '../profil/store'
 
 const jourLong = () => {
   const s = new Date().toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' })
@@ -63,8 +68,13 @@ export default function Aujourdhui() {
   const { notifs, archivees, marquer, archiver, supprimer } = useNotifications('enseignante', notifsEnseignante)
   const moi = useEquipe().enseignantes[moiId('amina')]
   const nonLuesDe = (c: string) => notifs.filter((x) => x.categorie === c && !x.lue).length
-  // Un suivi reste « à traiter » tant qu’il n’est pas marqué « Suivi effectué » (même archivé) ; supprimé, il disparaît.
-  const alertes = alertesInitiales.filter((a) => [...notifs, ...archivees].some((x) => x.id === a.id && !x.lue))
+  void alertesInitiales; void archivees
+  // Nouveaux suivis : notifications « suivis » non lues (suivis renseignés et alertes de jours manquants).
+  const nouveauxSuivis = notifs.filter((x) => x.categorie === 'suivis' && !x.lue).length
+  const mesEleves = useMesEleves()
+  const ds = useSuivis(); useProgrammes()
+  const aAccompagner = mesEleves.map((e) => ({ e, n: joursManquants(e.id, 7, ds).length })).filter((x) => x.n >= SEUIL_ALERTE)
+    .map(({ e, n }) => ({ id: e.id, prenom: e.prenom, raison: `${n} jours sans suivi cette semaine (jours de repos non comptés)`, lien: `/enseignante/eleves/${e.id}/suivis`, action: 'Voir ses suivis', avatar: avatars[(e.avatar as CleAvatar)] ?? avatars.sable }))
 
   return (
     <div className="ecran">
@@ -81,13 +91,13 @@ export default function Aujourdhui() {
 
       <Raccourcis elements={[
         { vers: '/enseignante/planning', nombre: coursDuJour.length, libelle: 'Cours aujourd’hui', action: 'Voir mon planning', icone: <IconeCours /> },
-        { vers: '/enseignante/notifications?categorie=suivis', nombre: alertes.length, libelle: 'Suivis à traiter', action: 'Consulter les suivis', icone: <IconeSuivi /> },
+        { vers: '/enseignante/notifications?categorie=suivis', nombre: nouveauxSuivis, libelle: 'Suivis des élèves', action: 'Consulter les suivis', icone: <IconeSuivi /> },
         { vers: '/enseignante/messages?onglet=eleves', nombre: nonLuesDe('messages'), libelle: 'Messages non lus', action: 'Ouvrir ma messagerie', icone: <IconeMessage /> }
       ]} />
 
       <CoursDuJour cours={planning} lienPlanning="/enseignante/planning" />
 
-      <AAccompagner lienTout="/enseignante/eleves" eleves={MODE_REEL ? [] : [
+      <AAccompagner lienTout="/enseignante/eleves" eleves={MODE_REEL ? aAccompagner : [
         { id: 'maryam', prenom: 'Maryam', raison: '2 suivis non renseignés cette semaine', avatar: avatars.sable },
         { id: 'safiya', prenom: 'Safiya', raison: 'Révisions partielles depuis 3 jours', avatar: avatars.terre }
       ]} />

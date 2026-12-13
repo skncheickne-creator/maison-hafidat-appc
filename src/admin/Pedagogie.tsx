@@ -1,19 +1,19 @@
-// Administration › Suivi pédagogique : suivis quotidiens, fiches de cours, évaluations, présences. Filtres par élève,
-// enseignante, période et statut ; interventions de l'administration ; historique des suivis traités.
+// Administration › Suivi pédagogique : suivis quotidiens (sans statut « traité » : on regarde qui renseigne et qui ne
+// renseigne pas, jours de repos exclus), fiches de cours, évaluations, présences. Filtres par élève, enseignante et période.
 
 import { useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
-import { useMessagerie } from '../commun/messagerieStore'
 import { useCoursTous } from '../cours/store'
 import { useEquipe } from '../profil/equipe'
 import { useProfils } from '../profil/store'
-import { conversationsAdmin } from './conversations'
-import { STATUTS_PRESENCE, STATUTS_SUIVI, aujourdhui, compteActif, maj, nouvelId, useAdmin, type StatutPresence, type Suivi } from './store'
+import { STATUTS_PRESENCE, useAdmin, type StatutPresence } from './store'
+import { BILANS, bilan, commentaireDe, joursManquants, suivisDe, useSuivis, type SuiviJour } from '../suivi/store'
+import { SEUIL_ALERTE } from '../suivi/notifs'
+import { useProgrammes } from '../programme/store'
 import { useEcrire } from './Eleves'
 import CadreAdmin, { EnTeteAdmin, Filtres, Note, Selecteur, Statut, Tableau, Vide, dateFr } from './ui'
 
-type Vue = 'suivis' | 'historique' | 'fiches' | 'evaluations' | 'presences'
-const heure = () => new Date().toTimeString().slice(0, 5)
+type Vue = 'suivis' | 'fiches' | 'evaluations' | 'presences'
 
 export default function PedagogieAdmin() {
   const d = useAdmin()
@@ -22,7 +22,8 @@ export default function PedagogieAdmin() {
   const cours = useCoursTous()
   const [params, setParams] = useSearchParams()
   const vue = (params.get('vue') ?? 'suivis') as Vue
-  const statut = params.get('statut') ?? 'a-traiter'
+  const statut = params.get('statut') ?? 'toutes'
+  const ds = useSuivis(); useProgrammes()
   const [eleve, setEleve] = useState(params.get('eleve') ?? 'toutes')
   const [ens, setEns] = useState(params.get('enseignante') ?? 'toutes')
   const [periode, setPeriode] = useState('30')
@@ -34,16 +35,21 @@ export default function PedagogieAdmin() {
     .filter((x) => ens === 'toutes' || ensDe(x) === ens)
     .filter((x) => x.date >= depuis)
     .sort((a, b) => b.date.localeCompare(a.date))
-  const suivisFiltres = filtre(d.suivis, (x) => x.enseignante)
-  const ouverts = suivisFiltres.filter((s) => s.statut !== 'traite')
-  const choix = (v: Vue) => setParams((p) => { const n = new URLSearchParams(p); n.set('vue', v); n.delete('statut'); return n })
   const nomE = (id: string) => eleves[id] ? `${eleves[id].prenom} ${eleves[id].nom}` : id
+  const lignesSuivi = Object.values(d.eleves)
+    .filter((x) => x.statut === 'active' || x.statut === 'inscription')
+    .filter((x) => eleve === 'toutes' || x.id === eleve)
+    .filter((x) => ens === 'toutes' || x.enseignante === ens)
+    .map((x) => ({ id: x.id, enseignante: x.enseignante, dernier: suivisDe(x.id, ds)[0], manquants: joursManquants(x.id, 7, ds) }))
+    .sort((a, b) => b.manquants.length - a.manquants.length || nomE(a.id).localeCompare(nomE(b.id), 'fr'))
+  const aRelancer = lignesSuivi.filter((x) => x.manquants.length >= SEUIL_ALERTE)
+  const choix = (v: Vue) => setParams((p) => { const n = new URLSearchParams(p); n.set('vue', v); n.delete('statut'); return n })
 
   return (
     <CadreAdmin actif="pedagogie">
       <EnTeteAdmin titre="Suivi pédagogique" />
       <nav className="a-onglets" aria-label="Vues">
-        {([['suivis', 'Suivis à superviser'], ['historique', 'Historique des suivis traités'], ['fiches', 'Fiches de cours'], ['evaluations', 'Évaluations'], ['presences', 'Présences et cours']] as [Vue, string][]).map(([k, l]) => (
+        {([['suivis', 'Suivis quotidiens'], ['fiches', 'Fiches de cours'], ['evaluations', 'Évaluations'], ['presences', 'Présences et cours']] as [Vue, string][]).map(([k, l]) => (
           <button key={k} type="button" className={vue === k ? 'actif' : ''} onClick={() => choix(k)}>{l}</button>
         ))}
       </nav>
@@ -55,21 +61,14 @@ export default function PedagogieAdmin() {
 
       {vue === 'suivis' && (
         <>
-          <Filtres label="Statut" valeur={statut} onChange={(v) => setParams((p) => { const n = new URLSearchParams(p); n.set('statut', v); return n })} options={[
-            ['a-traiter', 'Tous', ouverts.length], ['non-renseigne', 'Non renseignés par les élèves', ouverts.filter((s) => s.statut === 'non-renseigne').length],
-            ['attente', 'À traiter par les enseignantes', ouverts.filter((s) => s.statut === 'attente').length], ['attention', 'Attention requise', ouverts.filter((s) => s.attention).length],
+          <Filtres label="Élèves" valeur={statut} onChange={(v) => setParams((p) => { const n = new URLSearchParams(p); n.set('statut', v); return n })} options={[
+            ['toutes', 'Toutes', lignesSuivi.length], ['non-renseigne', `Sans suivi depuis ${SEUIL_ALERTE} jours ou plus`, aRelancer.length],
           ]} />
           <ul style={{ listStyle: 'none', margin: '14px 0 0', padding: 0, borderTop: '1px solid var(--sable-fonce)' }}>
-            {ouverts.filter((s) => statut === 'a-traiter' || (statut === 'attention' ? s.attention : s.statut === statut)).map((s) => <LigneSuivi key={s.id} s={s} nomEleve={nomE(s.eleve)} nomEns={enseignantes[s.enseignante] ? `${enseignantes[s.enseignante].prenom} ${enseignantes[s.enseignante].nom}` : s.enseignante} />)}
+            {(statut === 'non-renseigne' ? aRelancer : lignesSuivi).map((x) => <LigneSuivi key={x.id} {...x} nomEleve={nomE(x.id)} nomEns={x.enseignante && enseignantes[x.enseignante] ? `${enseignantes[x.enseignante].prenom} ${enseignantes[x.enseignante].nom}` : 'Sans enseignante'} />)}
           </ul>
-          {!ouverts.length && <Vide>Aucun suivi à superviser.</Vide>}
+          {!lignesSuivi.length && <Vide>Aucune élève sur cette sélection.</Vide>}
         </>
-      )}
-
-      {vue === 'historique' && (
-        <Tableau colonnes={[{ titre: 'Élève', largeur: '1.1fr', mobile: 'titre' }, { titre: 'Suivi du', largeur: '.7fr' }, { titre: 'Enseignante', largeur: '.8fr' }, { titre: 'Traité le', largeur: '.7fr' }, { titre: 'Contenu', largeur: '2fr', mobile: 'cache' }]}
-          lignes={suivisFiltres.filter((s) => s.statut === 'traite').map((s) => ({ cle: s.id, cellules: [nomE(s.eleve), dateFr(s.date), enseignantes[s.enseignante]?.prenom ?? s.enseignante, s.traiteLe ? dateFr(s.traiteLe) : '—', s.resume ?? '—'] }))}
-          vide="Aucun suivi traité sur cette période." />
       )}
 
       {vue === 'fiches' && (
@@ -93,53 +92,41 @@ export default function PedagogieAdmin() {
         </>
       )}
 
-      <Note>{vue === 'fiches' || vue === 'evaluations' ? 'Fiches et évaluations : mêmes données que les espaces élève et enseignante.' : 'Suivis quotidiens et présences : données de démonstration. Ils seront reliés au suivi quotidien des élèves et au traitement des enseignantes avec le serveur.'}</Note>
+      <Note>{vue === 'presences' ? 'Présences : enregistrées sur cet appareil pour l’instant ; leur partage arrive avec le planning des cours.' : vue === 'suivis' ? `Les jours de repos du programme de chaque élève ne sont jamais comptés comme manquants. Le suivi d’un jour reste modifiable jusqu’au lendemain midi.` : 'Mêmes données que les espaces élève et enseignante.'}</Note>
     </CadreAdmin>
   )
 }
 
-function LigneSuivi({ s, nomEleve, nomEns }: { s: Suivi; nomEleve: string; nomEns: string }) {
+function LigneSuivi({ id, dernier, manquants, nomEleve, nomEns }: { id: string; dernier?: SuiviJour; manquants: string[]; nomEleve: string; nomEns: string }) {
   const ecrire = useEcrire()
   const { eleves } = useProfils()
-  const { enseignantes } = useEquipe()
-  const { creer, conversations } = useMessagerie('admin', conversationsAdmin)
+  const ds = useSuivis()
   const [ouvert, setOuvert] = useState(false)
-  const st = STATUTS_SUIVI[s.statut]
-  const retard = Math.round((new Date(aujourdhui()).getTime() - new Date(s.date).getTime()) / 86400000)
-  const intervenir = (texte: string, journal: string) => maj((x) => ({ suivis: x.suivis.map((y) => (y.id === s.id ? { ...y, interventions: [{ id: nouvelId('i'), texte, le: aujourdhui(), par: compteActif(x).prenom }, ...y.interventions] } : y)) }), journal)
-  const relancer = () => {
-    const ens = enseignantes[s.enseignante]
-    const texte = s.statut === 'attente'
-      ? `Assalamou ‘aleykoum ${ens?.prenom}, le suivi de ${eleves[s.eleve]?.prenom} du ${dateFr(s.date)} attend ton retour. Merci de le traiter dès que possible.`
-      : `Assalamou ‘aleykoum ${ens?.prenom}, ${eleves[s.eleve]?.prenom} n’a pas renseigné son suivi du ${dateFr(s.date)}. Peux-tu prendre de ses nouvelles ?`
-    const conv = conversations.find((c) => c.id === s.enseignante) ?? { id: s.enseignante, groupe: 'enseignantes', nom: `Moualima ${ens?.prenom}`, initiales: (ens?.prenom ?? '?').slice(0, 1), apercu: '', messages: [] }
-    creer({ ...conv, messages: conversationsAdmin.find((c) => c.id === conv.id)?.messages ?? [] }, { de: 'moi', texte, heure: heure() })
-    intervenir(`Enseignante relancée par message.`, `Relance envoyée à ${ens?.prenom} (suivi de ${eleves[s.eleve]?.prenom})`)
-  }
+  const recents = suivisDe(id, ds).slice(0, 7)
+  const alerte = manquants.length >= SEUIL_ALERTE
   return (
     <li style={{ borderBottom: '1px solid var(--sable)' }}>
       <button type="button" onClick={() => setOuvert(!ouvert)} aria-expanded={ouvert} style={{ width: '100%', display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '4px 10px', padding: '12px 0', border: 0, background: 'none', textAlign: 'left', font: 'inherit', color: 'inherit', cursor: 'pointer' }}>
         <span style={{ flex: '1 1 180px', minWidth: 0 }}>
-          <span style={{ display: 'block', fontSize: 15, fontWeight: 700 }}>{nomEleve}{s.attention && <span className="a-badge" style={{ marginLeft: 8, background: '#F2D9D3', color: '#8A2A22' }}>Attention</span>}</span>
-          <span className="discret" style={{ display: 'block', fontSize: 13, marginTop: 2 }}>Suivi du {dateFr(s.date)} · {nomEns}{retard > 0 ? ` · depuis ${retard} jour${retard > 1 ? 's' : ''}` : ''}</span>
-          <span style={{ display: 'block', fontSize: 12.5, marginTop: 2, color: s.statut === 'attente' ? '#6B4A1F' : '#8A2A22' }}>{s.statut === 'attente' ? 'Action attendue : l’enseignante' : 'Action attendue : l’élève'}</span>
+          <span style={{ display: 'block', fontSize: 15, fontWeight: 700 }}>{nomEleve}</span>
+          <span className="discret" style={{ display: 'block', fontSize: 13, marginTop: 2 }}>{nomEns} · {dernier ? `dernier suivi le ${dateFr(dernier.date)}` : 'aucun suivi renseigné'}</span>
         </span>
-        <Statut fond={st.fond} encre={st.encre}>{st.nom}</Statut>
+        {alerte
+          ? <Statut fond="#F2D9D3" encre="#8A2A22">{manquants.length} jours sans suivi</Statut>
+          : manquants.length === 1 ? <Statut fond="#EFE0C6" encre="#6B4A1F">1 jour sans suivi</Statut> : dernier ? <Statut fond="#E1E7D3" encre="#3F4A26">À jour</Statut> : null}
       </button>
       {ouvert && (
         <div style={{ padding: '0 0 14px' }}>
-          {s.resume && <p style={{ margin: '0 0 10px', fontSize: 14, lineHeight: 1.5 }}>{s.resume}</p>}
-          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
-            <button type="button" className="a-btn a-petit" onClick={relancer}>{s.statut === 'attente' ? 'Relancer l’enseignante' : 'Prévenir l’enseignante'}</button>
-            <button type="button" className="a-btn-contour a-petit" onClick={() => eleves[s.eleve] && ecrire(eleves[s.eleve], 'eleves')}>Écrire à l’élève</button>
-            <button type="button" className="a-btn-discret a-petit" onClick={() => intervenir('Pris en charge par l’administration.', `Suivi de ${eleves[s.eleve]?.prenom} pris en charge`)}>Je m’en occupe</button>
-            <Link to={`/admin/eleves/${s.eleve}`} className="a-btn-discret a-petit">Dossier</Link>
-          </div>
-          {s.interventions.length > 0 && (
-            <ul style={{ listStyle: 'none', margin: '10px 0 0', padding: 0, fontSize: 12.5 }} className="discret">
-              {s.interventions.map((i) => <li key={i.id}>{dateFr(i.le)} · {i.par} : {i.texte}</li>)}
+          {manquants.length > 0 && <p style={{ margin: '0 0 8px', fontSize: 13.5 }}>Jours sans suivi (repos exclus) : {manquants.map((j) => dateFr(j)).join(', ')}.</p>}
+          {recents.length > 0 && (
+            <ul style={{ listStyle: 'none', margin: '0 0 10px', padding: 0, fontSize: 13.5, lineHeight: 1.6 }}>
+              {recents.map((r) => { const c = commentaireDe(id, r.date, ds); return <li key={r.date}><strong>{dateFr(r.date)}</strong> · {BILANS[bilan(r)].nom}{r.commentaire ? ` · « ${r.commentaire} »` : ''}{c ? <span className="discret"> · mot de {c.par} : {c.texte}</span> : null}</li> })}
             </ul>
           )}
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
+            <button type="button" className="a-btn-contour a-petit" onClick={() => eleves[id] && ecrire(eleves[id], 'eleves')}>Écrire à l’élève</button>
+            <Link to={`/admin/eleves/${id}`} className="a-btn-discret a-petit">Dossier</Link>
+          </div>
         </div>
       )}
     </li>

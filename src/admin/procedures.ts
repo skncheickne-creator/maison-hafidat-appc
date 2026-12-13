@@ -13,8 +13,8 @@ Chaque jour, commencez par l’**Accueil** de l’administration. La rubrique «
 
 1. Ouvrez la cloche des notifications et lisez les nouveautés (signalements, inscriptions, comptes activés).
 2. Traitez les **signalements des enseignantes** en priorité, surtout ceux marqués « urgent ».
-3. Vérifiez les **suivis non renseignés par les élèves** : au-delà de deux jours, écrivez à l’élève avec bienveillance.
-4. Vérifiez les **suivis à traiter par les enseignantes** : au-delà de 48 heures, relancez l’enseignante.
+3. Vérifiez les **suivis non renseignés par les élèves** : au-delà de deux jours (jours de repos exclus), écrivez à l’élève avec bienveillance.
+4. Parcourez les nouveaux suivis : l’enseignante les lit et peut laisser un mot, sans validation à faire.
 5. Finalisez les **inscriptions en cours** (étapes à compléter dans chaque dossier).
 6. Répondez aux **messages non lus**.
 7. En fin de semaine : paiements à relancer et abonnements à renouveler.
@@ -47,12 +47,12 @@ Suspendre un accès empêche la personne de se connecter, sans supprimer ses don
 
 Une élève qui quitte l’institut passe au statut « Ancienne élève » : son dossier est conservé.`),
   p('pr-suivis', 'Suivi pédagogique', 1, 'Superviser les suivis quotidiens', `
-Deux situations différentes, à ne pas confondre :
+Chaque soir, l’élève renseigne son suivi du jour (modifiable jusqu’au lendemain midi). Son enseignante reçoit une notification, le lit et peut lui laisser un mot : ce retour est facultatif, il n’y a rien à « valider ».
 
-- **Non renseigné par l’élève** : l’élève n’a pas rempli son suivi du jour. C’est à l’élève d’agir : écrivez-lui un message encourageant.
-- **À traiter par l’enseignante** : l’élève a rempli son suivi, l’enseignante doit le lire et répondre. Au-delà de 48 heures, utilisez « Relancer l’enseignante ».
+- **Jours de repos** : les jours choisis comme repos dans le programme de l’élève ne demandent aucun suivi et ne comptent jamais comme manquants.
+- **Suivis manquants** : à partir de deux jours sans suivi (hors repos), l’élève apparaît dans « Suivis non renseignés » de l’accueil, et son enseignante est alertée. Écrivez-lui un message encourageant.
 
-Dans **Suivi pédagogique**, filtrez par élève, enseignante ou période. Les suivis traités sont conservés dans l’« Historique des suivis traités ».`),
+Dans **Suivi pédagogique › Suivis quotidiens**, filtrez par élève ou enseignante ; ouvrez une élève pour voir ses derniers suivis et les mots de son enseignante.`),
   p('pr-signalements', 'Suivi pédagogique', 2, 'Traiter un signalement d’enseignante', `
 Les enseignantes peuvent signaler une difficulté importante depuis leur profil.
 

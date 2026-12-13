@@ -1,21 +1,19 @@
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { Retour } from '../commun/Icones'
-import { cleLocale, MODE_REEL } from '../auth/local'
-import { semaine, type Etat } from '../donnees/demo'
-import { aujourdhuiIso } from '../programme/moteur'
-import { categorieDe, tachesDu } from '../programme/store'
+import { moiId } from '../auth/session'
+import { commentaireDe, enregistrerSuivi, etatDuJour, suiviDe, useSuivis } from '../suivi/store'
+import { type Etat } from '../donnees/demo'
+import { ajouterJours, aujourdhuiIso, lundiDe } from '../programme/moteur'
+import { categorieDe, estJourDeRepos, tachesDu, useProgramme } from '../programme/store'
+
+// Le suivi du jour est enregistré dans le magasin partagé (Supabase) : l'enseignante le voit aussitôt.
+export function lireSuivi() { return suiviDe(moiId('maryam'), aujourdhuiIso()) ?? null }
 
 type Choix = 'fait' | 'partiel' | 'non-fait'
 type SuiviDuJour = { revision: Choix | null; apprentissage: Choix | null; commentaire: string; taches?: Record<string, Choix> }
 
-// Démonstration : le suivi est gardé sur l’appareil. En phase 1, il sera enregistré dans Supabase.
-const cle = () => cleLocale('suivi-' + new Date().toISOString().slice(0, 10))
-export function lireSuivi(): SuiviDuJour | null {
-  try { const s = localStorage.getItem(cle()); return s ? JSON.parse(s) : null } catch { return null }
-}
-
-const pastille = (e: Etat | 'aujourdhui') => {
+const pastille = (e: Etat | 'aujourdhui' | 'a-venir' | 'hors') => {
   const base = { width: 14, height: 14, borderRadius: 7, boxSizing: 'border-box' as const }
   switch (e) {
     case 'fait': return { ...base, background: 'var(--bordeaux)' }
@@ -23,19 +21,39 @@ const pastille = (e: Etat | 'aujourdhui') => {
     case 'non-fait': return { ...base, border: '2px solid var(--bordeaux)' }
     case 'repos': return { width: 12, height: 2, margin: '6px 0', background: '#A08A78' }
     case 'aujourdhui': return { ...base, border: '2px solid var(--bordeaux)', background: '#F3DDD3' }
+    case 'a-venir': case 'hors': return { ...base, border: '1px solid var(--sable-fonce)' }
     default: return { ...base, border: '2px dashed #A08A78' }
   }
 }
 
-const libelles: Record<string, string> = { fait: 'fait', partiel: 'en partie', 'non-fait': 'non fait', 'non-renseigne': 'non renseigné', repos: 'repos', aujourdhui: 'aujourd’hui' }
+const libelles: Record<string, string> = { fait: 'fait', partiel: 'en partie', 'non-fait': 'non fait', 'non-renseigne': 'non renseigné', repos: 'repos', aujourdhui: 'aujourd’hui', 'a-venir': 'à venir', hors: 'avant le programme' }
+const INITIALES = ['D', 'L', 'M', 'M', 'J', 'V', 'S']
+
+/** Semaine en cours (lundi → dimanche), calculée à partir des suivis et du programme. */
+function useSemaine(eleve: string) {
+  const d = useSuivis()
+  useProgramme()
+  const lundi = lundiDe(aujourdhuiIso())
+  return Array.from({ length: 7 }, (_, k) => {
+    const date = ajouterJours(lundi, k)
+    const e = etatDuJour(eleve, date, d)
+    const etat: Etat | 'aujourdhui' | 'a-venir' | 'hors' = date === aujourdhuiIso() && (e === 'a-venir') ? 'aujourdhui' : e
+    return { date, jour: INITIALES[new Date(date + 'T12:00:00').getDay()], num: Number(date.slice(8)), etat }
+  })
+}
 
 export default function Suivi() {
-  const initial = lireSuivi() ?? { revision: null, apprentissage: null, commentaire: '' }
-  const [s, setS] = useState<SuiviDuJour>(initial)
+  const eleve = moiId('maryam')
+  const aujourdhui = aujourdhuiIso()
+  const existant = suiviDe(eleve, aujourdhui)
+  const [s, setS] = useState<SuiviDuJour>(existant ? { revision: existant.revision, apprentissage: existant.apprentissage, commentaire: existant.commentaire, taches: existant.taches } : { revision: null, apprentissage: null, commentaire: '' })
   const [enregistre, setEnregistre] = useState(false)
+  const semaine = useSemaine(eleve)
+  const repos = estJourDeRepos(eleve, aujourdhui)
+  const retour = commentaireDe(eleve, aujourdhui, useSuivis())
 
   const enregistrer = () => {
-    try { localStorage.setItem(cle(), JSON.stringify(s)) } catch { /* stockage indisponible */ }
+    enregistrerSuivi({ eleve, date: aujourdhui, ...s, revision: s.revision ?? null, apprentissage: s.apprentissage ?? null })
     setEnregistre(true)
   }
 
@@ -98,7 +116,6 @@ export default function Suivi() {
         </div>
       </header>
 
-      {!MODE_REEL && <>
       <div style={{ marginTop: 16, display: 'grid', gridTemplateColumns: 'repeat(7, minmax(0, 1fr))', gap: 4, textAlign: 'center' }}>
         {semaine.map((j) => (
           <div key={j.num} style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 6 }} title={libelles[j.etat]}>
@@ -111,14 +128,19 @@ export default function Suivi() {
       <p className="discret" style={{ margin: '10px 0 0', fontSize: 11, display: 'flex', flexWrap: 'wrap', gap: '4px 12px' }}>
         <span>● fait</span><span style={{ color: 'var(--rose)' }}>● en partie</span><span>○ non fait</span><span>◌ non renseigné</span><span>— repos</span>
       </p>
-      </>}
 
+      {repos && !existant ? (
+        <section style={{ marginTop: 26, padding: '20px 18px', borderRadius: 14, background: '#EFE3D2', textAlign: 'center' }}>
+          <h2 className="titre-section" style={{ margin: 0 }}>Jour de repos</h2>
+          <p style={{ margin: '8px 0 0', fontSize: 14.5, lineHeight: 1.55 }}>Aujourd’hui est un jour de repos dans ton programme : aucun suivi n’est attendu. Repose-toi bien, in shaa Allah.</p>
+        </section>
+      ) : <>
       <div style={{ marginTop: 20, display: 'flex', flexDirection: 'column', gap: 18 }}>
         {duJour.length > 0
           ? duJour.map((t) => { const c = categorieDe(t.cat); return ligneTache(t.id, t.cat, c.nom, c.couleur, [t.titre, t.detail].filter(Boolean).join(' · ')) })
           : <>
-            {ligne('revision', 'Révision', '#6E2633', MODE_REEL ? '' : 'Al-Mulk · p. 562–564')}
-            {ligne('apprentissage', 'Apprentissage', '#8A5A3C', MODE_REEL ? '' : 'Al-Qalam · v. 1–15')}
+            {ligne('revision', 'Révision', '#6E2633', '')}
+            {ligne('apprentissage', 'Apprentissage', '#8A5A3C', '')}
           </>}
       </div>
 
@@ -135,6 +157,15 @@ export default function Suivi() {
         </button>
         <p className="discret" style={{ margin: '10px 0 0', textAlign: 'center', fontSize: 12 }}>Tu peux revenir le modifier jusqu’à demain midi.</p>
       </div>
+      </>}
+
+      {retour && (
+        <section style={{ marginTop: 22, padding: '14px 16px', borderLeft: '3px solid var(--bordeaux)', background: 'rgba(255,255,255,.35)', borderRadius: 8 }}>
+          <p className="etiquette" style={{ margin: 0 }}>Le mot de ton enseignante</p>
+          <p style={{ margin: '6px 0 0', fontSize: 15, lineHeight: 1.55 }}>{retour.texte}</p>
+          <p className="discret" style={{ margin: '4px 0 0', fontSize: 12 }}>{retour.par}</p>
+        </section>
+      )}
     </div>
   )
 }
