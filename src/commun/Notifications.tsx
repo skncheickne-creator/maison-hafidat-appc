@@ -7,6 +7,7 @@ import { cleLocale } from '../auth/local'
 import { useNotifsEleve, useNotifsEnseignante } from '../suivi/notifs'
 import { useNotifsServeur } from '../notifs/store'
 import { moiId } from '../auth/session'
+import ActiverPush from '../notifs/ActiverPush'
 
 export type Notif = {
   id: string
@@ -38,7 +39,8 @@ export function useNotifications(espace: string, initialesFixes: Notif[]) {
   const moi = moiId(espace === 'enseignante' ? 'amina' : 'maryam')
   const serveur: Notif[] = Object.values(useNotifsServeur()).filter((n) => n.pour.type === espace && n.pour.id === moi)
     .map((n) => ({ id: n.id, categorie: n.categorie, titre: n.titre, detail: n.detail, lien: n.lien, action: n.action, ilYaMin: Math.max(0, Math.round((Date.now() - new Date(n.creeLe).getTime()) / 60_000)) }))
-  initialesFixes = [...serveur, ...initialesFixes]
+  // Une même notification peut venir du serveur et du calcul local (même identifiant) : on n'en garde qu'une.
+  initialesFixes = [...serveur, ...initialesFixes].filter((n, i, t) => t.findIndex((x) => x.id === n.id) === i)
   initialesFixes = [...(espace === 'enseignante' ? dynEns : espace === 'eleve' ? dynEleve : []), ...initialesFixes]
   const initiales: Notif[] = espace === 'eleve'
     ? [...lireNotifsPubliees().filter((n) => n.destinataires === 'toutes' || n.destinataires.includes(eleveConnectee()))
@@ -132,6 +134,7 @@ export default function Notifications({ espace, categories, initiales, retour }:
         ))}
       </div>
 
+      {!enArchives && <ActiverPush />}
       <p className="discret" style={{ margin: '12px 0 0', fontSize: 12.5, lineHeight: 1.45 }}>
         {enArchives
           ? 'Les notifications archivées sont gardées ici jusqu’à ce que vous les supprimiez. Glissez vers la gauche pour les remettre ou les supprimer.'

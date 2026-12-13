@@ -1,6 +1,7 @@
 // Notifications calculées à partir des données partagées (aucune saisie manuelle) :
 // · enseignante : nouveau suivi renseigné par une de ses élèves ; élève sans suivi depuis plusieurs jours (jours de repos exclus) ;
 // · élève : nouvelle fiche de cours ; mot de son enseignante sur un suivi.
+// Les identifiants sont ceux que le serveur utilise (fonction « automatisations ») : une notification n'apparaît qu'une fois.
 
 import { moiId } from '../auth/session'
 import type { Notif } from '../commun/Notifications'
@@ -23,12 +24,12 @@ export function useNotifsEnseignante(): Notif[] {
   for (const e of eleves) {
     for (const s of Object.values(d.suivis)) {
       if (s.eleve !== e.id || ilYa(s.renseigneLe) > DEUX_JOURS) continue
-      notifs.push({ id: `suivi-${s.eleve}-${s.date}-${s.renseigneLe}`, categorie: 'suivis', titre: `${e.prenom} a renseigné son suivi du ${dateCourte(s.date)}.`,
+      notifs.push({ id: `suivi-${s.eleve}-${s.date}`, categorie: 'suivis', titre: `${e.prenom} a renseigné son suivi du ${dateCourte(s.date)}.`,
         ilYaMin: ilYa(s.renseigneLe), lien: `/enseignante/eleves/${e.id}/suivis`, action: 'Consulter le suivi' })
     }
     const manquants = joursManquants(e.id, 7, d)
     if (manquants.length >= SEUIL_ALERTE)
-      notifs.push({ id: `alerte-${e.id}-${manquants[0]}-${manquants.length}`, categorie: 'suivis', titre: `${e.prenom} n’a pas renseigné son suivi depuis ${manquants.length} jours.`,
+      notifs.push({ id: `alerte-${e.id}-${manquants[manquants.length - 1]}`, categorie: 'suivis', titre: `${e.prenom} n’a pas renseigné son suivi depuis ${manquants.length} jours.`,
         detail: 'Jours de repos non comptés.', ilYaMin: 0, lien: `/enseignante/eleves/${e.id}/suivis`, action: 'Voir ses suivis' })
   }
   return notifs
@@ -41,11 +42,11 @@ export function useNotifsEleve(): Notif[] {
   const notifs: Notif[] = []
   for (const c of Object.values(d.commentaires)) {
     if (c.eleve !== moi || ilYa(c.le) > DEUX_JOURS) continue
-    notifs.push({ id: `mot-${c.date}-${c.le}`, categorie: 'devoirs', titre: `${c.par} a commenté ton suivi du ${dateCourte(c.date)}.`, ilYaMin: ilYa(c.le), lien: '/eleve/suivi', action: 'Lire' })
+    notifs.push({ id: `mot-${c.eleve}-${c.date}`, categorie: 'devoirs', titre: `${c.par} a commenté ton suivi du ${dateCourte(c.date)}.`, ilYaMin: ilYa(c.le), lien: '/eleve/suivi', action: 'Lire' })
   }
   for (const f of fiches) {
     if (f.eleve !== moi || !f.publieeLe || ilYa(f.publieeLe) > DEUX_JOURS) continue
-    notifs.push({ id: `fiche-${f.id}-${f.publieeLe}`, categorie: 'devoirs', titre: 'Ta fiche de suivi est disponible.', detail: `Cours du ${dateCourte(f.date)}`, ilYaMin: ilYa(f.publieeLe), lien: `/eleve/coran/fiches/${f.id}`, action: 'Consulter ma fiche' })
+    notifs.push({ id: `fiche-${f.id}`, categorie: 'devoirs', titre: 'Ta fiche de suivi est disponible.', detail: `Cours du ${dateCourte(f.date)}`, ilYaMin: ilYa(f.publieeLe), lien: `/eleve/coran/fiches/${f.id}`, action: 'Consulter ma fiche' })
   }
   return notifs
 }

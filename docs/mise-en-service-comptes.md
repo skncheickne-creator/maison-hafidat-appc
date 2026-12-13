@@ -77,3 +77,15 @@ Aucun service ne sera souscrit sans votre accord.
   d'un jour restant modifiable jusqu'au lendemain midi), visibles par l'enseignante et l'administration.
 - Notifications calculées (`src/suivi/notifs.ts`) : nouveau suivi et alerte pour l'enseignante ; nouvelle fiche et mot
   de l'enseignante pour l'élève. Les rappels du soir et les e-mails automatiques relèvent de l'étape C (serveur).
+
+## Étape C : automatisations du serveur (branché)
+
+- `supabase/migrations/005_automatisations.sql` : pg_cron (rappel du soir 20 h, alertes 9 h, heure de Dakar = UTC),
+  pg_net (événements : suivi, mot de l'enseignante, fiche, notification), table `abonnements_push`, réglages internes
+  (`parametres_serveur`, inaccessible depuis l'application ; le jeton de la fonction y est généré).
+- `supabase/functions/automatisations` (nom exact en minuscules, « Verify JWT » désactivé) : crée les notifications
+  (identifiants identiques à ceux calculés dans l'application, donc jamais en double) et les envoie sur l'écran
+  des appareils abonnés (Web Push, clés VAPID générées et gardées dans la base).
+- Rappel du soir : jamais un jour de repos, jamais si le suivi est déjà renseigné.
+- E-mail récapitulatif à l'administration (élèves sans suivi) : seulement si le secret `BREVO_API_KEY` est ajouté.
+- iPhone : notifications sur l'écran seulement si l'application est installée sur l'écran d'accueil (iOS 16.4 ou plus).
