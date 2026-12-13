@@ -9,6 +9,7 @@ import { useProfils } from '../profil/store'
 import ChoixCible from './Cible'
 import { destinatairesDe, libelleCible, maj, maintenant, nouvelId, useAdmin, type Cible, type Email, type PieceJointe } from './store'
 import CadreAdmin, { BadgeEtat, EnTeteAdmin, IA, Note, Section, Tableau, dateHeureFr } from './ui'
+import { MODE_REEL } from '../auth/local'
 
 /** Le service d'envoi n'est pas encore configuré : aucun e-mail ne part. */
 export const SERVICE_EMAIL_CONFIGURE = false
@@ -155,7 +156,7 @@ export function EditeurEmail() {
                 <button type="button" className="a-btn" disabled={!SERVICE_EMAIL_CONFIGURE}>Envoyer à {nb} destinataire{nb > 1 ? 's' : ''}</button>
                 <BadgeEtat etat="service" />
               </div>
-              <p className="discret" style={{ fontSize: 12.5, margin: '8px 0 0' }}>L’envoi sera possible dès que le service d’e-mails aura été configuré et testé.</p>
+              <p className="discret" style={{ fontSize: 12.5, margin: '8px 0 0' }}>{MODE_REEL ? 'L’envoi d’e-mails depuis l’application n’est pas encore activé : il demande une clé API Brevo enregistrée dans Supabase. En attendant, le message est enregistré ici.' : 'L’envoi sera possible dès que le service d’e-mails aura été configuré et testé.'}</p>
             </div>
           </Section>
         )}

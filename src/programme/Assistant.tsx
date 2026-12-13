@@ -5,6 +5,10 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { Retour } from '../commun/Icones'
 import { devoirs, eleve, pointsATravailler } from '../donnees/demo'
+import { MODE_REEL } from '../auth/local'
+import { moiId } from '../auth/session'
+import { lireProfils } from '../profil/store'
+import { lireCours } from '../cours/store'
 import { arrondiPages, memorise, passagesMemorises, statistiques } from '../progression/calcul'
 import { progressionActuelle } from '../progression/store'
 import { CATEGORIES_BASE, JOURS, ajouterJours, dateCourte, generer, joursEntre, jourSemaine, libellePassage, lundiDe, nbVersets, nomSourate, nouvelId, pagesDe, resumeConsigne, resumeRevision,
@@ -34,6 +38,18 @@ function resumeProgression() {
 }
 // Devoir de la dernière fiche de cours, structuré par l'enseignante.
 const DEVOIR = { texte: devoirs[0], passage: { type: 'versets', de: { s: 68, a: 1 }, a: { s: 68, a: 15 } } as Passage }
+// En service réel, les devoirs des fiches sont du texte libre (sans passage structuré) : l'assistant les rappelle
+// dans son introduction, sans les ajouter automatiquement au programme.
+const DEVOIR_ACTIF = !MODE_REEL
+function introDevoirs(): string | null {
+  if (!MODE_REEL) return `Dans ta dernière fiche de cours, ta moualima t’a demandé : ${devoirs.join(' ; ')}. Points à travailler : ${pointsATravailler.join(' ; ')}.`
+  const moi = moiId('maryam'); const c = lireCours()
+  const derniere = c.fiches.filter((f) => f.eleve === moi).sort((a, b) => b.date.localeCompare(a.date))[0]
+  const pts = c.points.filter((p) => p.eleve === moi && !p.acquisLe).map((p) => p.texte)
+  const dev = derniere?.devoirs.map((d) => d.texte).filter(Boolean) ?? []
+  if (!dev.length && !pts.length) return null
+  return [dev.length ? `Dans ta dernière fiche de cours, ta moualima t’a demandé : ${dev.join(' ; ')}.` : '', pts.length ? `Points à travailler : ${pts.join(' ; ')}.` : ''].filter(Boolean).join(' ')
+}
 const CAT_DEVOIR: Categorie = { cle: 'devoir', nom: 'Devoir', couleur: '#B4685A', perso: true }
 
 /* ---------- Brouillon de programme ---------- */
@@ -83,7 +99,7 @@ function departsProposes(b: Brouillon): Choix[] {
   const pages = new Set<number>()
   b.acquis.forEach((p) => { const [a, z] = pagesDe(p); for (let i = a; i <= z; i++) pages.add(i) })
   if (pages.has(1) || pages.has(2)) { let p = 1; while (pages.has(p) || (p === 1 && pages.has(2))) p++; if (p <= 604) r.push({ libelle: `Page ${p}, à la suite de mes acquis`, intentions: [{ type: 'apprentissage', depart: { type: 'pages', de: p, a: p } }] }) }
-  if (DEVOIR.passage.type === 'versets') {
+  if (DEVOIR_ACTIF && DEVOIR.passage.type === 'versets') {
     const fin = DEVOIR.passage.a
     if (fin.a < nbVersets(fin.s)) r.push({ libelle: `Al-Qalam, verset ${fin.a + 1} (après mon devoir)`, intentions: [{ type: 'apprentissage', depart: { type: 'versets', de: { s: fin.s, a: fin.a + 1 }, a: { s: fin.s, a: nbVersets(fin.s) } } }] })
   }
@@ -118,7 +134,7 @@ function prochaineQuestion(b: Brouillon, refusees: Set<string>): Message | null 
       ],
     })
   }
-  if (b.devoir === undefined && !refusees.has('devoir')) return msgA([
+  if (DEVOIR_ACTIF && b.devoir === undefined && !refusees.has('devoir')) return msgA([
     `Ta moualima t’a donné ce devoir dans ta dernière fiche de cours : « ${DEVOIR.texte} ».`,
     'Veux-tu que je l’ajoute chaque jour à ton programme, dans une catégorie « Devoir » ?',
   ], { choix: [{ libelle: 'Oui, ajoute-le', intentions: [{ type: 'oui' }], sujet: 'devoir' }, { libelle: 'Non merci', intentions: [{ type: 'non' }], sujet: 'devoir' }] })
@@ -221,9 +237,9 @@ export default function Assistant() {
   const [b, setB] = useState<Brouillon>(() => ({ par: periodeParDefaut(), reposDit: false, acquis: [], autres: {} }))
   const [refusees, setRefusees] = useState<Set<string>>(new Set())
   const [messages, setMessages] = useState<Message[]>(() => [msgA([
-    `As salam aleyki ${eleve.prenom}, je suis ton assistant coranique.`,
+    `As salam aleyki ${MODE_REEL ? lireProfils().eleves[moiId('maryam')]?.prenom ?? '' : eleve.prenom}, je suis ton assistant coranique.`,
     (() => { const r = resumeProgression(); return `J’ai repris ta progression : ${r.pages} pages mémorisées, dont ${r.consolider} à consolider${r.enCours.length ? `, et ${r.enCours.join(', ')} en cours d’apprentissage` : ''}.` })(),
-    `Dans ta dernière fiche de cours, ta moualima t’a demandé : ${devoirs.join(' ; ')}. Points à travailler : ${pointsATravailler.join(' ; ')}.`,
+    ...(introDevoirs() ? [introDevoirs()!] : []),
     'Explique-moi avec tes mots ce que tu veux travailler, et je te propose un programme. Tu peux choisir la période en haut de l’écran.',
   ], { choix: [{ libelle: 'Exemple : réviser mes acquis, apprendre une demi-page par jour', intentions: [] }] })])
   const [texte, setTexte] = useState('')

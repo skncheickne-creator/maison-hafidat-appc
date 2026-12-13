@@ -9,6 +9,7 @@ import ChoixCible from './Cible'
 import { conversationsAdmin } from './conversations'
 import { aujourdhui, compteActif, libelleCible, maj, nouvelId, publierAnnonce, useAdmin, type Annonce, type Avertissement, type Cible } from './store'
 import CadreAdmin, { EnTeteAdmin, Filtres, IA, Note, Section, Statut, Tableau, dateFr } from './ui'
+import { MODE_REEL } from '../auth/local'
 
 /* ---------- Annonces ---------- */
 
@@ -27,7 +28,7 @@ export function AnnoncesAdmin() {
           libelleCible(a.cible), `Du ${dateFr(a.debut)} au ${dateFr(a.fin)}`,
           <button type="button" className="a-btn-discret a-petit" onClick={() => maj((x) => ({ annonces: x.annonces.filter((y) => y.id !== a.id) }), `Annonce retirée : ${a.titre}`)}>Retirer</button>,
         ] }))} vide="Aucune annonce." />
-      <Note>Avec « Envoyer une notification », les élèves concernées reçoivent une notification dans leur espace dès la date de publication. Pour les enseignantes, la notification arrivera avec le serveur.</Note>
+      <Note>Avec « Envoyer une notification », les élèves concernées reçoivent une notification dans leur espace dès la date de publication. {MODE_REEL ? 'Les enseignantes concernées la reçoivent aussi.' : 'Pour les enseignantes, la notification arrivera avec le serveur.'}</Note>
     </CadreAdmin>
   )
 }

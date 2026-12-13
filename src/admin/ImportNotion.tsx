@@ -9,6 +9,7 @@ import { majProfil, useProfils } from '../profil/store'
 import { analyserExport, categorieDevoir, type AnalyseNotion, type EleveNotion } from './notion'
 import { aujourdhui, maj, nouvelId, useAdmin, type Suivi } from './store'
 import CadreAdmin, { EnTeteAdmin, Note, Section, Tableau, dateFr } from './ui'
+import { MODE_REEL } from '../auth/local'
 
 const sansAccents = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase()
 const vide = (s: string) => !s.trim() || /^x\.?$/i.test(s.trim())
@@ -103,7 +104,7 @@ export default function ImportNotion() {
   return (
     <CadreAdmin actif="import">
       <EnTeteAdmin titre="Import depuis Notion" etat="partiel" />
-      <Note>L’import lit uniquement le fichier exporté : votre espace Notion n’est jamais modifié. En démonstration, les données importées restent sur cet appareil. Pour les vraies données des élèves, faites l’import définitif une fois le serveur sécurisé en place ; d’ici là, testez avec l’export d’une page d’essai.</Note>
+      <Note>L’import lit uniquement le fichier exporté : votre espace Notion n’est jamais modifié. {MODE_REEL ? 'Les données importées sont enregistrées sur le serveur, avec les mêmes règles d’accès que le reste de l’application. Vérifiez la prévisualisation avant de confirmer.' : 'En démonstration, les données importées restent sur cet appareil. Pour les vraies données des élèves, faites l’import définitif une fois le serveur sécurisé en place ; d’ici là, testez avec l’export d’une page d’essai.'}</Note>
 
       <Section titre="Méthode">
         <ol style={{ margin: 0, paddingLeft: 22, fontSize: 14.5, lineHeight: 1.7, maxWidth: 760 }}>

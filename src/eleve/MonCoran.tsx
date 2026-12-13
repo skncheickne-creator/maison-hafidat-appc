@@ -3,6 +3,7 @@ import { useLocation, useNavigate } from 'react-router-dom'
 import Tracker from '../progression/Tracker'
 import VueProgramme from '../programme/VueProgramme'
 import { OngletCours } from '../cours/Eleve'
+import { MODE_REEL } from '../auth/local'
 
 export default function MonCoran() {
   const location = useLocation()
@@ -23,7 +24,7 @@ export default function MonCoran() {
       {onglet === 'progression' && <Tracker base="/eleve/coran" />}
       {onglet === 'cours' && <OngletCours />}
       {onglet === 'historique' && (
-        <p className="discret" style={{ marginTop: 24, fontFamily: 'var(--titre)', fontStyle: 'italic', fontSize: 19 }}>Le calendrier de tes suivis arrive en phase 1.</p>
+        <p className="discret" style={{ marginTop: 24, fontFamily: 'var(--titre)', fontStyle: 'italic', fontSize: 19 }}>{MODE_REEL ? 'Ta semaine de suivi est dans « Mon suivi », depuis l’accueil.' : 'Le calendrier de tes suivis arrive en phase 1.'}</p>
       )}
     </div>
   )

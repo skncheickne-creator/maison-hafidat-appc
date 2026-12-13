@@ -50,7 +50,7 @@ export function ListeContenus() {
         ))}
       </ul>
       {ressources.length === 0 && <p className="discret" style={{ marginTop: 20, fontFamily: 'var(--titre)', fontStyle: 'italic', fontSize: 19 }}>Aucune ressource publiée.</p>}
-      <p className="discret" style={{ marginTop: 18, fontSize: 12 }}>Opérationnel : couverture, PDF, carrousel d’images, audio, vidéo, titre, description, catégorie, destinataires et notification. À venir : programmation de la publication, archivage et gestion des catégories. Démonstration : les fichiers importés restent sur cet appareil. En production, ils seront stockés de façon privée et seules les élèves destinataires pourront les ouvrir.</p>
+      <p className="discret" style={{ marginTop: 18, fontSize: 12 }}>Opérationnel : couverture, PDF, carrousel d’images, audio, vidéo, titre, description, catégorie, destinataires et notification. À venir : programmation de la publication, archivage et gestion des catégories. {MODE_REEL ? 'Les fichiers sont stockés de façon privée (50 Mo au maximum chacun) ; seules les personnes connectées peuvent les ouvrir.' : 'Démonstration : les fichiers importés restent sur cet appareil. En production, ils seront stockés de façon privée et seules les élèves destinataires pourront les ouvrir.'}</p>
     </CadreAdmin>
   )
 }

@@ -11,6 +11,7 @@ import { CATEGORIES_GUIDE } from './procedures'
 import { compteActif, maj, maintenant, nouvelId, peut, useAdmin, type Procedure, type Signalement } from './store'
 import { useEcrire } from './Eleves'
 import CadreAdmin, { EnTeteAdmin, Filtres, IA, Note, Recherche, Section, Statut, Vide, dateFr, dateHeureFr } from './ui'
+import { MODE_REEL } from '../auth/local'
 
 /* ---------- Notifications ---------- */
 
@@ -104,7 +105,7 @@ export function ParametresAdmin() {
         <dl className="a-dl" style={{ maxWidth: 760 }}>
           <dt>Comptes et connexion</dt><dd><Statut fond="#EEE3EA" encre="#6B3F5C">Serveur à configurer</Statut></dd>
           <dt>Envoi d’e-mails</dt><dd><Statut fond="#E3E6EA" encre="#3F5A6B">Service à connecter</Statut></dd>
-          <dt>Stockage des documents</dt><dd><Statut fond="#EEE3EA" encre="#6B3F5C">Sur cet appareil (démonstration)</Statut></dd>
+          <dt>Stockage des documents</dt><dd>{MODE_REEL ? <Statut fond="#E1E7D3" encre="#3F4A26">Stockage privé (Supabase)</Statut> : <Statut fond="#EEE3EA" encre="#6B3F5C">Sur cet appareil (démonstration)</Statut>}</dd>
         </dl>
         <p className="discret" style={{ fontSize: 12.5, margin: '8px 0 0', maxWidth: 760 }}>Aucun service payant n’est souscrit. La mise en service se fera avec l’accord de la fondatrice.</p>
       </Section>

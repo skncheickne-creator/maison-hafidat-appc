@@ -10,6 +10,7 @@ import { useProfils } from '../profil/store'
 import { aujourdhui, maj, nouvelId, useAdmin } from './store'
 import CadreAdmin, { EnTeteAdmin, Filtres, IA, Note, Recherche, Statut, Tableau, dateFr } from './ui'
 import { lireProfils } from '../profil/store'
+import { MODE_REEL } from '../auth/local'
 
 /** Dossier de stockage d'un document, selon son destinataire (il décide qui peut l'ouvrir). */
 const dossierDocument = (dest: string) => dest === 'toutes' ? 'equipe' : dest === 'eleves' || dest === 'institut' ? 'institut'
@@ -70,7 +71,7 @@ export default function DocumentsAdmin() {
             : <span style={{ display: 'inline-flex', gap: 6, flexWrap: 'wrap' }}><button type="button" className="a-btn-discret a-petit" onClick={() => { setCible(d); remplacer.current?.click() }}>Remplacer</button><button type="button" className="a-btn-discret a-petit" style={{ color: '#8A2A22' }} onClick={() => setASupprimer(d.id)}>Supprimer</button></span>,
         ] }))} vide="Aucun document." />
       <input ref={remplacer} type="file" accept="application/pdf" hidden onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f && cible) actualiser(cible, f) }} />
-      <Note>Démonstration : les fichiers importés restent sur cet appareil. En production, ils seront stockés de façon privée et seules les personnes concernées pourront les ouvrir.</Note>
+      <Note>{MODE_REEL ? 'Les fichiers sont stockés de façon privée : seules les personnes concernées peuvent les ouvrir, avec des liens valables une heure. 50 Mo au maximum par fichier.' : "Démonstration : les fichiers importés restent sur cet appareil. En production, ils seront stockés de façon privée et seules les personnes concernées pourront les ouvrir."}</Note>
     </CadreAdmin>
   )
 }

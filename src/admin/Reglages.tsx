@@ -9,6 +9,7 @@ import {
 import { VARIABLES } from './Emails'
 import CadreAdmin, { EnTeteAdmin, Filtres, IA, Note, Recherche, Section, Statut, Tableau, Vide, dateFr, dateHeureFr } from './ui'
 import { Interrupteur } from '../profil/Profil'
+import { MODE_REEL } from '../auth/local'
 
 const CANAUX: Record<Canal, string> = { notification: 'Notification', message: 'Message interne', email: 'E-mail' }
 
@@ -149,8 +150,8 @@ export function ComptesAdmin() {
   const [edition, setEdition] = useState<string | null>(null)
   return (
     <CadreAdmin actif="comptes">
-      <EnTeteAdmin titre="Comptes et autorisations" etat="serveur" actions={<button type="button" className="a-btn" onClick={() => setNouveau(true)}>{IA.plus}Créer un compte administratif</button>} />
-      <Note>Démonstration : les autorisations masquent ici les rubriques non permises. En production, elles seront vérifiées par le serveur à chaque action, et une administratrice ne pourra ni modifier ses propres autorisations ni accéder aux réglages de la fondatrice.</Note>
+      <EnTeteAdmin titre="Comptes et autorisations" etat="serveur" actions={!MODE_REEL && <button type="button" className="a-btn" onClick={() => setNouveau(true)}>{IA.plus}Créer un compte administratif</button>} />
+      {MODE_REEL ? <Note>Pour l’instant, chaque compte administratif a tous les droits, vérifiés par le serveur. Les comptes administratifs aux autorisations limitées seront ajoutés plus tard ; d’ici là, une administratrice supplémentaire se crée dans Supabase, comme votre propre compte.</Note> : <Note>Démonstration : les autorisations masquent ici les rubriques non permises. En production, elles seront vérifiées par le serveur à chaque action, et une administratrice ne pourra ni modifier ses propres autorisations ni accéder aux réglages de la fondatrice.</Note>}
       {nouveau && <FormCompte fermer={() => setNouveau(false)} />}
       <Tableau colonnes={[{ titre: 'Compte', largeur: '1.3fr', mobile: 'titre' }, { titre: 'Rôle', largeur: '.9fr', mobile: 'droite' }, { titre: 'Autorisations', largeur: '2fr' }, { titre: '', largeur: '1.4fr' , mobile: 'bloc' }]}
         lignes={d.comptes.map((c) => ({ cle: c.id, cellules: [
