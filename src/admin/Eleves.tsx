@@ -1,0 +1,363 @@
+// Administration › Élèves : liste (recherche, filtres), ajout et dossier individuel.
+
+import { useMemo, useState } from 'react'
+import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom'
+import AvatarPerso from '../commun/AvatarPerso'
+import { avatars } from '../commun/AvatarFemme'
+import { useMessagerie } from '../commun/messagerieStore'
+import { useCoursEleve, useCoursEnseignante, CATS_TRAVAIL } from '../cours/store'
+import { statistiques, arrondiPages } from '../progression/calcul'
+import { useProgression } from '../progression/store'
+import { useProgramme } from '../programme/store'
+import { documentsEleve, useEquipe, TYPES_DOCUMENT } from '../profil/equipe'
+import { useProfils, type Formule } from '../profil/store'
+import { conversationsAdmin } from './conversations'
+import {
+  ETATS_INVITATION, STATUTS_ELEVE, STATUTS_PRESENCE, STATUTS_SUIVI, aujourdhui, ajouterEleve, attribuerBinome, majDossierEleve, nouvelId,
+  compteActif, useAdmin, type StatutEleve,
+} from './store'
+import CadreAdmin, { EnTeteAdmin, Filtres, IA, Note, Recherche, Section, Selecteur, Statut, Tableau, Vide, dateFr, euros } from './ui'
+
+const FORMULES: Formule[] = ['Bidaya', 'Thabat', 'Itqan']
+
+/** Ouvre (ou crée) la conversation de l'administration avec une personne. */
+export function useEcrire() {
+  const naviguer = useNavigate()
+  const { discussionAvec } = useMessagerie('admin', conversationsAdmin)
+  return (p: { id: string; prenom: string; nom: string }, groupe: 'eleves' | 'enseignantes') =>
+    naviguer(`/admin/messages/${discussionAvec({ id: p.id, prenom: p.prenom, nom: `${p.prenom} ${p.nom}`, role: groupe === 'eleves' ? 'Élève' : 'Enseignante', avatar: avatars.sable }, groupe)}`)
+}
+
+/* ---------- Liste ---------- */
+
+export default function ListeElevesAdmin() {
+  const d = useAdmin()
+  const { eleves, abonnements } = useProfils()
+  const { enseignantes } = useEquipe()
+  const [params, setParams] = useSearchParams()
+  const [q, setQ] = useState('')
+  const statut = (params.get('statut') ?? 'toutes') as StatutEleve | 'toutes'
+  const [ens, setEns] = useState('toutes')
+  const [formule, setFormule] = useState('toutes')
+  const dossiers = Object.values(d.eleves)
+  const compte = (s: StatutEleve) => dossiers.filter((x) => x.statut === s).length
+  const liste = dossiers
+    .filter((x) => statut === 'toutes' || x.statut === statut)
+    .filter((x) => ens === 'toutes' || (ens === 'aucune' ? !x.enseignante : x.enseignante === ens))
+    .filter((x) => formule === 'toutes' || abonnements[x.id]?.formule === formule)
+    .filter((x) => { const p = eleves[x.id]; const t = q.trim().toLowerCase(); return !t || `${p?.prenom} ${p?.nom} ${x.email}`.toLowerCase().includes(t) })
+    .sort((a, b) => (eleves[a.id]?.prenom ?? '').localeCompare(eleves[b.id]?.prenom ?? ''))
+
+  return (
+    <CadreAdmin actif="eleves">
+      <EnTeteAdmin titre="Élèves" actions={<Link to="/admin/eleves/nouvelle" className="a-btn">{IA.plus}Ajouter une élève</Link>} />
+      <div className="a-outils">
+        <Recherche valeur={q} onChange={setQ} placeholder="Rechercher une élève, un e-mail…" />
+        <Selecteur label="Enseignante" valeur={ens} onChange={setEns} options={[['toutes', 'Toutes les enseignantes'], ['aucune', 'Sans enseignante'], ...Object.values(enseignantes).map((e) => [e.id, `${e.prenom} ${e.nom}`] as [string, string])]} />
+        <Selecteur label="Formule" valeur={formule} onChange={setFormule} options={[['toutes', 'Toutes les formules'], ...FORMULES.map((f) => [f, f] as [string, string])]} />
+      </div>
+      <Filtres label="Statut" valeur={statut} onChange={(v) => setParams(v === 'toutes' ? {} : { statut: v })} options={[
+        ['toutes', 'Toutes', dossiers.length], ['inscription', 'Inscription en cours', compte('inscription')], ['active', 'Actives', compte('active')],
+        ['suspendue', 'Suspendues', compte('suspendue')], ['ancienne', 'Anciennes élèves', compte('ancienne')],
+      ]} />
+      <Tableau
+        colonnes={[{ titre: 'Élève', largeur: '1.4fr', mobile: 'titre' }, { titre: 'Statut', largeur: '1.1fr', mobile: 'droite' }, { titre: 'Enseignante', largeur: '1fr' }, { titre: 'Formule', largeur: '.7fr' }, { titre: 'Paiement', largeur: '.8fr' }, { titre: 'Compte', largeur: '1fr', mobile: 'cache' }]}
+        lignes={liste.map((x) => {
+          const p = eleves[x.id], a = abonnements[x.id], st = STATUTS_ELEVE[x.statut]
+          return {
+            cle: x.id, lien: `/admin/eleves/${x.id}`,
+            cellules: [
+              <span style={{ display: 'inline-flex', alignItems: 'center', gap: 10 }}><AvatarPerso p={p ?? { avatar: 'sable', prenom: x.id }} taille={30} label="" />{p ? `${p.prenom} ${p.nom}` : x.id}</span>,
+              <Statut fond={st.fond} encre={st.encre}>{st.nom}</Statut>,
+              x.enseignante ? (enseignantes[x.enseignante]?.prenom ?? x.enseignante) : x.statut === 'ancienne' ? '—' : <span style={{ color: '#8A2A22' }}>Sans enseignante</span>,
+              a?.formule ?? '—',
+              a ? <span style={{ color: a.statut === 'À jour' ? undefined : a.statut === 'En retard' ? '#8A2A22' : '#6B4A1F' }}>{a.statut}</span> : '—',
+              ETATS_INVITATION[x.invitation.etat],
+            ],
+          }
+        })}
+        vide="Aucune élève ne correspond à ces critères."
+      />
+    </CadreAdmin>
+  )
+}
+
+/* ---------- Ajout ---------- */
+
+export function NouvelleEleve() {
+  const naviguer = useNavigate()
+  const { enseignantes } = useEquipe()
+  const d = useAdmin()
+  const [f, setF] = useState({ prenom: '', nom: '', email: '', telephone: '', pays: 'France', enseignante: '', formule: 'Thabat' as Formule, periodicite: 'Mensuelle', debut: aujourdhui() })
+  const [erreur, setErreur] = useState<string | null>(null)
+  const set = (k: keyof typeof f) => (e: { target: { value: string } }) => setF({ ...f, [k]: e.target.value })
+  const valider = () => {
+    if (!f.prenom.trim() || !f.nom.trim()) return setErreur('Indiquez le prénom et le nom.')
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(f.email)) return setErreur('Indiquez une adresse e-mail valide.')
+    const id = ajouterEleve({ ...f, prenom: f.prenom.trim(), nom: f.nom.trim(), email: f.email.trim(), enseignante: f.enseignante || null })
+    naviguer(`/admin/eleves/${id}`, { state: { message: 'Élève ajoutée. Son invitation est prête à être envoyée.' } })
+  }
+  return (
+    <CadreAdmin actif="eleves">
+      <EnTeteAdmin titre="Ajouter une élève" surtitre="Élèves" retour="/admin/eleves" />
+      <form onSubmit={(e) => { e.preventDefault(); valider() }} style={{ maxWidth: 760 }}>
+        <Section titre="Informations personnelles" style={{ marginTop: 6 }}>
+          <div className="a-form">
+            <label className="a-champ">Prénom<input value={f.prenom} onChange={set('prenom')} autoComplete="off" /></label>
+            <label className="a-champ">Nom<input value={f.nom} onChange={set('nom')} autoComplete="off" /></label>
+            <label className="a-champ">E-mail<input type="email" value={f.email} onChange={set('email')} autoComplete="off" /></label>
+            <label className="a-champ">Téléphone<input type="tel" value={f.telephone} onChange={set('telephone')} autoComplete="off" /></label>
+            <label className="a-champ">Pays de résidence<input value={f.pays} onChange={set('pays')} /></label>
+          </div>
+        </Section>
+        <Section titre="Inscription">
+          <div className="a-form">
+            <label className="a-champ">Enseignante<select value={f.enseignante} onChange={set('enseignante')}><option value="">À attribuer plus tard</option>{Object.values(enseignantes).map((e) => <option key={e.id} value={e.id}>{e.prenom} {e.nom}</option>)}</select></label>
+            <label className="a-champ">Formule<select value={f.formule} onChange={set('formule')}>{FORMULES.map((x) => <option key={x}>{x}</option>)}</select></label>
+            <label className="a-champ">Périodicité du paiement<select value={f.periodicite} onChange={set('periodicite')}>{d.formules[f.formule].periodicites.map((x) => <option key={x}>{x}</option>)}</select></label>
+            <label className="a-champ">Date de début<input type="date" value={f.debut} onChange={set('debut')} /></label>
+          </div>
+          <p className="discret" style={{ fontSize: 13, margin: '10px 0 0' }}>{f.formule} : {d.formules[f.formule].seances} séance{d.formules[f.formule].seances > 1 ? 's' : ''} par semaine · {euros(d.formules[f.formule].tarif)} par mois.</p>
+        </Section>
+        {erreur && <Note ton="alerte">{erreur}</Note>}
+        <div style={{ display: 'flex', gap: 10, marginTop: 24 }}>
+          <button type="submit" className="a-btn">Créer le dossier</button>
+          <Link to="/admin/eleves" className="a-btn-discret">Annuler</Link>
+        </div>
+      </form>
+    </CadreAdmin>
+  )
+}
+
+/* ---------- Dossier ---------- */
+
+type Onglet = 'profil' | 'pedagogie' | 'documents' | 'notes'
+
+export function DossierEleveAdmin() {
+  const { id = '' } = useParams()
+  const d = useAdmin()
+  const { eleves, abonnements } = useProfils()
+  const { enseignantes, documents } = useEquipe()
+  const location = useLocation()
+  const ecrire = useEcrire()
+  const [onglet, setOnglet] = useState<Onglet>('profil')
+  const [message, setMessage] = useState<string | null>((location.state as { message?: string } | null)?.message ?? null)
+  const dossier = d.eleves[id], p = eleves[id], a = abonnements[id]
+  if (!dossier || !p) return <CadreAdmin actif="eleves"><EnTeteAdmin titre="Élève introuvable" surtitre="Élèves" retour="/admin/eleves" /></CadreAdmin>
+  const st = STATUTS_ELEVE[dossier.statut]
+  const nom = `${p.prenom} ${p.nom}`
+  const flash = (m: string) => { setMessage(m); window.setTimeout(() => setMessage(null), 4000) }
+  const autres = Object.values(eleves).filter((e) => e.id !== id && d.eleves[e.id]?.statut === 'active')
+
+  return (
+    <CadreAdmin actif="eleves">
+      <Link to="/admin/eleves" className="a-retour">{IA.retour}<span>Élèves</span></Link>
+      <header style={{ display: 'flex', alignItems: 'center', gap: 14, flexWrap: 'wrap' }}>
+        <AvatarPerso p={p} taille={60} label="" />
+        <div style={{ flex: '1 1 200px', minWidth: 0 }}>
+          <h1 className="titre-page a-titre" style={{ lineHeight: 1.05 }}>{nom}</h1>
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, alignItems: 'center', marginTop: 6, fontSize: 13 }}>
+            <Statut fond={st.fond} encre={st.encre}>{st.nom}</Statut>
+            <span className="discret">{dossier.enseignante ? `Élève de ${enseignantes[dossier.enseignante]?.prenom}` : 'Sans enseignante'}{a ? ` · ${a.formule}` : ''}</span>
+          </div>
+        </div>
+      </header>
+      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginTop: 16 }}>
+        <button type="button" className="a-btn a-petit" onClick={() => ecrire(p, 'eleves')}>{IA.messages}Écrire</button>
+        <Link to={`/admin/emails/nouveau?eleve=${id}`} className="a-btn-contour a-petit">{IA.email}E-mail</Link>
+        <Link to={`/admin/avertissements/nouveau?type=eleve&id=${id}`} className="a-btn-discret a-petit">{IA.avertissement}Avertissement</Link>
+      </div>
+      {message && <Note ton="ok">{message}</Note>}
+
+      <nav className="a-onglets" aria-label="Dossier" style={{ marginTop: 18 }}>
+        {([['profil', 'Profil et inscription'], ['pedagogie', 'Pédagogie'], ['documents', 'Documents et relances'], ['notes', 'Notes privées']] as [Onglet, string][]).map(([k, l]) => (
+          <button key={k} type="button" className={onglet === k ? 'actif' : ''} aria-current={onglet === k ? 'page' : undefined} onClick={() => setOnglet(k)}>{l}</button>
+        ))}
+      </nav>
+
+      {onglet === 'profil' && (
+        <div className="a-deux">
+          <div>
+            <Section titre="Coordonnées">
+              <ChampsCoordonnees id={id} />
+              <p className="discret" style={{ fontSize: 12, margin: '8px 0 0' }}>Coordonnées visibles uniquement par les comptes autorisés à gérer les élèves.</p>
+            </Section>
+            <Section titre="Accès au compte">
+              <dl className="a-dl">
+                <dt>Compte</dt><dd>{ETATS_INVITATION[dossier.invitation.etat]}{dossier.invitation.le ? ` · ${dateFr(dossier.invitation.le)}` : ''}</dd>
+                <dt>Statut</dt><dd>
+                  <select aria-label="Statut de l’élève" value={dossier.statut} onChange={(e) => { majDossierEleve(id, { statut: e.target.value as StatutEleve }, `Statut de ${nom} : ${STATUTS_ELEVE[e.target.value as StatutEleve].nom}`); flash('Statut mis à jour.') }} className="a-select-inline">
+                    {(Object.keys(STATUTS_ELEVE) as StatutEleve[]).map((s) => <option key={s} value={s}>{STATUTS_ELEVE[s].nom}</option>)}
+                  </select>
+                </dd>
+              </dl>
+              <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginTop: 12 }}>
+                {dossier.invitation.etat !== 'acceptee' && <button type="button" className="a-btn-contour a-petit" onClick={() => flash('L’invitation est prête. Son envoi par e-mail se fera dès que le service d’envoi et les comptes serveur seront configurés.')}>{dossier.invitation.etat === 'a-envoyer' ? 'Envoyer l’invitation' : 'Renvoyer l’invitation'}</button>}
+                {dossier.statut === 'suspendue'
+                  ? <button type="button" className="a-btn a-petit" onClick={() => { majDossierEleve(id, { statut: 'active' }, `Accès de ${nom} réactivé`); flash('Accès réactivé.') }}>Réactiver l’accès</button>
+                  : dossier.statut !== 'ancienne' && <button type="button" className="a-btn-discret a-petit" style={{ color: '#8A2A22' }} onClick={() => { majDossierEleve(id, { statut: 'suspendue' }, `Accès de ${nom} suspendu`); flash('Accès suspendu.') }}>Suspendre l’accès</button>}
+              </div>
+            </Section>
+          </div>
+          <div>
+            <Section titre="Inscription et abonnement" action={<Link to={`/admin/abonnements?eleve=${id}`} style={{ fontSize: 13, color: 'var(--bordeaux)' }}>Gérer</Link>}>
+              <dl className="a-dl">
+                <dt>Inscrite le</dt><dd>{dateFr(dossier.inscritLe)}</dd>
+                <dt>Formule</dt><dd>{a ? `${a.formule} · ${a.seances} séance${a.seances > 1 ? 's' : ''} / semaine` : '—'}</dd>
+                <dt>Paiement</dt><dd>{a ? `${a.periodicite} · ${a.statut}` : '—'}</dd>
+                <dt>Début</dt><dd>{dateFr(dossier.debutAbonnement)}</dd>
+                <dt>Renouvellement</dt><dd>{a ? dateFr(a.renouvellement) : '—'}</dd>
+              </dl>
+            </Section>
+            <Section titre="Attributions">
+              <div className="a-form">
+                <label className="a-champ">Enseignante
+                  <select value={dossier.enseignante ?? ''} onChange={(e) => { const v = e.target.value || null; majDossierEleve(id, { enseignante: v }, `Enseignante de ${nom} : ${v ? enseignantes[v]?.prenom : 'aucune'}`); flash('Enseignante attribuée. Le profil de l’élève est à jour.') }}>
+                    <option value="">Non attribuée</option>{Object.values(enseignantes).map((e) => <option key={e.id} value={e.id}>{e.prenom} {e.nom}</option>)}
+                  </select>
+                </label>
+                <label className="a-champ">Binôme
+                  <select value={p.binome ?? ''} onChange={(e) => { attribuerBinome(id, e.target.value || null); flash('Binôme mis à jour dans les deux profils.') }}>
+                    <option value="">Aucun binôme</option>{autres.map((e) => <option key={e.id} value={e.id}>{e.prenom} {e.nom}{e.binome && e.binome !== id ? ' (déjà en binôme)' : ''}</option>)}
+                  </select>
+                </label>
+              </div>
+            </Section>
+          </div>
+        </div>
+      )}
+
+      {onglet === 'pedagogie' && <PedagogieEleve id={id} />}
+
+      {onglet === 'documents' && (
+        <div className="a-deux">
+          <Section titre="Contrats et documents" action={<Link to={`/admin/documents?pour=${id}`} style={{ fontSize: 13, color: 'var(--bordeaux)' }}>Ajouter</Link>}>
+            <Tableau colonnes={[{ titre: 'Document', largeur: '2fr', mobile: 'titre' }, { titre: 'Type', largeur: '1fr' }, { titre: 'Mis à jour', largeur: '.8fr' }]}
+              lignes={documentsEleve(documents, id).map((x) => ({ cle: x.id, cellules: [x.titre, TYPES_DOCUMENT[x.type], dateFr(x.majLe)] }))} vide="Aucun document." />
+          </Section>
+          <div>
+            <Section titre="Avertissements">
+              <Tableau colonnes={[{ titre: 'Motif', largeur: '1.5fr', mobile: 'titre' }, { titre: 'Date', largeur: '.8fr' }, { titre: 'Canal', largeur: '.8fr' }]}
+                lignes={d.avertissements.filter((w) => w.personne.type === 'eleve' && w.personne.id === id).map((w) => ({ cle: w.id, cellules: [w.motif, dateFr(w.date), w.canal === 'email' ? 'E-mail' : 'Messagerie'] }))} vide="Aucun avertissement." />
+            </Section>
+            <Section titre="Relances">
+              <Tableau colonnes={[{ titre: 'Motif', largeur: '1.5fr', mobile: 'titre' }, { titre: 'Date', largeur: '.8fr' }, { titre: 'Canal', largeur: '.8fr' }]}
+                lignes={d.relances.filter((r) => r.eleve === id).map((r) => ({ cle: r.id, cellules: [r.motif, dateFr(r.date), r.canal] }))} vide="Aucune relance." />
+            </Section>
+          </div>
+        </div>
+      )}
+
+      {onglet === 'notes' && <NotesPrivees notes={dossier.notes} ajouter={(texte) => majDossierEleve(id, { notes: [{ id: nouvelId('n'), texte, le: aujourdhui(), par: compteActif(d).prenom }, ...dossier.notes] })} supprimer={(nid) => majDossierEleve(id, { notes: dossier.notes.filter((x) => x.id !== nid) })} />}
+    </CadreAdmin>
+  )
+}
+
+function ChampsCoordonnees({ id }: { id: string }) {
+  const d = useAdmin()
+  const dossier = d.eleves[id]
+  const [f, setF] = useState({ email: dossier.email, telephone: dossier.telephone, pays: dossier.pays })
+  const [ok, setOk] = useState(false)
+  const modifie = f.email !== dossier.email || f.telephone !== dossier.telephone || f.pays !== dossier.pays
+  return (
+    <form onSubmit={(e) => { e.preventDefault(); majDossierEleve(id, f); setOk(true); window.setTimeout(() => setOk(false), 2000) }}>
+      <div className="a-form">
+        <label className="a-champ">E-mail<input type="email" value={f.email} onChange={(e) => setF({ ...f, email: e.target.value })} /></label>
+        <label className="a-champ">Téléphone<input type="tel" value={f.telephone} onChange={(e) => setF({ ...f, telephone: e.target.value })} /></label>
+        <label className="a-champ">Pays<input value={f.pays} onChange={(e) => setF({ ...f, pays: e.target.value })} /></label>
+      </div>
+      {(modifie || ok) && <button type="submit" className="a-btn a-petit" style={{ marginTop: 10 }} disabled={!modifie}>{ok ? 'Enregistré' : 'Enregistrer'}</button>}
+    </form>
+  )
+}
+
+export function NotesPrivees({ notes, ajouter, supprimer }: { notes: { id: string; texte: string; le: string; par: string }[]; ajouter: (t: string) => void; supprimer: (id: string) => void }) {
+  const [texte, setTexte] = useState('')
+  return (
+    <Section titre="Notes administratives privées">
+      <p className="discret" style={{ fontSize: 13, margin: '0 0 10px' }}>Jamais visibles par la personne concernée ni par les enseignantes.</p>
+      <form onSubmit={(e) => { e.preventDefault(); if (texte.trim()) { ajouter(texte.trim()); setTexte('') } }} style={{ maxWidth: 640 }}>
+        <label className="a-champ"><span className="sr">Nouvelle note</span><textarea rows={3} value={texte} onChange={(e) => setTexte(e.target.value)} placeholder="Ajouter une note…" /></label>
+        <button type="submit" className="a-btn a-petit" style={{ marginTop: 8 }} disabled={!texte.trim()}>Ajouter la note</button>
+      </form>
+      <ul style={{ listStyle: 'none', margin: '18px 0 0', padding: 0, maxWidth: 640 }}>
+        {notes.map((n) => (
+          <li key={n.id} style={{ padding: '12px 0', borderBottom: '1px solid var(--sable)' }}>
+            <p style={{ margin: 0, fontSize: 14.5, lineHeight: 1.5 }}>{n.texte}</p>
+            <p className="discret" style={{ margin: '4px 0 0', fontSize: 12 }}>{n.par} · {dateFr(n.le)} · <button type="button" onClick={() => supprimer(n.id)} style={{ border: 0, background: 'none', padding: 0, color: 'var(--discret)', textDecoration: 'underline', font: 'inherit', cursor: 'pointer' }}>Supprimer</button></p>
+          </li>
+        ))}
+      </ul>
+      {!notes.length && <Vide>Aucune note.</Vide>}
+    </Section>
+  )
+}
+
+/* ---------- Pédagogie de l'élève (lecture des données partagées) ---------- */
+
+function PedagogieEleve({ id }: { id: string }) {
+  const d = useAdmin()
+  const { fiches, points } = useCoursEnseignante(id)
+  const { evaluations } = useCoursEleve(id)
+  const progression = useProgression()
+  const programme = useProgramme()
+  const demoUnique = id === 'maryam' // la progression et le programme de démonstration appartiennent à Maryam
+  const stats = useMemo(() => (demoUnique ? statistiques(progression.memo) : null), [demoUnique, progression.memo])
+  const suivis = d.suivis.filter((s) => s.eleve === id).sort((a, b) => b.date.localeCompare(a.date))
+  const presences = d.presences.filter((s) => s.eleve === id).sort((a, b) => b.date.localeCompare(a.date))
+  const devoirs = fiches[0]?.devoirs ?? []
+  const auj = aujourdhui()
+  return (
+    <>
+      <div className="a-deux">
+        <Section titre="Progression coranique">
+          {stats ? (
+            <dl className="a-dl">
+              <dt>Mémorisé</dt><dd>{arrondiPages(stats.global.maitrise + stats.global.consolider)} pages sur 604</dd>
+              <dt>Maîtrisé</dt><dd>{arrondiPages(stats.global.maitrise)} pages</dd>
+              <dt>À consolider</dt><dd>{arrondiPages(stats.global.consolider)} pages</dd>
+              <dt>Objectif du mois</dt><dd>{progression.objectifs.mois.texte || '—'}</dd>
+            </dl>
+          ) : <Vide>Aucune progression enregistrée.</Vide>}
+        </Section>
+        <Section titre="Programme de travail">
+          {demoUnique ? (
+            <dl className="a-dl">
+              <dt>Période</dt><dd>{dateFr(programme.parametres.debut)} au {dateFr(programme.parametres.fin)}</dd>
+              <dt>Tâches prévues</dt><dd>{programme.taches.length} ({programme.taches.filter((t) => t.date === auj).length} aujourd’hui)</dd>
+              <dt>Créé</dt><dd>{{ demo: 'Programme de départ', manuel: 'Par l’élève', assistant: 'Avec l’assistant' }[programme.source]}</dd>
+            </dl>
+          ) : <Vide>Aucun programme enregistré.</Vide>}
+        </Section>
+      </div>
+      <Section titre="Suivis quotidiens" action={<Link to={`/admin/pedagogie?eleve=${id}`} style={{ fontSize: 13, color: 'var(--bordeaux)' }}>Superviser</Link>}>
+        <Tableau colonnes={[{ titre: 'Date', largeur: '.7fr', mobile: 'titre' }, { titre: 'Statut', largeur: '1fr', mobile: 'droite' }, { titre: 'Contenu', largeur: '2fr' }]}
+          lignes={suivis.map((s) => ({ cle: s.id, cellules: [dateFr(s.date), <Statut fond={STATUTS_SUIVI[s.statut].fond} encre={STATUTS_SUIVI[s.statut].encre}>{STATUTS_SUIVI[s.statut].nom}</Statut>, s.resume ?? '—'] }))} vide="Aucun suivi." />
+      </Section>
+      <div className="a-deux">
+        <Section titre="Fiches de cours">
+          <Tableau colonnes={[{ titre: 'Date', largeur: '.7fr', mobile: 'titre' }, { titre: 'Travail', largeur: '2fr' }]}
+            lignes={fiches.map((f) => ({ cle: f.id, cellules: [dateFr(f.date), f.travail] }))} vide="Aucune fiche de cours." />
+        </Section>
+        <Section titre="Devoirs en cours">
+          {devoirs.length ? <ul className="liste">{devoirs.map((x, i) => <li key={i}><span className="a-badge" style={{ background: '#F3E4CC', color: CATS_TRAVAIL[x.cat].couleur, marginRight: 8 }}>{CATS_TRAVAIL[x.cat].nom}</span>{x.texte}</li>)}</ul> : <Vide>Aucun devoir.</Vide>}
+        </Section>
+      </div>
+      <div className="a-deux">
+        <Section titre="Points à retravailler">
+          {points.filter((x) => !x.acquisLe).length ? <ul className="liste">{points.filter((x) => !x.acquisLe).map((x) => <li key={x.id}><span className="a-badge" style={{ background: '#F3E4CC', color: CATS_TRAVAIL[x.cat].couleur, marginRight: 8 }}>{CATS_TRAVAIL[x.cat].nom}</span>{x.texte}</li>)}</ul> : <Vide>Aucun point en cours.</Vide>}
+        </Section>
+        <Section titre="Évaluations et résultats">
+          <Tableau colonnes={[{ titre: 'Évaluation', largeur: '1.6fr', mobile: 'titre' }, { titre: 'Date', largeur: '.8fr' }, { titre: 'Résultat', largeur: '.6fr', mobile: 'droite' }]}
+            lignes={evaluations.map((e) => ({ cle: e.id, cellules: [e.titre, dateFr(e.date), <strong>{e.note}/{e.sur}</strong>] }))} vide="Aucune évaluation." />
+        </Section>
+      </div>
+      <Section titre="Présences, absences et retards">
+        <Tableau colonnes={[{ titre: 'Cours', largeur: '1fr', mobile: 'titre' }, { titre: 'Statut', largeur: '1fr', mobile: 'droite' }, { titre: 'Précision', largeur: '1.6fr' }]}
+          lignes={presences.map((c) => ({ cle: c.id, cellules: [`${dateFr(c.date)} · ${c.heure}`, <Statut fond={STATUTS_PRESENCE[c.statut].fond} encre={STATUTS_PRESENCE[c.statut].encre}>{STATUTS_PRESENCE[c.statut].nom}</Statut>, c.motif ?? ''] }))} vide="Aucun cours enregistré." />
+      </Section>
+      <Note>Fiches, devoirs, points, évaluations, progression et programme sont lus en direct dans les mêmes données que les espaces élève et enseignante. Les suivis quotidiens et les présences affichés ici sont encore des données de démonstration propres à l’administration.</Note>
+    </>
+  )
+}
+

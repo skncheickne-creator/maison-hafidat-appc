@@ -1,47 +1,229 @@
-// Administration › Abonnements : formule, séances, périodicité, renouvellement et statut de chaque élève.
-// L'élève les consulte dans son profil, sans pouvoir les modifier.
+// Administration › Abonnements et paiements : formule de chaque élève, échéances, paiements, relances et
+// configuration des formules. Synchronisé avec « Mon abonnement » dans le profil de l'élève.
+// Outil de gestion : aucun paiement n'est encaissé dans l'application.
 
 import { useState } from 'react'
-import { dateCourte } from '../programme/moteur'
-import { SEANCES_PAR_FORMULE, majAbonnement, useProfils, type Abonnement, type Formule } from '../profil/store'
-import CadreAdmin from './Cadre'
+import { useSearchParams } from 'react-router-dom'
+import { useMessagerie } from '../commun/messagerieStore'
+import { majAbonnement, useProfils, type Abonnement, type Formule } from '../profil/store'
+import { conversationsAdmin } from './conversations'
+import { joursAvant } from './Accueil'
+import { aujourdhui, compteActif, maj, nouvelId, useAdmin, type ConfigFormule, type Paiement } from './store'
+import CadreAdmin, { EnTeteAdmin, Filtres, IA, Note, Recherche, Section, Statut, Tableau, dateFr, euros } from './ui'
 
-const champ = { height: 38, borderRadius: 8, border: '1px solid var(--sable-fonce)', background: 'var(--beige-clair)', padding: '0 8px', font: '14px var(--texte)', color: 'var(--encre)' } as const
+const FORMULES: Formule[] = ['Bidaya', 'Thabat', 'Itqan']
+const PERIODICITES = ['Mensuelle', 'Trimestrielle', 'Semestrielle', 'Annuelle'] as const
+const STATUT_AB: Record<Abonnement['statut'], { fond: string; encre: string }> = { 'À jour': { fond: '#E1E7D3', encre: '#3F4A26' }, 'En attente': { fond: '#EFE0C6', encre: '#6B4A1F' }, 'En retard': { fond: '#F2D9D3', encre: '#8A2A22' } }
+type Onglet = 'eleves' | 'paiements' | 'relances' | 'formules'
 
-export default function Abonnements() {
+export default function AbonnementsAdmin() {
+  const [params, setParams] = useSearchParams()
+  const onglet = (params.get('onglet') ?? 'eleves') as Onglet
+  return (
+    <CadreAdmin actif="abonnements">
+      <EnTeteAdmin titre="Abonnements et paiements" />
+      <nav className="a-onglets" aria-label="Rubriques">
+        {([['eleves', 'Abonnements des élèves'], ['paiements', 'Paiements'], ['relances', 'Relances'], ['formules', 'Formules']] as [Onglet, string][]).map(([k, l]) => (
+          <button key={k} type="button" className={onglet === k ? 'actif' : ''} onClick={() => setParams({ onglet: k })}>{l}</button>
+        ))}
+      </nav>
+      {onglet === 'eleves' && <AbonnementsEleves />}
+      {onglet === 'paiements' && <Paiements />}
+      {onglet === 'relances' && <Relances />}
+      {onglet === 'formules' && <Formules />}
+      <Note>Outil de gestion et de suivi : aucun paiement n’est encaissé dans l’application. Les modifications d’abonnement apparaissent aussitôt dans « Mon abonnement » de l’élève.</Note>
+    </CadreAdmin>
+  )
+}
+
+function AbonnementsEleves() {
+  const d = useAdmin()
   const { eleves, abonnements } = useProfils()
-  const [enregistre, setEnregistre] = useState<string | null>(null)
-  const maj = (id: string, m: Partial<Abonnement>) => {
-    const a = { ...abonnements[id], ...m }
-    if (m.formule) a.seances = SEANCES_PAR_FORMULE[m.formule]
-    majAbonnement(id, a); setEnregistre(id); window.setTimeout(() => setEnregistre(null), 1500)
+  const [params, setParams] = useSearchParams()
+  const [q, setQ] = useState('')
+  const filtre = params.get('filtre') ?? 'tous'
+  const ouvert = params.get('eleve')
+  const ids = Object.keys(abonnements).filter((id) => d.eleves[id] && d.eleves[id].statut !== 'ancienne' && eleves[id])
+  const renouveler = (id: string) => { const j = joursAvant(abonnements[id].renouvellement); return j <= 14 && j >= -30 }
+  const liste = ids
+    .filter((id) => filtre === 'tous' || (filtre === 'renouveler' ? renouveler(id) : abonnements[id].statut === filtre))
+    .filter((id) => !q.trim() || `${eleves[id].prenom} ${eleves[id].nom}`.toLowerCase().includes(q.trim().toLowerCase()))
+    .sort((a, b) => abonnements[a].renouvellement.localeCompare(abonnements[b].renouvellement))
+  const ouvrir = (id: string | null) => setParams((p) => { const n = new URLSearchParams(p); if (id) n.set('eleve', id); else n.delete('eleve'); return n })
+  return (
+    <>
+      <div className="a-outils" style={{ marginTop: 14 }}><Recherche valeur={q} onChange={setQ} placeholder="Rechercher une élève…" /></div>
+      <Filtres label="Filtre" valeur={filtre} onChange={(v) => setParams((p) => { const n = new URLSearchParams(p); n.set('filtre', v); return n })} options={[
+        ['tous', 'Tous', ids.length], ['renouveler', 'À renouveler (14 jours)', ids.filter(renouveler).length],
+        ['En attente', 'Paiement en attente', ids.filter((id) => abonnements[id].statut === 'En attente').length], ['En retard', 'En retard', ids.filter((id) => abonnements[id].statut === 'En retard').length],
+      ]} />
+      {ouvert && abonnements[ouvert] && <EditeurAbonnement id={ouvert} fermer={() => ouvrir(null)} />}
+      <div className="a-tableau" role="table" style={{ ['--cols' as string]: '1.3fr .8fr .9fr .9fr 1fr' }}>
+        <div className="a-tete" role="row">{['Élève', 'Formule', 'Paiement', 'Renouvellement', 'Statut'].map((t) => <span key={t} role="columnheader">{t}</span>)}</div>
+        {liste.map((id) => {
+          const a = abonnements[id], j = joursAvant(a.renouvellement)
+          return (
+            <button key={id} type="button" role="row" className="a-rangee" onClick={() => ouvrir(id)} style={{ width: '100%', border: 0, borderBottom: '1px solid var(--sable)', background: ouvert === id ? 'rgba(230,211,184,.35)' : 'none', textAlign: 'left', font: 'inherit', color: 'inherit', cursor: 'pointer' }}>
+              <span role="cell" className="c-titre">{eleves[id].prenom} {eleves[id].nom}</span>
+              <span role="cell" className="c-detail">{a.formule} · {a.seances}/sem.</span>
+              <span role="cell" className="c-detail">{a.periodicite}</span>
+              <span role="cell" className="c-detail" style={{ color: j <= 7 ? '#8A2A22' : undefined }}>{dateFr(a.renouvellement)}{j >= 0 && j <= 14 ? ` (J−${j})` : j < 0 ? ' (dépassé)' : ''}</span>
+              <span role="cell" className="c-droite"><Statut {...STATUT_AB[a.statut]}>{a.statut}</Statut></span>
+              <span className="a-chevron" aria-hidden="true">{IA.fleche}</span>
+            </button>
+          )
+        })}
+      </div>
+    </>
+  )
+}
+
+function EditeurAbonnement({ id, fermer }: { id: string; fermer: () => void }) {
+  const d = useAdmin()
+  const { eleves, abonnements } = useProfils()
+  const [a, setA] = useState<Abonnement>(abonnements[id])
+  const [debut, setDebut] = useState(d.eleves[id]?.debutAbonnement ?? aujourdhui())
+  const [ok, setOk] = useState(false)
+  const nom = `${eleves[id].prenom} ${eleves[id].nom}`
+  const enregistrer = () => {
+    majAbonnement(id, a)
+    maj((x) => ({ eleves: { ...x.eleves, [id]: { ...x.eleves[id], debutAbonnement: debut } } }), `Abonnement de ${nom} : ${a.formule}, ${a.periodicite.toLowerCase()}, ${a.statut.toLowerCase()}`)
+    setOk(true); window.setTimeout(() => setOk(false), 2000)
   }
   return (
-    <CadreAdmin actif="Abonnements">
-      <p className="discret" style={{ margin: 0, fontSize: 13 }}>Abonnements</p>
-      <h1 className="titre-page" style={{ fontSize: 38 }}>Formules des élèves</h1>
-      <p className="discret" style={{ margin: '6px 0 0', fontSize: 13.5 }}>Chaque modification est enregistrée aussitôt et visible dans le profil de l’élève.</p>
-      <div style={{ overflowX: 'auto', marginTop: 20 }}>
-        <table className="tableau">
-          <thead><tr><th scope="col">Élève</th><th scope="col">Formule</th><th scope="col">Séances / sem.</th><th scope="col">Paiement</th><th scope="col">Renouvellement</th><th scope="col">Statut</th></tr></thead>
-          <tbody>
-            {Object.keys(abonnements).map((id) => {
-              const a = abonnements[id], e = eleves[id]
-              return (
-                <tr key={id}>
-                  <th scope="row">{e ? `${e.prenom} ${e.nom}` : id}{enregistre === id && <span style={{ marginLeft: 8, fontSize: 12, color: '#4F5E2E', fontWeight: 400 }}>Enregistré</span>}</th>
-                  <td><select aria-label="Formule" value={a.formule} onChange={(x) => maj(id, { formule: x.target.value as Formule })} style={champ}>{(['Bidaya', 'Thabat', 'Itqan'] as Formule[]).map((f) => <option key={f}>{f}</option>)}</select></td>
-                  <td><input aria-label="Séances par semaine" type="number" min={1} max={7} value={a.seances} onChange={(x) => maj(id, { seances: Math.max(1, Math.min(7, Number(x.target.value) || 1)) })} style={{ ...champ, width: 64 }} /></td>
-                  <td><select aria-label="Périodicité" value={a.periodicite} onChange={(x) => maj(id, { periodicite: x.target.value as Abonnement['periodicite'] })} style={champ}>{['Mensuelle', 'Trimestrielle', 'Semestrielle', 'Annuelle'].map((p) => <option key={p}>{p}</option>)}</select></td>
-                  <td><input aria-label="Renouvellement" type="date" value={a.renouvellement} onChange={(x) => x.target.value && maj(id, { renouvellement: x.target.value })} style={champ} title={dateCourte(a.renouvellement)} /></td>
-                  <td><select aria-label="Statut" value={a.statut} onChange={(x) => maj(id, { statut: x.target.value as Abonnement['statut'] })} style={champ}>{['À jour', 'En attente', 'En retard'].map((s) => <option key={s}>{s}</option>)}</select></td>
-                </tr>
-              )
-            })}
-          </tbody>
-        </table>
+    <div className="a-carte" style={{ marginTop: 14 }}>
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', gap: 10 }}>
+        <h2 className="titre-section" style={{ fontSize: 22 }}>{nom}</h2>
+        <button type="button" onClick={fermer} className="a-btn-discret a-petit">Fermer</button>
       </div>
-      <p className="discret" style={{ marginTop: 14, fontSize: 12 }}>Séances par défaut : Bidaya 1, Thabat 2, Itqan 3 par semaine (modifiables pour chaque élève).</p>
-    </CadreAdmin>
+      <div className="a-form" style={{ marginTop: 12 }}>
+        <label className="a-champ">Formule<select value={a.formule} onChange={(e) => { const f = e.target.value as Formule; setA({ ...a, formule: f, seances: d.formules[f].seances }) }}>{FORMULES.map((f) => <option key={f}>{f}</option>)}</select></label>
+        <label className="a-champ">Séances par semaine<input type="number" min={1} max={7} value={a.seances} onChange={(e) => setA({ ...a, seances: Math.max(1, Math.min(7, Number(e.target.value) || 1)) })} /></label>
+        <label className="a-champ">Périodicité<select value={a.periodicite} onChange={(e) => setA({ ...a, periodicite: e.target.value as Abonnement['periodicite'] })}>{PERIODICITES.map((p) => <option key={p}>{p}</option>)}</select></label>
+        <label className="a-champ">Date de début<input type="date" value={debut} onChange={(e) => setDebut(e.target.value)} /></label>
+        <label className="a-champ">Renouvellement<input type="date" value={a.renouvellement} onChange={(e) => e.target.value && setA({ ...a, renouvellement: e.target.value })} /></label>
+        <label className="a-champ">Statut du paiement<select value={a.statut} onChange={(e) => setA({ ...a, statut: e.target.value as Abonnement['statut'] })}>{(['À jour', 'En attente', 'En retard'] as const).map((s) => <option key={s}>{s}</option>)}</select></label>
+      </div>
+      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginTop: 14 }}>
+        <button type="button" className="a-btn a-petit" onClick={enregistrer}>{ok ? 'Enregistré' : 'Enregistrer'}</button>
+        <NouveauPaiement eleve={id} />
+      </div>
+    </div>
+  )
+}
+
+function NouveauPaiement({ eleve }: { eleve?: string }) {
+  const d = useAdmin()
+  const { eleves, abonnements } = useProfils()
+  const [ouvert, setOuvert] = useState(false)
+  const [p, setP] = useState<Omit<Paiement, 'id'>>({ eleve: eleve ?? '', montant: eleve && abonnements[eleve] ? d.formules[abonnements[eleve].formule].tarif : 0, date: aujourdhui(), mode: 'Virement', periode: '', statut: 'recu' })
+  if (!ouvert) return <button type="button" className="a-btn-contour a-petit" onClick={() => setOuvert(true)}>Enregistrer un paiement</button>
+  return (
+    <form className="a-carte" style={{ flexBasis: '100%', background: 'var(--beige-clair)', marginTop: 4 }} onSubmit={(e) => {
+      e.preventDefault(); if (!p.eleve || !p.montant) return
+      maj((x) => ({ paiements: [{ ...p, id: nouvelId('p') }, ...x.paiements] }), `Paiement enregistré : ${eleves[p.eleve]?.prenom}, ${euros(p.montant)}`)
+      if (p.statut === 'recu' && abonnements[p.eleve]?.statut !== 'À jour') majAbonnement(p.eleve, { ...abonnements[p.eleve], statut: 'À jour' })
+      setOuvert(false)
+    }}>
+      <div className="a-form">
+        {!eleve && <label className="a-champ">Élève<select value={p.eleve} onChange={(e) => setP({ ...p, eleve: e.target.value, montant: abonnements[e.target.value] ? d.formules[abonnements[e.target.value].formule].tarif : p.montant })}><option value="">Choisir…</option>{Object.keys(abonnements).filter((id) => eleves[id]).map((id) => <option key={id} value={id}>{eleves[id].prenom} {eleves[id].nom}</option>)}</select></label>}
+        <label className="a-champ">Montant (€)<input type="number" min={0} value={p.montant || ''} onChange={(e) => setP({ ...p, montant: Number(e.target.value) })} /></label>
+        <label className="a-champ">Date<input type="date" value={p.date} onChange={(e) => setP({ ...p, date: e.target.value })} /></label>
+        <label className="a-champ">Mode<select value={p.mode} onChange={(e) => setP({ ...p, mode: e.target.value })}>{['Virement', 'Carte', 'Espèces', 'Autre'].map((m) => <option key={m}>{m}</option>)}</select></label>
+        <label className="a-champ">Période couverte<input value={p.periode} onChange={(e) => setP({ ...p, periode: e.target.value })} placeholder="Ex. : Janvier 2027" /></label>
+        <label className="a-champ">Statut<select value={p.statut} onChange={(e) => setP({ ...p, statut: e.target.value as Paiement['statut'] })}><option value="recu">Reçu</option><option value="attente">En attente</option></select></label>
+      </div>
+      <div style={{ display: 'flex', gap: 8, marginTop: 12 }}>
+        <button type="submit" className="a-btn a-petit">Ajouter</button>
+        <button type="button" className="a-btn-discret a-petit" onClick={() => setOuvert(false)}>Annuler</button>
+      </div>
+    </form>
+  )
+}
+
+function Paiements() {
+  const d = useAdmin()
+  const { eleves, abonnements } = useProfils()
+  const [vue, setVue] = useState<'attente' | 'historique'>('attente')
+  const liste = d.paiements.filter((p) => (vue === 'attente' ? p.statut === 'attente' : p.statut === 'recu')).sort((a, b) => b.date.localeCompare(a.date))
+  const recu = (p: Paiement) => {
+    maj((x) => ({ paiements: x.paiements.map((y) => (y.id === p.id ? { ...y, statut: 'recu' as const } : y)) }), `Paiement reçu : ${eleves[p.eleve]?.prenom}, ${euros(p.montant)}`)
+    if (abonnements[p.eleve] && !d.paiements.some((y) => y.id !== p.id && y.eleve === p.eleve && y.statut === 'attente')) majAbonnement(p.eleve, { ...abonnements[p.eleve], statut: 'À jour' })
+  }
+  return (
+    <>
+      <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: 10, marginTop: 14 }}>
+        <Filtres label="Paiements" valeur={vue} onChange={setVue} options={[['attente', 'En attente', d.paiements.filter((p) => p.statut === 'attente').length], ['historique', 'Historique']]} />
+        <NouveauPaiement />
+      </div>
+      <Tableau colonnes={[{ titre: 'Élève', largeur: '1.2fr', mobile: 'titre' }, { titre: 'Montant', largeur: '.6fr', mobile: 'droite' }, { titre: 'Période', largeur: '1fr' }, { titre: 'Date', largeur: '.7fr' }, { titre: 'Mode', largeur: '.6fr' }, { titre: '', largeur: '1.2fr' , mobile: 'bloc' }]}
+        lignes={liste.map((p) => ({ cle: p.id, cellules: [
+          eleves[p.eleve] ? `${eleves[p.eleve].prenom} ${eleves[p.eleve].nom}` : p.eleve, <strong>{euros(p.montant)}</strong>, p.periode, dateFr(p.date), p.mode,
+          p.statut === 'attente' ? <span style={{ display: 'inline-flex', gap: 6 }}><button type="button" className="a-btn a-petit" onClick={() => recu(p)}>Marquer reçu</button><RelanceRapide eleve={p.eleve} motif={`Paiement ${p.periode}`} /></span> : <Statut fond="#E1E7D3" encre="#3F4A26">Reçu</Statut>,
+        ] }))}
+        vide={vue === 'attente' ? 'Aucun paiement en attente.' : 'Aucun paiement enregistré.'} />
+    </>
+  )
+}
+
+function RelanceRapide({ eleve, motif }: { eleve: string; motif: string }) {
+  const { eleves } = useProfils()
+  const { creer, conversations } = useMessagerie('admin', conversationsAdmin)
+  const [fait, setFait] = useState(false)
+  if (fait) return <span className="discret" style={{ fontSize: 12.5, alignSelf: 'center' }}>Relance envoyée</span>
+  return (
+    <button type="button" className="a-btn-discret a-petit" onClick={() => {
+      const e = eleves[eleve]
+      const conv = conversations.find((c) => c.id === eleve) ?? { id: eleve, groupe: 'eleves', nom: `${e?.prenom} ${e?.nom}`, initiales: (e?.prenom ?? '?').slice(0, 1), apercu: '', messages: [] }
+      creer({ ...conv, messages: conversationsAdmin.find((c) => c.id === eleve)?.messages ?? [] }, { de: 'moi', texte: `Assalamou ‘aleykoum ${e?.prenom}, sauf erreur de notre part, le règlement « ${motif} » n’a pas encore été reçu. Merci de régulariser dès que possible.`, heure: new Date().toTimeString().slice(0, 5) })
+      maj((x) => ({ relances: [{ id: nouvelId('r'), eleve, date: aujourdhui(), motif, canal: 'Messagerie', par: compteActif(x).prenom }, ...x.relances] }), `Relance de paiement : ${e?.prenom}`)
+      setFait(true)
+    }}>Relancer</button>
+  )
+}
+
+function Relances() {
+  const d = useAdmin()
+  const { eleves } = useProfils()
+  return (
+    <>
+      <Tableau colonnes={[{ titre: 'Élève', largeur: '1.1fr', mobile: 'titre' }, { titre: 'Motif', largeur: '1.6fr' }, { titre: 'Date', largeur: '.7fr' }, { titre: 'Canal', largeur: '.7fr' }, { titre: 'Par', largeur: '.7fr', mobile: 'cache' }]}
+        lignes={[...d.relances].sort((a, b) => b.date.localeCompare(a.date)).map((r) => ({ cle: r.id, cellules: [eleves[r.eleve] ? `${eleves[r.eleve].prenom} ${eleves[r.eleve].nom}` : r.eleve, r.motif, dateFr(r.date), r.canal, r.par] }))}
+        vide="Aucune relance." />
+      <p className="discret" style={{ fontSize: 13, marginTop: 10 }}>Pour relancer, ouvrez l’onglet « Paiements » et choisissez « Relancer » sur un paiement en attente. Les relances automatiques se règlent dans « Messages automatiques ».</p>
+    </>
+  )
+}
+
+function Formules() {
+  const d = useAdmin()
+  return (
+    <div className="a-grille" style={{ marginTop: 16 }}>
+      {FORMULES.map((f) => <CarteFormule key={f} nom={f} config={d.formules[f]} />)}
+    </div>
+  )
+}
+function CarteFormule({ nom, config }: { nom: Formule; config: ConfigFormule }) {
+  const [c, setC] = useState(config)
+  const [ok, setOk] = useState(false)
+  return (
+    <form className="a-carte" onSubmit={(e) => { e.preventDefault(); maj((x) => ({ formules: { ...x.formules, [nom]: c } }), `Formule ${nom} modifiée`); setOk(true); window.setTimeout(() => setOk(false), 2000) }}>
+      <h2 style={{ margin: 0, fontFamily: 'var(--titre)', fontSize: 30, fontWeight: 600, color: 'var(--bordeaux)' }}>{nom}</h2>
+      <div style={{ display: 'grid', gap: 12, marginTop: 10 }}>
+        <label className="a-champ">Description<input value={c.description} onChange={(e) => setC({ ...c, description: e.target.value })} /></label>
+        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
+          <label className="a-champ">Séances / semaine<input type="number" min={1} max={7} value={c.seances} onChange={(e) => setC({ ...c, seances: Number(e.target.value) || 1 })} /></label>
+          <label className="a-champ">Tarif mensuel (€)<input type="number" min={0} value={c.tarif} onChange={(e) => setC({ ...c, tarif: Number(e.target.value) || 0 })} /></label>
+        </div>
+        <fieldset style={{ border: 0, margin: 0, padding: 0 }}>
+          <legend className="a-champ" style={{ marginBottom: 6 }}>Périodicités proposées</legend>
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
+            {PERIODICITES.map((p) => { const on = c.periodicites.includes(p); return <button key={p} type="button" aria-pressed={on} className={'a-filtre' + (on ? ' actif' : '')} onClick={() => setC({ ...c, periodicites: on ? c.periodicites.filter((x) => x !== p) : [...c.periodicites, p] })}>{p}</button> })}
+          </div>
+        </fieldset>
+        <label className="a-champ">Modalités de paiement<textarea rows={2} value={c.modalites} onChange={(e) => setC({ ...c, modalites: e.target.value })} /></label>
+      </div>
+      <button type="submit" className="a-btn a-petit" style={{ marginTop: 12 }}>{ok ? 'Enregistré' : 'Enregistrer'}</button>
+    </form>
   )
 }

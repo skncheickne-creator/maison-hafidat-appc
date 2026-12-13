@@ -18,14 +18,23 @@ import { FormulaireFiche, ListeFichesEnseignante } from './cours/Enseignante'
 import { eleve } from './donnees/demo'
 import { ModifierProfil, PageBinome, PageCalendrier, PageDocuments, PageMotDePasse, PageNotifications, Profil } from './profil/Profil'
 import Abonnements from './admin/Abonnements'
+import AccueilAdmin from './admin/Accueil'
+import MenuAdmin from './admin/Menu'
+import ListeElevesAdmin, { DossierEleveAdmin, NouvelleEleve } from './admin/Eleves'
+import ListeEnseignantesAdmin, { DossierEnseignanteAdmin, NouvelleEnseignante } from './admin/Enseignantes'
+import PedagogieAdmin from './admin/Pedagogie'
 import DocumentsEquipe from './admin/Documents'
+import { ContactsAdmin, MessagesAdmin, NouveauMessage } from './admin/Communication'
+import EmailsAdmin, { EditeurEmail } from './admin/Emails'
+import { AnnoncesAdmin, AvertissementsAdmin, NouvelAvertissement, NouvelleAnnonce } from './admin/Annonces'
+import { AutomatisationsAdmin, CalendrierAdmin, ComptesAdmin, EditeurAutomatisation, JournalAdmin } from './admin/Reglages'
+import { conversationsAdmin } from './admin/conversations'
 import { ModifierProfilEnseignante, PageCalendrierEnseignante, PageContratEnseignante, PageMotDePasseEnseignante, PageNotificationsEnseignante, PageReglementEnseignante, ProfilEnseignantePage } from './profil/ProfilEnseignante'
 import { LecteurRessource, Ressources } from './ressources/Bibliotheque'
 import { Contacts, Conversation, ListeMessagerie } from './commun/Messagerie'
 import { annuaireEleve, annuaireEquipe, contactsDeDepart, contactsDeDepartEleve } from './donnees/annuaire'
 import { conversationsEleve, conversationsEnseignante } from './donnees/messagerie'
 import Aujourdhui from './enseignante/Aujourdhui'
-import VueEnsemble from './admin/VueEnsemble'
 import { FormulaireContenu, ListeContenus } from './admin/Contenus'
 import Notifications from './commun/Notifications'
 import { categoriesEleve, categoriesEnseignante, notifsEleve, notifsEnseignante } from './donnees/notifications'
@@ -133,7 +142,31 @@ createRoot(document.getElementById('root')!).render(
           <Route path="contacts" element={<Contacts espace="enseignante" conversations={conversationsEnseignante} annuaire={annuaireEquipe} contactsDeDepart={contactsDeDepart} base="/enseignante/messages" />} />
           <Route path="notifications" element={<Notifications espace="enseignante" categories={categoriesEnseignante} initiales={notifsEnseignante} retour="/enseignante" />} />
         </Route>
-        <Route path="/admin" element={<VueEnsemble />} />
+        <Route path="/admin" element={<AccueilAdmin />} />
+        <Route path="/admin/menu" element={<MenuAdmin />} />
+        <Route path="/admin/eleves" element={<ListeElevesAdmin />} />
+        <Route path="/admin/eleves/nouvelle" element={<NouvelleEleve />} />
+        <Route path="/admin/eleves/:id" element={<DossierEleveAdmin />} />
+        <Route path="/admin/enseignantes" element={<ListeEnseignantesAdmin />} />
+        <Route path="/admin/enseignantes/nouvelle" element={<NouvelleEnseignante />} />
+        <Route path="/admin/enseignantes/:id" element={<DossierEnseignanteAdmin />} />
+        <Route path="/admin/pedagogie" element={<PedagogieAdmin />} />
+        <Route path="/admin/contacts" element={<ContactsAdmin />} />
+        <Route path="/admin/messages" element={<MessagesAdmin />} />
+        <Route path="/admin/messages/nouveau" element={<NouveauMessage />} />
+        <Route path="/admin/messages/:id" element={<Conversation espace="admin" conversations={conversationsAdmin} base="/admin/messages" />} />
+        <Route path="/admin/emails" element={<EmailsAdmin />} />
+        <Route path="/admin/emails/nouveau" element={<EditeurEmail />} />
+        <Route path="/admin/emails/:id" element={<EditeurEmail />} />
+        <Route path="/admin/annonces" element={<AnnoncesAdmin />} />
+        <Route path="/admin/annonces/nouvelle" element={<NouvelleAnnonce />} />
+        <Route path="/admin/avertissements" element={<AvertissementsAdmin />} />
+        <Route path="/admin/avertissements/nouveau" element={<NouvelAvertissement />} />
+        <Route path="/admin/automatisations" element={<AutomatisationsAdmin />} />
+        <Route path="/admin/automatisations/:id" element={<EditeurAutomatisation />} />
+        <Route path="/admin/calendrier" element={<CalendrierAdmin />} />
+        <Route path="/admin/comptes" element={<ComptesAdmin />} />
+        <Route path="/admin/journal" element={<JournalAdmin />} />
         <Route path="/admin/contenus" element={<ListeContenus />} />
         <Route path="/admin/abonnements" element={<Abonnements />} />
         <Route path="/admin/documents" element={<DocumentsEquipe />} />

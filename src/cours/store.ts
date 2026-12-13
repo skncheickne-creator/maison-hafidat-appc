@@ -132,3 +132,6 @@ export function enregistrerPoints(eleve: string, points: Point[]) {
 }
 
 export const nouvelIdCours = (p: string) => `${p}-${Date.now().toString(36)}${Math.random().toString(36).slice(2, 5)}`
+
+/** Vue administration : toutes les fiches, points et évaluations de l'institut. */
+export const useCoursTous = () => useDonnees()

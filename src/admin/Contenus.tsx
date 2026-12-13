@@ -8,7 +8,7 @@ import { enregistrerFichier, proportionsImage, supprimerFichier, tailleLisible }
 import { ELEVES, LIBELLES_TYPE, enregistrerRessource, supprimerRessource, triees, useBibliotheque, type Fichier, type Ressource, type TypeContenu } from '../ressources/store'
 import CadreAdmin from './Cadre'
 
-const petit = { height: 34, padding: '0 12px', borderRadius: 17, border: '1px solid var(--sable-fonce)', background: 'transparent', color: 'var(--encre)', fontSize: 12.5, fontWeight: 700, display: 'inline-flex', alignItems: 'center', textDecoration: 'none' } as const
+const petit = { height: 34, padding: '0 12px', borderRadius: 6, border: '1px solid var(--sable-fonce)', background: 'transparent', color: 'var(--encre)', fontSize: 12.5, fontWeight: 700, display: 'inline-flex', alignItems: 'center', textDecoration: 'none' } as const
 const destinatairesTexte = (d: Ressource['destinataires']) => d === 'toutes' ? 'Toutes les élèves' : d.length === 1 ? ELEVES.find((e) => e.id === d[0])?.prenom ?? '1 élève' : `${d.length} élèves`
 
 export function ListeContenus() {
@@ -24,7 +24,7 @@ export function ListeContenus() {
           <p className="discret" style={{ margin: 0, fontSize: 13 }}>Contenus</p>
           <h1 className="titre-page" style={{ fontSize: 38 }}>Bibliothèque des élèves</h1>
         </div>
-        <Link to="/admin/contenus/nouvelle" className="bouton" style={{ height: 44, fontSize: 13.5 }}>Publier une ressource</Link>
+        <Link to="/admin/contenus/nouvelle" className="a-btn">Publier une ressource</Link>
       </div>
       {message && <p role="status" style={{ margin: '18px 0 0', padding: '10px 14px', borderRadius: 10, background: '#E9EDDF', color: '#3F4A26', fontSize: 14 }}>{message}</p>}
       <ul style={{ listStyle: 'none', margin: '24px 0 0', padding: 0, borderTop: '1px solid var(--sable-fonce)' }}>
@@ -49,7 +49,7 @@ export function ListeContenus() {
         ))}
       </ul>
       {ressources.length === 0 && <p className="discret" style={{ marginTop: 20, fontFamily: 'var(--titre)', fontStyle: 'italic', fontSize: 19 }}>Aucune ressource publiée.</p>}
-      <p className="discret" style={{ marginTop: 18, fontSize: 12 }}>Démonstration : les fichiers importés restent sur cet appareil. En production, ils seront stockés de façon privée et seules les élèves destinataires pourront les ouvrir.</p>
+      <p className="discret" style={{ marginTop: 18, fontSize: 12 }}>Opérationnel : couverture, PDF, carrousel d’images, audio, vidéo, titre, description, catégorie, destinataires et notification. À venir : programmation de la publication, archivage et gestion des catégories. Démonstration : les fichiers importés restent sur cet appareil. En production, ils seront stockés de façon privée et seules les élèves destinataires pourront les ouvrir.</p>
     </CadreAdmin>
   )
 }
@@ -61,7 +61,7 @@ function ChampFichier({ libelle, accepte, multiple, onFichiers }: { libelle: str
   const ref = useRef<HTMLInputElement>(null)
   return (
     <>
-      <button type="button" className="bouton-contour" style={{ height: 40 }} onClick={() => ref.current?.click()}>{libelle}</button>
+      <button type="button" className="a-btn-contour" onClick={() => ref.current?.click()}>{libelle}</button>
       <input ref={ref} type="file" accept={accepte} multiple={multiple} hidden onChange={(e) => { const l = Array.from(e.target.files ?? []); e.target.value = ''; if (l.length) onFichiers(l) }} />
     </>
   )
@@ -215,8 +215,8 @@ export function FormulaireContenu() {
 
           {erreurs.length > 0 && <div role="alert" style={{ padding: '10px 14px', borderRadius: 10, background: '#F6E1DC', color: '#7A1F17', fontSize: 13.5 }}>{erreurs.map((e) => <p key={e} style={{ margin: '2px 0' }}>{e}</p>)}</div>}
           <div style={{ display: 'flex', gap: 10, marginTop: 18, flexWrap: 'wrap' }}>
-            <button type="button" className="bouton" onClick={publier} disabled={occupe}>{nouvelle ? 'Publier' : 'Enregistrer les modifications'}</button>
-            <button type="button" className="bouton-contour" style={{ height: 50 }} onClick={annuler}>Annuler</button>
+            <button type="button" className="a-btn" onClick={publier} disabled={occupe}>{nouvelle ? 'Publier' : 'Enregistrer les modifications'}</button>
+            <button type="button" className="a-btn-contour" onClick={annuler}>Annuler</button>
           </div>
         </div>
 

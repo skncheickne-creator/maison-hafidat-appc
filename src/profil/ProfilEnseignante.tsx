@@ -10,7 +10,8 @@ import { annuaireEquipe, contactsDeDepart } from '../donnees/annuaire'
 import { conversationsEnseignante } from '../donnees/messagerie'
 import { aujourdhuiIso, dateCourte } from '../programme/moteur'
 import { enregistrerFichier, proportionsImage, tailleLisible, useUrl } from '../ressources/fichiers'
-import { CALENDRIER_EQUIPE, documentsPour, majEnseignante, majNotificationsEquipe, useEquipe, type DocumentPro, type ProfilEnseignante, type TypeDocument } from './equipe'
+import { useCalendrierPour } from '../admin/store'
+import { documentsPour, majEnseignante, majNotificationsEquipe, useEquipe, type DocumentPro, type ProfilEnseignante, type TypeDocument } from './equipe'
 import { EnTete, Ic, Interrupteur, Ligne, PageCalendrier, PageMotDePasse, Rubrique, boutonContour, boutonRect, champ } from './Profil'
 
 const LecteurPdf = lazy(() => import('../ressources/LecteurPdf'))
@@ -31,8 +32,9 @@ export function ProfilEnseignantePage() {
   const { enseignantes, documents } = useEquipe()
   const moi = enseignantes[MOI]
   const contacter = useContacterDirection()
-  const contrats = documentsPour(documents, MOI, 'contrat').length + documentsPour(documents, MOI, 'document').length
-  const prochain = CALENDRIER_EQUIPE.find((e) => (e.fin ?? e.debut) >= aujourdhuiIso())
+  const contrats = documentsPour(documents, MOI).filter((d) => ['contrat', 'document', 'individuel', 'commun'].includes(d.type)).length
+  const calendrier = useCalendrierPour('enseignantes')
+  const prochain = calendrier.find((e) => (e.fin ?? e.debut) >= aujourdhuiIso())
   return (
     <div className="ecran">
       <header style={{ display: 'flex', alignItems: 'center', gap: 16 }}>
@@ -139,7 +141,7 @@ function DocumentLigne({ d, ouvert, basculer }: { d: DocumentPro; ouvert: boolea
         <span style={{ color: 'var(--bordeaux)', marginTop: 2 }}>{Ic.contrat}</span>
         <div style={{ flex: 1, minWidth: 0 }}>
           <p style={{ margin: 0, fontSize: 15.5, fontWeight: 700 }}>{d.titre}</p>
-          <p className="discret" style={{ margin: '2px 0 0', fontSize: 13 }}>Mis à jour le {dateCourte(d.majLe)} · PDF{d.taille ? ` · ${tailleLisible(d.taille)}` : ''}{d.destinataire !== 'toutes' ? ' · confidentiel' : ''}</p>
+          <p className="discret" style={{ margin: '2px 0 0', fontSize: 13 }}>Mis à jour le {dateCourte(d.majLe)} · PDF{d.taille ? ` · ${tailleLisible(d.taille)}` : ''}{d.destinataire !== 'toutes' && d.destinataire !== 'institut' ? ' · confidentiel' : ''}</p>
           <div style={{ display: 'flex', gap: 10, marginTop: 12 }}>
             <button type="button" style={{ ...boutonContour, height: 38, fontSize: 13 }} aria-expanded={ouvert} onClick={basculer}>{ouvert ? 'Fermer' : 'Consulter'}</button>
             {url && <a href={url} download={d.nom} style={{ ...boutonRect, height: 38, fontSize: 13 }}>Télécharger</a>}
@@ -162,9 +164,9 @@ function PageDocumentsPro({ titre, intro, types }: { titre: string; intro: strin
     </div>
   )
 }
-export const PageContratEnseignante = () => <PageDocumentsPro titre="Mon contrat de travail" intro="Vos documents professionnels, visibles uniquement par vous et la direction." types={['contrat', 'document']} />
+export const PageContratEnseignante = () => <PageDocumentsPro titre="Mon contrat de travail" intro="Vos documents professionnels, visibles uniquement par vous et la direction." types={['contrat', 'document', 'individuel', 'commun']} />
 export const PageReglementEnseignante = () => <PageDocumentsPro titre="Règlement intérieur" intro="Les règles, obligations et engagements des enseignantes de Maison Hafidat." types={['reglement']} />
-export const PageCalendrierEnseignante = () => <PageCalendrier evenements={CALENDRIER_EQUIPE} retour={BASE} intro="Vacances, réunions, séminaires et grands rendez-vous de l’année." />
+export const PageCalendrierEnseignante = () => <PageCalendrier evenements={useCalendrierPour('enseignantes')} retour={BASE} intro="Vacances, réunions, séminaires et grands rendez-vous de l’année." />
 export const PageMotDePasseEnseignante = () => <PageMotDePasse retour={BASE} />
 
 export function PageNotificationsEnseignante() {

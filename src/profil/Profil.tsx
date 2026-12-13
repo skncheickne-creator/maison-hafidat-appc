@@ -9,8 +9,10 @@ import { useMessagerie } from '../commun/messagerieStore'
 import { annuaireEleve, contactsDeDepartEleve } from '../donnees/annuaire'
 import { conversationsEleve } from '../donnees/messagerie'
 import { aujourdhuiIso, dateCourte, MOIS } from '../programme/moteur'
-import { enregistrerFichier, supprimerFichier, tailleLisible } from '../ressources/fichiers'
-import { CALENDRIER, DOCUMENTS, TYPES_EVENEMENT, majNotifications, majProfil, useProfils, vueBinome, VISIBILITES, type Champ, type CleAvatar, type ProfilEleve, type Visibilite } from './store'
+import { enregistrerFichier, supprimerFichier, tailleLisible, useUrl } from '../ressources/fichiers'
+import { useCalendrierPour } from '../admin/store'
+import { documentsEleve, useEquipe } from './equipe'
+import { CALENDRIER, TYPES_EVENEMENT, majNotifications, majProfil, useProfils, vueBinome, VISIBILITES, type Champ, type CleAvatar, type ProfilEleve, type Visibilite } from './store'
 
 const LecteurPdf = lazy(() => import('../ressources/LecteurPdf'))
 const MOI = 'maryam'
@@ -72,7 +74,10 @@ export function Profil() {
   const ab = abonnements[MOI]
   const binome = params.get('binome') === 'aucun' || !moi.binome ? null : eleves[moi.binome]
   const contacter = useContacter()
-  const prochain = CALENDRIER.find((e) => (e.fin ?? e.debut) >= aujourdhuiIso())
+  const calendrier = useCalendrierPour('eleves')
+  const { documents } = useEquipe()
+  const nbDocs = documentsEleve(documents, MOI).length
+  const prochain = calendrier.find((e) => (e.fin ?? e.debut) >= aujourdhuiIso())
   const statutCouleur = ab?.statut === 'À jour' ? '#4F5E2E' : ab?.statut === 'En attente' ? '#8A5A3C' : '#B3261E'
 
   return (
@@ -112,7 +117,7 @@ export function Profil() {
               <span><span style={{ display: 'block', fontSize: 15.5, fontWeight: 700 }}>Mon binôme</span><span className="discret" style={{ fontSize: 13 }}>Aucun binôme attribué</span></span>
             </li>
           )}
-          <Ligne vers="/eleve/profil/documents" icone={Ic.contrat} titre="Contrat et engagement" detail={`${DOCUMENTS.length} documents à consulter`} />
+          <Ligne vers="/eleve/profil/documents" icone={Ic.contrat} titre="Contrat et engagement" detail={`${nbDocs} document${nbDocs > 1 ? 's' : ''} à consulter`} />
           <Ligne vers="/eleve/profil/calendrier" icone={Ic.calendrier} titre="Calendrier de l’institut" detail={prochain ? `Prochain : ${prochain.titre}, ${dateCourte(prochain.debut)}` : undefined} />
         </ul>
       </Rubrique>
@@ -301,14 +306,22 @@ export function PageBinome() {
   )
 }
 
+/** Lien de téléchargement d'un fichier (adresse publique ou fichier importé sur l'appareil). */
+function LienTelechargement({ ref_, nom, style, children }: { ref_: string; nom: string; style: React.CSSProperties; children: React.ReactNode }) {
+  const url = useUrl(ref_)
+  return url ? <a href={url} download={nom} style={style}>{children}</a> : null
+}
+
 export function PageDocuments() {
   const [ouvert, setOuvert] = useState<string | null>(null)
+  const { documents } = useEquipe()
+  const docs = documentsEleve(documents, MOI).map((d) => ({ id: d.id, titre: d.titre, detail: `Mis à jour le ${dateCourte(d.majLe)} ${d.majLe.slice(0, 4)}`, fichier: d.ref, nom: d.nom, taille: d.taille ?? 0 }))
   return (
     <div className="ecran">
       <EnTete titre="Contrat et engagement" />
       <p className="discret" style={{ margin: '6px 0 0', fontSize: 13.5 }}>Tes documents d’inscription à Maison Hafidat.</p>
       <ul style={{ listStyle: 'none', margin: '18px 0 0', padding: 0 }}>
-        {DOCUMENTS.map((d) => (
+        {docs.map((d) => (
           <li key={d.id} style={{ padding: '16px 0', borderBottom: '1px solid var(--sable)' }}>
             <div style={{ display: 'flex', gap: 12, alignItems: 'flex-start' }}>
               <span style={{ color: 'var(--bordeaux)', marginTop: 2 }}>{Ic.contrat}</span>
@@ -317,7 +330,7 @@ export function PageDocuments() {
                 <p className="discret" style={{ margin: '2px 0 0', fontSize: 13 }}>{d.detail} · PDF · {tailleLisible(d.taille)}</p>
                 <div style={{ display: 'flex', gap: 10, marginTop: 12 }}>
                   <button type="button" style={{ ...boutonContour, height: 38, fontSize: 13 }} aria-expanded={ouvert === d.id} onClick={() => setOuvert(ouvert === d.id ? null : d.id)}>{ouvert === d.id ? 'Fermer' : 'Consulter'}</button>
-                  <a href={d.fichier} download={d.nom} style={{ ...boutonRect, height: 38, fontSize: 13 }}>Télécharger</a>
+                  <LienTelechargement ref_={d.fichier} nom={d.nom} style={{ ...boutonRect, height: 38, fontSize: 13 }}>Télécharger</LienTelechargement>
                 </div>
               </div>
             </div>
@@ -335,7 +348,9 @@ export function PageDocuments() {
   )
 }
 
-export function PageCalendrier({ evenements = CALENDRIER, types = TYPES_EVENEMENT, retour = '/eleve/profil', intro = 'Vacances, séminaires, évaluations et grands rendez-vous de l’année.' }: { evenements?: typeof CALENDRIER; types?: Record<string, { nom: string; couleur: string }>; retour?: string; intro?: string } = {}) {
+export function PageCalendrier({ evenements, types = TYPES_EVENEMENT, retour = '/eleve/profil', intro = 'Vacances, séminaires, évaluations et grands rendez-vous de l’année.' }: { evenements?: typeof CALENDRIER; types?: Record<string, { nom: string; couleur: string }>; retour?: string; intro?: string } = {}) {
+  const calendrierEleves = useCalendrierPour('eleves')
+  evenements = evenements ?? calendrierEleves
   const auj = aujourdhuiIso()
   const mois = [...new Set(evenements.map((e) => e.debut.slice(0, 7)))]
   const periode = (e: (typeof evenements)[number]) => {

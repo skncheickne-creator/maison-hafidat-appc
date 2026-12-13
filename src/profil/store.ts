@@ -31,6 +31,13 @@ const DEMO: Donnees = {
       disponibilites: 'Mardi et jeudi soir, samedi matin', presentation: 'Maman de deux enfants, je reprends la mémorisation avec Al-Mulk. Je suis ravie de réviser ensemble, in shaa Allah.',
       visibilite: { presentation: 'tous', ville: 'binome', fuseau: 'tous', disponibilites: 'tous' }, binome: 'maryam' },
     nour: { id: 'nour', prenom: 'Nour', nom: 'Haddad', enseignante: 'Moualima Souad', avatar: 'olive', ville: 'Bruxelles', fuseau: 'Europe/Brussels (UTC+1)', disponibilites: '', presentation: '', visibilite: { ...PRIVE, fuseau: 'enseignante' }, binome: null },
+    imane: { id: 'imane', prenom: 'Imane', nom: 'Aït Ali', enseignante: 'Moualima Amina', avatar: 'olive', ville: '', fuseau: '', disponibilites: '', presentation: '', visibilite: { ...PRIVE }, binome: null },
+    hawa: { id: 'hawa', prenom: 'Hawa', nom: 'Camara', enseignante: 'Moualima Souad', avatar: 'bordeaux', ville: '', fuseau: '', disponibilites: '', presentation: '', visibilite: { ...PRIVE }, binome: null },
+    lina: { id: 'lina', prenom: 'Lina', nom: 'Rahmani', enseignante: 'Moualima Souad', avatar: 'terre', ville: '', fuseau: '', disponibilites: '', presentation: '', visibilite: { ...PRIVE }, binome: null },
+    salma: { id: 'salma', prenom: 'Salma', nom: 'Idrissi', enseignante: 'Enseignante à attribuer', avatar: 'sable', ville: '', fuseau: '', disponibilites: '', presentation: '', visibilite: { ...PRIVE }, binome: null },
+    rania: { id: 'rania', prenom: 'Rania', nom: 'Mekki', enseignante: 'Moualima Hafsa', avatar: 'olive', ville: '', fuseau: '', disponibilites: '', presentation: '', visibilite: { ...PRIVE }, binome: null },
+    zineb: { id: 'zineb', prenom: 'Zineb', nom: 'Ouali', enseignante: 'Moualima Nadia', avatar: 'terre', ville: '', fuseau: '', disponibilites: '', presentation: '', visibilite: { ...PRIVE }, binome: null },
+    aicha: { id: 'aicha', prenom: 'Aïcha', nom: 'Ba', enseignante: '—', avatar: 'bordeaux', ville: '', fuseau: '', disponibilites: '', presentation: '', visibilite: { ...PRIVE }, binome: null },
     khadija: { id: 'khadija', prenom: 'Khadija', nom: 'Sow', enseignante: 'Moualima Nadia', avatar: 'bordeaux', ville: 'Dakar', fuseau: 'Africa/Dakar (UTC+0)', disponibilites: '', presentation: '', visibilite: { ...PRIVE }, binome: null },
   },
   abonnements: {
@@ -38,6 +45,12 @@ const DEMO: Donnees = {
     safiya: { formule: 'Thabat', seances: 2, periodicite: 'Mensuelle', renouvellement: '2027-01-05', statut: 'À jour' },
     nour: { formule: 'Itqan', seances: 3, periodicite: 'Trimestrielle', renouvellement: '2026-12-18', statut: 'À jour' },
     khadija: { formule: 'Bidaya', seances: 1, periodicite: 'Mensuelle', renouvellement: '2026-12-20', statut: 'En attente' },
+    imane: { formule: 'Bidaya', seances: 1, periodicite: 'Mensuelle', renouvellement: '2027-01-01', statut: 'À jour' },
+    hawa: { formule: 'Thabat', seances: 2, periodicite: 'Mensuelle', renouvellement: '2026-12-14', statut: 'En attente' },
+    lina: { formule: 'Itqan', seances: 3, periodicite: 'Trimestrielle', renouvellement: '2027-01-03', statut: 'À jour' },
+    salma: { formule: 'Thabat', seances: 2, periodicite: 'Mensuelle', renouvellement: '2027-02-05', statut: 'En attente' },
+    rania: { formule: 'Bidaya', seances: 1, periodicite: 'Trimestrielle', renouvellement: '2027-04-02', statut: 'En attente' },
+    zineb: { formule: 'Bidaya', seances: 1, periodicite: 'Mensuelle', renouvellement: '2026-12-05', statut: 'En retard' },
   },
   notifications: { ressources: true, fiches: true, messages: true, rappels: true, institut: true },
 }
@@ -47,7 +60,10 @@ const abonnes = new Set<() => void>()
 let cache: Donnees | null = null
 function lire(): Donnees {
   if (cache) return cache
-  try { const b = localStorage.getItem(CLE); cache = b ? { ...DEMO, ...JSON.parse(b) } : DEMO } catch { cache = DEMO }
+  try {
+    const b = localStorage.getItem(CLE); const s = b ? JSON.parse(b) : {}
+    cache = { ...DEMO, ...s, eleves: { ...DEMO.eleves, ...s.eleves }, abonnements: { ...DEMO.abonnements, ...s.abonnements } }
+  } catch { cache = DEMO }
   // Anciennes données (partage oui/non) : on repart des réglages privés par défaut.
   const eleves = Object.fromEntries(Object.entries(cache!.eleves).map(([k, e]) => [k, e.visibilite ? e : { ...e, visibilite: DEMO.eleves[k]?.visibilite ?? { ...PRIVE } }]))
   cache = { ...cache!, eleves }
@@ -58,6 +74,7 @@ function ecrire(d: Donnees) {
   try { localStorage.setItem(CLE, JSON.stringify(d)) } catch { /* stockage indisponible */ }
   abonnes.forEach((f) => f())
 }
+export const lireProfils = () => lire()
 export const useProfils = () => useSyncExternalStore((f) => { abonnes.add(f); return () => abonnes.delete(f) }, lire, lire)
 
 export const majProfil = (id: string, m: Partial<ProfilEleve>) => { const d = lire(); ecrire({ ...d, eleves: { ...d.eleves, [id]: { ...d.eleves[id], ...m } } }) }
@@ -76,11 +93,11 @@ export const DOCUMENTS = [
   { id: 'charte', titre: 'Charte de l’élève', detail: 'Version de septembre 2026', fichier: '/documents/demo/charte-engagement.pdf', nom: 'charte-engagement.pdf', taille: 21442 },
 ]
 
-export type TypeEvenement = 'vacances' | 'seminaire' | 'evaluation' | 'evenement' | 'reunion'
+export type TypeEvenement = 'vacances' | 'seminaire' | 'evaluation' | 'evenement' | 'reunion' | 'fermeture'
 export const TYPES_EVENEMENT: Record<TypeEvenement, { nom: string; couleur: string }> = {
   vacances: { nom: 'Vacances', couleur: '#5E6B3A' }, seminaire: { nom: 'Séminaire', couleur: '#3F5A6B' },
   evaluation: { nom: 'Évaluations', couleur: '#6E2633' }, evenement: { nom: 'Événement', couleur: '#A3803F' },
-  reunion: { nom: 'Réunion', couleur: '#7A4E6B' },
+  reunion: { nom: 'Réunion', couleur: '#7A4E6B' }, fermeture: { nom: 'Fermeture', couleur: '#8A5A3C' },
 }
 export const CALENDRIER: { debut: string; fin?: string; type: TypeEvenement; titre: string; detail?: string }[] = [
   { debut: '2026-12-19', fin: '2027-01-03', type: 'vacances', titre: 'Vacances d’hiver', detail: 'Pas de cours ; le suivi quotidien continue.' },
