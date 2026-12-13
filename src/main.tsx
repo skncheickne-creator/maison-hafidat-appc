@@ -6,6 +6,8 @@ import './styles.css'
 import { ecouterInstallation } from './commun/Installer'
 import Barre from './commun/Barre'
 import Connexion from './commun/Connexion'
+import NouveauMotDePasse from './commun/NouveauMotDePasse'
+import { redirigerLienRecu } from './auth/client'
 import { Bulle, Calendrier, Etagere, Groupe, Livre, Maison, Personne, Soleil } from './commun/Icones'
 import Accueil from './eleve/Accueil'
 import Suivi from './eleve/Suivi'
@@ -96,12 +98,14 @@ const Bientot = ({ phase }: { phase: number }) => (
   </div>
 )
 
+redirigerLienRecu()
 ecouterInstallation()
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <BrowserRouter>
       <Routes>
         <Route path="/" element={<Connexion />} />
+        <Route path="/nouveau-mot-de-passe" element={<NouveauMotDePasse />} />
         <Route path="/eleve" element={<EspaceEleve />}>
           <Route index element={<Accueil />} />
           <Route path="coran" element={<MonCoran />} />

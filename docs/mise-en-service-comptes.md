@@ -36,3 +36,13 @@ Exemples d'offres gratuites (à vérifier au moment du choix) :
 - **Resend** : 3 000 e-mails par mois, 100 par jour, un domaine.
 
 Aucun service ne sera souscrit sans votre accord.
+
+## Mot de passe oublié et invitations (branché)
+
+- « Mot de passe oublié ? » (page de connexion) appelle `resetPasswordForEmail` : Supabase envoie l'e-mail par Brevo.
+  La réponse affichée est la même que l'adresse ait un compte ou non.
+- Le lien de l'e-mail (réinitialisation ou invitation) ouvre `/nouveau-mot-de-passe`, où la personne choisit son mot de passe.
+  Un lien d'invitation arrivant sur l'accueil y est redirigé automatiquement ; un lien expiré affiche « Ce lien n'est plus valable ».
+- Activation : renseigner `VITE_SUPABASE_URL` et `VITE_SUPABASE_PUBLISHABLE_KEY` (clé publique uniquement) au moment de la compilation.
+  Sans ces valeurs, l'application garde le comportement de démonstration.
+- Modèles Supabase : garder `{{ .ConfirmationURL }}` comme lien dans « Reset password » et « Invite user ».

@@ -3,7 +3,8 @@
 // « enseignante… » ou « moualima… » → espace enseignante, autre → espace élève).
 
 import { useEffect, useState } from 'react'
-import { Link, useNavigate } from 'react-router-dom'
+import { Link, useNavigate, useSearchParams } from 'react-router-dom'
+import { authConfiguree, messageErreur, PAGE_MOT_DE_PASSE, supabase } from '../auth/client'
 import { versets } from '../donnees/demo'
 import { FeuilleInstallation, useInstallation } from './Installer'
 
@@ -22,7 +23,9 @@ export default function Connexion() {
   const naviguer = useNavigate()
   const [email, setEmail] = useState('')
   const [voir, setVoir] = useState(false)
-  const [oubli, setOubli] = useState(false)
+  const [params] = useSearchParams()
+  const [oubli, setOubli] = useState(params.get('oubli') === '1')
+  const [lien, setLien] = useState<{ etat: 'repos' | 'envoi' | 'envoye' | 'erreur'; texte?: string }>({ etat: 'repos' })
   const [feuille, setFeuille] = useState(false)
   const { installee, installer } = useInstallation()
   const [iv, setIv] = useState(0)
@@ -34,6 +37,15 @@ export default function Connexion() {
 
   const champ = { width: '100%', height: 44, padding: '0 14px', border: '1px solid #CDB9A5', borderRadius: 9, background: 'rgba(255,255,255,.35)', font: '16px var(--texte)', color: 'var(--encre)', outline: 'none' } as const
   const libelle = { display: 'flex', alignItems: 'center', gap: 10, fontSize: 14.5, fontWeight: 600, color: 'var(--encre)', marginBottom: 6 } as const
+
+  // Envoie l'e-mail de réinitialisation (Supabase Auth → Brevo). La réponse est la même, que l'adresse ait un compte ou non.
+  const demanderLien = async () => {
+    const e = email.trim().toLowerCase()
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e)) { setLien({ etat: 'erreur', texte: 'Saisissez d’abord votre adresse e-mail ci-dessus.' }); return }
+    setLien({ etat: 'envoi' })
+    const { error } = await supabase().auth.resetPasswordForEmail(e, { redirectTo: window.location.origin + PAGE_MOT_DE_PASSE })
+    setLien(error && (error.status === 429 || /rate|fetch|network/i.test(error.message)) ? { etat: 'erreur', texte: messageErreur(error) } : { etat: 'envoye' })
+  }
 
   const connecter = () => {
     const e = email.trim().toLowerCase()
@@ -75,9 +87,22 @@ export default function Connexion() {
           </div>
 
           <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: 8 }}>
-            <button type="button" onClick={() => setOubli(!oubli)} style={{ border: 0, background: 'none', padding: '4px 0', font: '500 13.5px var(--texte)', color: 'var(--bordeaux)', textDecoration: 'underline', textUnderlineOffset: 3, cursor: 'pointer' }}>Mot de passe oublié ?</button>
+            <button type="button" onClick={() => { setOubli(!oubli); setLien({ etat: 'repos' }) }} style={{ border: 0, background: 'none', padding: '4px 0', font: '500 13.5px var(--texte)', color: 'var(--bordeaux)', textDecoration: 'underline', textUnderlineOffset: 3, cursor: 'pointer' }}>Mot de passe oublié ?</button>
           </div>
-          {oubli && <p role="status" style={{ margin: '6px 0 0', fontSize: 13.5, lineHeight: 1.5, color: '#6B5A4E', textAlign: 'right' }}>La réinitialisation par e-mail sera disponible à la mise en service des comptes.</p>}
+          {oubli && !authConfiguree && <p role="status" style={{ margin: '6px 0 0', fontSize: 13.5, lineHeight: 1.5, color: '#6B5A4E', textAlign: 'right' }}>La réinitialisation par e-mail sera disponible à la mise en service des comptes.</p>}
+          {oubli && authConfiguree && (
+            <div role="status" style={{ margin: '8px 0 0', padding: '12px 14px', border: '1px solid #E2CFBC', borderRadius: 9, background: 'rgba(255,255,255,.4)', fontSize: 13.5, lineHeight: 1.55, color: 'var(--encre)' }}>
+              {lien.etat === 'envoye' ? (
+                <p style={{ margin: 0 }}>Si un compte existe pour <strong>{email.trim().toLowerCase()}</strong>, un e-mail vient de partir avec un lien pour choisir un nouveau mot de passe. Il est valable une heure. Pensez à regarder dans les courriers indésirables.</p>
+              ) : (
+                <>
+                  <p style={{ margin: 0 }}>Saisissez votre adresse e-mail ci-dessus : nous vous enverrons un lien pour choisir un nouveau mot de passe.</p>
+                  {lien.etat === 'erreur' && <p role="alert" style={{ margin: '6px 0 0', color: '#8B1E2D' }}>{lien.texte}</p>}
+                  <button type="button" onClick={demanderLien} disabled={lien.etat === 'envoi'} style={{ marginTop: 10, height: 38, padding: '0 16px', border: '1px solid #771E2D', borderRadius: 7, background: 'none', color: '#771E2D', font: '600 14px var(--texte)', cursor: 'pointer' }}>{lien.etat === 'envoi' ? 'Envoi…' : 'Recevoir le lien'}</button>
+                </>
+              )}
+            </div>
+          )}
 
           <button type="submit" style={{ marginTop: 16, height: 46, border: 0, borderRadius: 7, background: '#771E2D', color: CREME, font: '600 16.5px var(--texte)', cursor: 'pointer', boxShadow: '0 2px 0 rgba(0,0,0,.04)' }}>Se connecter</button>
         </form>
