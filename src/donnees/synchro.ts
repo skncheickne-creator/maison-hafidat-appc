@@ -16,6 +16,7 @@ import { ecouterProgrammes, injecterProgrammes, lireProgrammes, type ProgrammeEl
 import { ecouterProgressions, injecterProgressions, lireProgressions, type Progression } from '../progression/store'
 import { cleSuivi, ecouterSuivis, injecterSuivis, lireSuivis, type CommentaireSuivi, type SuiviJour } from '../suivi/store'
 import { ecouterCours, injecterCours, lireCours, type Evaluation, type Fiche, type Point } from '../cours/store'
+import { ecouterNotifsServeur, injecterNotifsServeur, lireNotifsServeur, type NotifServeur } from '../notifs/store'
 
 interface Ligne { collection: string; cle: string; eleve: string | null; enseignante: string | null; donnees: unknown }
 type Portee = Pick<Ligne, 'eleve' | 'enseignante' | 'donnees'>
@@ -128,6 +129,13 @@ LIAISONS.push(
     },
     injecter: (l) => injecterCours({ points: l.flatMap((x) => x.donnees as Point[]) }),
     ecouter: ecouterCours,
+  },
+  {
+    // Notifications adressées à une personne : écrites par l'administration (puis par le serveur à l'étape C).
+    collection: 'notification', roles: ['admin', 'eleve', 'enseignante'], ecrit: () => false,
+    extraire: () => Object.fromEntries(Object.values(lireNotifsServeur()).map((n) => [n.id, { eleve: n.pour.type === 'eleve' ? n.pour.id : null, enseignante: n.pour.type === 'enseignante' ? n.pour.id : null, donnees: n }])),
+    injecter: (l) => injecterNotifsServeur(Object.fromEntries(l.map((x) => [x.cle, x.donnees as NotifServeur]))),
+    ecouter: ecouterNotifsServeur,
   },
   {
     collection: 'evaluation', roles: ['admin', 'eleve', 'enseignante'], cree: true,

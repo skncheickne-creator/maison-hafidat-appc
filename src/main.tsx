@@ -39,6 +39,7 @@ import { AutomatisationsAdmin, CalendrierAdmin, ComptesAdmin, EditeurAutomatisat
 import { conversationsAdmin } from './admin/conversations'
 import { GuideAdmin, MonCompteAdmin, NotificationsAdmin, ParametresAdmin, ProcedureAdmin, SignalementsAdmin } from './admin/Equipe'
 import ImportNotion from './admin/ImportNotion'
+import NotifTest from './admin/NotifTest'
 import { GuideEleve, GuideEnseignante, PageSignaler } from './profil/Guides'
 import { ModifierProfilEnseignante, PageCalendrierEnseignante, PageContratEnseignante, PageMotDePasseEnseignante, PageNotificationsEnseignante, PageReglementEnseignante, ProfilEnseignantePage } from './profil/ProfilEnseignante'
 import { LecteurRessource, Ressources } from './ressources/Bibliotheque'
@@ -192,6 +193,7 @@ createRoot(document.getElementById('root')!).render(
         <Route path="/admin/comptes" element={<ComptesAdmin />} />
         <Route path="/admin/journal" element={<JournalAdmin />} />
         <Route path="/admin/notifications" element={<NotificationsAdmin />} />
+        <Route path="/admin/notifications/test" element={<NotifTest />} />
         <Route path="/admin/mon-compte" element={<MonCompteAdmin />} />
         <Route path="/admin/parametres" element={<ParametresAdmin />} />
         <Route path="/admin/signalements" element={<SignalementsAdmin />} />

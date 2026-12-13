@@ -5,6 +5,8 @@ import LigneGlissable, { IconeArchive, IconeCorbeille, IconeRemettre } from './L
 import { eleveConnectee, lireNotifsPubliees } from '../ressources/store'
 import { cleLocale } from '../auth/local'
 import { useNotifsEleve, useNotifsEnseignante } from '../suivi/notifs'
+import { useNotifsServeur } from '../notifs/store'
+import { moiId } from '../auth/session'
 
 export type Notif = {
   id: string
@@ -32,6 +34,11 @@ export function useNotifications(espace: string, initialesFixes: Notif[]) {
   // Côté élève : on ajoute les notifications envoyées depuis l'administration lors d'une publication de ressource.
   // Notifications calculées à partir des données partagées (suivis, fiches, commentaires).
   const dynEns = useNotifsEnseignante(), dynEleve = useNotifsEleve()
+  // Notifications envoyées à cette personne par l'administration ou le serveur.
+  const moi = moiId(espace === 'enseignante' ? 'amina' : 'maryam')
+  const serveur: Notif[] = Object.values(useNotifsServeur()).filter((n) => n.pour.type === espace && n.pour.id === moi)
+    .map((n) => ({ id: n.id, categorie: n.categorie, titre: n.titre, detail: n.detail, lien: n.lien, action: n.action, ilYaMin: Math.max(0, Math.round((Date.now() - new Date(n.creeLe).getTime()) / 60_000)) }))
+  initialesFixes = [...serveur, ...initialesFixes]
   initialesFixes = [...(espace === 'enseignante' ? dynEns : espace === 'eleve' ? dynEleve : []), ...initialesFixes]
   const initiales: Notif[] = espace === 'eleve'
     ? [...lireNotifsPubliees().filter((n) => n.destinataires === 'toutes' || n.destinataires.includes(eleveConnectee()))
