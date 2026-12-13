@@ -29,7 +29,7 @@ import EmailsAdmin, { EditeurEmail } from './admin/Emails'
 import { AnnoncesAdmin, AvertissementsAdmin, NouvelAvertissement, NouvelleAnnonce } from './admin/Annonces'
 import { AutomatisationsAdmin, CalendrierAdmin, ComptesAdmin, EditeurAutomatisation, JournalAdmin } from './admin/Reglages'
 import { conversationsAdmin } from './admin/conversations'
-import { GuideAdmin, MonCompteAdmin, NotificationsAdmin, ProcedureAdmin, SignalementsAdmin } from './admin/Equipe'
+import { GuideAdmin, MonCompteAdmin, NotificationsAdmin, ParametresAdmin, ProcedureAdmin, SignalementsAdmin } from './admin/Equipe'
 import { PageActivation } from './admin/Compte'
 import ImportNotion from './admin/ImportNotion'
 import { GuideEleve, GuideEnseignante, PageSignaler } from './profil/Guides'
@@ -176,6 +176,7 @@ createRoot(document.getElementById('root')!).render(
         <Route path="/admin/journal" element={<JournalAdmin />} />
         <Route path="/admin/notifications" element={<NotificationsAdmin />} />
         <Route path="/admin/mon-compte" element={<MonCompteAdmin />} />
+        <Route path="/admin/parametres" element={<ParametresAdmin />} />
         <Route path="/admin/signalements" element={<SignalementsAdmin />} />
         <Route path="/admin/guide" element={<GuideAdmin />} />
         <Route path="/admin/guide/:id" element={<ProcedureAdmin />} />

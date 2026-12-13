@@ -1,4 +1,4 @@
-// Accueil de l'administration : actions rapides, éléments à traiter, aperçu du calendrier.
+// Accueil de l'administration : en-tête, actions rapides, à traiter, calendrier (deux prochains événements), mes outils.
 
 import type { ReactNode } from 'react'
 import { Link } from 'react-router-dom'
@@ -21,48 +21,61 @@ export const ACTIONS_RAPIDES: [string, string, ReactNode, Permission | null][] =
 
 export const joursAvant = (iso: string) => Math.round((new Date(iso + 'T12:00').getTime() - new Date(aujourdhui() + 'T12:00').getTime()) / 86400000)
 
+const TitreSection = ({ children, action }: { children: ReactNode; action?: ReactNode }) => (
+  <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', gap: 12, marginBottom: 8 }}>
+    <h2 className="titre-section" style={{ fontSize: 22 }}>{children}</h2>
+    {action}
+  </div>
+)
+
 export default function AccueilAdmin() {
   const d = useAdmin()
   const { abonnements } = useProfils()
   const { conversations } = useMessagerie('admin', conversationsAdmin)
   const compte = compteActif(d)
   const auj = aujourdhui()
-  const actives = (id: string) => d.eleves[id] && d.eleves[id].statut !== 'ancienne'
-  const aRenouveler = Object.entries(abonnements).filter(([id, a]) => actives(id) && joursAvant(a.renouvellement) <= 14 && joursAvant(a.renouvellement) >= -30).length
+  const suivi = (id: string) => d.eleves[id] && d.eleves[id].statut !== 'ancienne'
+  const aRenouveler = Object.entries(abonnements).filter(([id, a]) => suivi(id) && joursAvant(a.renouvellement) >= 0 && joursAvant(a.renouvellement) <= 14).length
   const nonLus = conversations.reduce((t, c) => t + (c.nonLus ?? 0), 0)
-  const groupes: [string, [string, number, string, Permission | null][]][] = [
-    ['Côté élèves', [
-      ['Suivis non renseignés par les élèves', d.suivis.filter((s) => s.statut === 'non-renseigne').length, '/admin/pedagogie?statut=non-renseigne', 'pedagogie'],
-      ['Inscriptions à finaliser', Object.values(d.eleves).filter((e) => e.statut === 'inscription').length, '/admin/eleves?statut=inscription', 'eleves'],
-    ]],
-    ['Côté enseignantes', [
-      ['Suivis à traiter par les enseignantes', d.suivis.filter((s) => s.statut === 'attente').length, '/admin/pedagogie?statut=attente', 'pedagogie'],
-      ['Signalements des enseignantes', d.signalements.filter((s) => s.statut !== 'resolu').length, '/admin/signalements', 'pedagogie'],
-    ]],
-    ['Administration', [
-      ['Paiements à relancer', d.paiements.filter((p) => p.statut === 'attente').length, '/admin/abonnements?onglet=paiements', 'paiements'],
-      ['Abonnements à renouveler', aRenouveler, '/admin/abonnements?filtre=renouveler', 'paiements'],
-      ['Messages non lus', nonLus, '/admin/messages', null],
-    ]],
+  const notifs = d.notifications.filter((n) => !n.lu).length
+
+  const aTraiter: { icone: ReactNode; titre: string; sous?: string; nb: number; lien: string; permission: Permission | null }[] = [
+    { icone: IA.suivi, titre: 'Suivis non renseignés', sous: 'Élèves à relancer', nb: d.suivis.filter((s) => s.statut === 'non-renseigne').length, lien: '/admin/pedagogie?statut=non-renseigne', permission: 'pedagogie' },
+    { icone: IA.enseignantes, titre: 'Suivis non traités', sous: 'Enseignantes à relancer', nb: d.suivis.filter((s) => s.statut === 'attente').length, lien: '/admin/pedagogie?statut=attente', permission: 'pedagogie' },
+    { icone: IA.ajoutEleve, titre: 'Inscriptions en cours', sous: 'Dossiers à finaliser', nb: Object.values(d.eleves).filter((e) => e.statut === 'inscription').length, lien: '/admin/eleves?statut=inscription', permission: 'eleves' },
+    { icone: IA.abonnements, titre: 'Paiements à relancer', sous: 'Échéances dépassées', nb: d.paiements.filter((p) => p.statut === 'attente').length, lien: '/admin/abonnements?onglet=paiements', permission: 'paiements' },
+    { icone: IA.calendrier, titre: 'Abonnements à renouveler', sous: 'Prochaines échéances', nb: aRenouveler, lien: '/admin/abonnements?filtre=renouveler', permission: 'paiements' },
+    { icone: IA.messages, titre: 'Messages non lus', nb: nonLus, lien: '/admin/messages', permission: null },
   ]
-  const nonLuesNotif = d.notifications.filter((n) => !n.lu).length
-  const evenements = d.calendrier.filter((e) => (e.fin ?? e.debut) >= auj).sort((a, b) => a.debut.localeCompare(b.debut)).slice(0, 4)
+  const signalements = d.signalements.filter((s) => s.statut !== 'resolu').length
+  if (signalements) aTraiter.splice(2, 0, { icone: IA.drapeau, titre: 'Signalements des enseignantes', sous: 'Difficultés à examiner', nb: signalements, lien: '/admin/signalements', permission: 'pedagogie' })
+
+  const evenements = d.calendrier.filter((e) => (e.fin ?? e.debut) >= auj).sort((a, b) => a.debut.localeCompare(b.debut)).slice(0, 2)
+  const outils: [string, string, ReactNode, Permission | null][] = [
+    ['Annuaire des contacts', '/admin/contacts', IA.contacts, 'eleves'],
+    ['Messages automatiques', '/admin/automatisations', IA.auto, 'automatisations'],
+    ['Guide administratif', '/admin/guide', IA.journal, null],
+  ]
 
   return (
     <CadreAdmin actif="accueil">
-      <header style={{ display: 'flex', alignItems: 'center', gap: 14 }}>
-        <Link to="/admin/mon-compte" aria-label="Mon compte" style={{ flexShrink: 0 }}><AvatarPerso p={{ avatar: compte.avatar ?? 'ivoire', photo: compte.photo, prenom: compte.prenom || 'Fondatrice' }} taille={52} label="" /></Link>
+      <header style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+        <Link to="/admin/mon-compte" aria-label="Mon profil" style={{ flexShrink: 0, display: 'flex' }}>
+          <AvatarPerso p={{ avatar: compte.avatar ?? 'ivoire', photo: compte.photo, prenom: compte.prenom || 'Fondatrice' }} taille={46} label="" />
+        </Link>
         <div style={{ flex: 1, minWidth: 0 }}>
-          <h1 className="titre-page a-titre" style={{ lineHeight: 1.05 }}>As salam aleyki{compte.prenom ? ` ${compte.prenom}` : ''}</h1>
-          <p className="discret" style={{ margin: '3px 0 0', fontSize: 13 }}>{new Date().toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' })}</p>
+          <p style={{ margin: 0, fontFamily: 'var(--titre)', fontSize: 25, fontWeight: 600, lineHeight: 1.1 }}>As salam aleyki{compte.prenom ? ` ${compte.prenom}` : ''}</p>
+          <p className="discret" style={{ margin: '2px 0 0', fontSize: 12 }}>{new Date().toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' }).replace(/^./, (c) => c.toUpperCase())}</p>
         </div>
-        <Link to="/admin/notifications" aria-label={`Notifications${nonLuesNotif ? ` : ${nonLuesNotif} non lues` : ''}`} style={{ position: 'relative', width: 44, height: 44, display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--encre)', flexShrink: 0 }}>
-          <Cloche taille={24} />
-          {nonLuesNotif > 0 && <span aria-hidden="true" style={{ position: 'absolute', top: 6, right: 5, minWidth: 17, height: 17, padding: '0 4px', borderRadius: 9, background: 'var(--bordeaux)', color: 'var(--beige)', fontSize: 10.5, fontWeight: 700, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>{nonLuesNotif}</span>}
+        <Link to="/admin/notifications" aria-label={`Notifications${notifs ? ` : ${notifs} non lues` : ''}`} className="a-cloche">
+          <Cloche taille={22} />
+          {notifs > 0 && <span aria-hidden="true" className="a-cloche-nb">{notifs}</span>}
         </Link>
       </header>
+      <h1 className="sr">Accueil de l’administration</h1>
 
-      <section aria-label="Actions rapides" style={{ marginTop: 22 }}>
+      <section style={{ marginTop: 26 }} aria-labelledby="t-actions">
+        <TitreSection><span id="t-actions">Actions rapides</span></TitreSection>
         <div className="a-actions">
           {ACTIONS_RAPIDES.filter(([, , , p]) => !p || peut(p, d)).map(([nom, lien, ic]) => (
             <Link key={nom} to={lien} className="a-action"><span className="a-action-ic">{ic}</span><span>{nom}</span></Link>
@@ -71,47 +84,51 @@ export default function AccueilAdmin() {
       </section>
 
       <div className="a-deux">
-        <section style={{ marginTop: 30 }}>
-          <h2 className="titre-section" style={{ fontSize: 24 }}>À traiter</h2>
-          {groupes.map(([g, items]) => {
-            const visibles = items.filter(([, , , p]) => !p || peut(p, d))
-            if (!visibles.length) return null
-            return (
-              <div key={g} style={{ marginTop: 14 }}>
-                <p className="etiquette" style={{ margin: '0 0 2px' }}>{g}</p>
-                <ul style={{ listStyle: 'none', margin: 0, padding: 0, borderTop: '1px solid var(--sable-fonce)' }}>
-                  {visibles.map(([nom, nb, lien]) => (
-                    <li key={nom}>
-                      <Link to={lien} className="a-traiter">
-                        <span className="a-traiter-nb" style={{ background: nb ? 'var(--bordeaux)' : 'transparent', color: nb ? 'var(--beige)' : 'var(--discret)', border: nb ? 0 : '1px solid var(--sable-fonce)' }}>{nb}</span>
-                        <span style={{ flex: 1, color: nb ? 'var(--encre)' : 'var(--discret)' }}>{nom}</span>
-                        <span style={{ color: 'var(--sable-fonce)', display: 'flex' }}>{IA.fleche}</span>
-                      </Link>
-                    </li>
-                  ))}
-                </ul>
-              </div>
-            )
-          })}
-        </section>
-
-        <section style={{ marginTop: 30 }}>
-          <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between' }}>
-            <h2 className="titre-section" style={{ fontSize: 24 }}>Calendrier</h2>
-            <Link to="/admin/calendrier" style={{ fontSize: 13, color: 'var(--bordeaux)' }}>Tout voir</Link>
-          </div>
-          <ul style={{ listStyle: 'none', margin: '10px 0 0', padding: 0, borderTop: '1px solid var(--sable-fonce)' }}>
-            {evenements.map((e) => (
-              <li key={e.id} style={{ display: 'flex', gap: 14, padding: '11px 0', borderBottom: '1px solid var(--sable)', alignItems: 'baseline' }}>
-                <span style={{ width: 62, flexShrink: 0, fontFamily: 'var(--titre)', fontSize: 17, fontWeight: 600 }}>{dateFr(e.debut).replace(/ \d{4}$/, '')}</span>
-                <span style={{ minWidth: 0 }}>
-                  <span style={{ display: 'block', fontSize: 10.5, letterSpacing: '.12em', textTransform: 'uppercase', fontWeight: 700, color: TYPES_EVENEMENT_ADMIN[e.type].couleur }}>{TYPES_EVENEMENT_ADMIN[e.type].nom}{e.public !== 'tous' ? ` · ${e.public === 'eleves' ? 'élèves' : 'enseignantes'}` : ''}</span>
-                  <span style={{ display: 'block', fontSize: 14.5 }}>{e.titre}</span>
-                </span>
+        <section style={{ marginTop: 28 }}>
+          <TitreSection>À traiter</TitreSection>
+          <ul className="a-liste-traiter">
+            {aTraiter.filter((x) => !x.permission || peut(x.permission, d)).map((x) => (
+              <li key={x.titre}>
+                <Link to={x.lien} className="a-traiter">
+                  <span className="a-traiter-ic">{x.icone}</span>
+                  <span style={{ flex: 1, minWidth: 0 }}>
+                    <span style={{ display: 'block', fontSize: 14.5, fontWeight: 700 }}>{x.titre}</span>
+                    {x.sous && <span className="discret" style={{ display: 'block', fontSize: 12.5, marginTop: 1 }}>{x.sous}</span>}
+                  </span>
+                  <span className="a-traiter-nb" data-zero={x.nb === 0 || undefined}>{x.nb}</span>
+                  <span className="a-traiter-fleche">{IA.fleche}</span>
+                </Link>
               </li>
             ))}
           </ul>
         </section>
+
+        <div>
+          <section style={{ marginTop: 28 }}>
+            <TitreSection action={<Link to="/admin/calendrier" style={{ fontSize: 13, color: 'var(--bordeaux)' }}>Calendrier complet</Link>}>Calendrier de l’institut</TitreSection>
+            <ul className="a-liste-traiter">
+              {evenements.map((e) => (
+                <li key={e.id} style={{ display: 'flex', gap: 14, padding: '11px 0', borderBottom: '1px solid var(--sable)', alignItems: 'baseline' }}>
+                  <span style={{ width: 58, flexShrink: 0, fontFamily: 'var(--titre)', fontSize: 17, fontWeight: 600 }}>{dateFr(e.debut).replace(/ \d{4}$/, '')}</span>
+                  <span style={{ minWidth: 0 }}>
+                    <span style={{ display: 'block', fontSize: 10.5, letterSpacing: '.12em', textTransform: 'uppercase', fontWeight: 700, color: TYPES_EVENEMENT_ADMIN[e.type].couleur }}>{TYPES_EVENEMENT_ADMIN[e.type].nom}{e.public !== 'tous' ? ` · ${e.public === 'eleves' ? 'élèves' : 'enseignantes'}` : ''}</span>
+                    <span style={{ display: 'block', fontSize: 14.5 }}>{e.titre}</span>
+                  </span>
+                </li>
+              ))}
+              {!evenements.length && <li className="discret" style={{ padding: '11px 0', fontSize: 14 }}>Aucun événement à venir.</li>}
+            </ul>
+          </section>
+
+          <section style={{ marginTop: 28 }}>
+            <TitreSection>Mes outils</TitreSection>
+            <div className="a-outils-liens">
+              {outils.filter(([, , , p]) => !p || peut(p, d)).map(([nom, lien, ic]) => (
+                <Link key={nom} to={lien} className="a-outil">{ic}<span>{nom}</span></Link>
+              ))}
+            </div>
+          </section>
+        </div>
       </div>
     </CadreAdmin>
   )

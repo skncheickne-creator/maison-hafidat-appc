@@ -25,6 +25,11 @@ export const IA = {
   calendrier: <svg {...t}><rect x="4" y="5" width="16" height="15" rx="2" /><path d="M4 10h16M9 3v4M15 3v4" /></svg>,
   comptes: <svg {...t}><rect x="5" y="10.5" width="14" height="9.5" rx="2" /><path d="M8.5 10.5V8a3.5 3.5 0 0 1 7 0v2.5M12 14v2.5" /></svg>,
   journal: <svg {...t}><path d="M5 4.5h11a3 3 0 0 1 3 3v12H8a3 3 0 0 1-3-3z" /><path d="M9 9h6M9 12.5h6M9 16h4" /></svg>,
+  drapeau: <svg {...t}><path d="M6 21V4M6 4h11l-2 4 2 4H6" /></svg>,
+  historique: <svg {...t}><path d="M3.5 12a8.5 8.5 0 1 0 2.5-6" /><path d="M3.5 4.5V8H7M12 8v4.5l3 1.8" /></svg>,
+  profil: <svg {...t}><circle cx="12" cy="9" r="3.6" /><path d="M5 20c1.3-3.7 3.9-5.5 7-5.5s5.7 1.8 7 5.5" /></svg>,
+  reglages: <svg {...t}><circle cx="12" cy="12" r="2.8" /><path d="M12 3.5v2.2M12 18.3v2.2M3.5 12h2.2M18.3 12h2.2M6 6l1.6 1.6M16.4 16.4 18 18M6 18l1.6-1.6M16.4 7.6 18 6" /></svg>,
+  deconnexion: <svg {...t}><path d="M14 4h4a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-4M10 16l-4-4 4-4M6 12h10" /></svg>,
   plus: <svg {...t}><path d="M12 5v14M5 12h14" /></svg>,
   ajoutEleve: <svg {...t}><circle cx="10" cy="9" r="3.5" /><path d="M4 19c1-3.5 3.3-5 6-5 1.3 0 2.5.3 3.5 1M18 13v6M15 16h6" /></svg>,
   ajoutEns: <svg {...t}><path d="M10 4c-3 0-5 2.3-5 5.3 0 2 .9 3.7 2.2 4.7L4.5 19H13" /><path d="M14.4 11.5c.7-1 1.1-2.3 1.1-3.6" /><path d="M18 13v6M15 16h6" /></svg>,
@@ -42,30 +47,41 @@ export const ETATS: Record<EtatFonction, { nom: string; fond: string; encre: str
   service: { nom: 'Service externe à connecter', fond: '#E3E6EA', encre: '#3F5A6B' },
   serveur: { nom: 'Nécessite le serveur', fond: '#EEE3EA', encre: '#6B3F5C' },
 }
-export interface Rubrique { cle: string; nom: string; lien: string; icone: ReactNode; groupe: string; permission?: Permission | 'fondatrice'; etat: EtatFonction; detail: string }
+export interface Rubrique { cle: string; nom: string; lien: string; icone: ReactNode; groupe: string; permission?: Permission | 'fondatrice'; etat: EtatFonction; detail: string; cache?: boolean; parent?: string }
+/** Groupe présent seulement dans la barre latérale (sur téléphone, ces rubriques sont dans la barre du bas). */
+export const GROUPE_QUOTIDIEN = 'Au quotidien'
 export const RUBRIQUES: Rubrique[] = [
-  { cle: 'accueil', nom: 'Accueil', lien: '/admin', icone: IA.accueil, groupe: 'Au quotidien', etat: 'demo', detail: 'Actions rapides et éléments à traiter' },
-  { cle: 'guide', nom: 'Guide administratif', lien: '/admin/guide', icone: IA.journal, groupe: 'Au quotidien', etat: 'demo', detail: 'Procédures internes pour les administratrices' },
-  { cle: 'messages', nom: 'Messages', lien: '/admin/messages', icone: IA.messages, groupe: 'Au quotidien', etat: 'partiel', detail: 'Messagerie interne, messages collectifs et groupes' },
-  { cle: 'eleves', nom: 'Élèves', lien: '/admin/eleves', icone: IA.eleves, groupe: 'Personnes', permission: 'eleves', etat: 'demo', detail: 'Dossiers, inscriptions, attributions et accès' },
-  { cle: 'enseignantes', nom: 'Enseignantes', lien: '/admin/enseignantes', icone: IA.enseignantes, groupe: 'Personnes', permission: 'enseignantes', etat: 'demo', detail: 'Dossiers, élèves attribuées et supervision' },
-  { cle: 'contacts', nom: 'Contacts', lien: '/admin/contacts', icone: IA.contacts, groupe: 'Personnes', permission: 'eleves', etat: 'demo', detail: 'Annuaire interne des élèves et des enseignantes' },
+  { cle: 'accueil', nom: 'Accueil', lien: '/admin', icone: IA.accueil, groupe: GROUPE_QUOTIDIEN, etat: 'demo', detail: 'Actions rapides et éléments à traiter' },
+  { cle: 'eleves', nom: 'Élèves', lien: '/admin/eleves', icone: IA.eleves, groupe: GROUPE_QUOTIDIEN, permission: 'eleves', etat: 'demo', detail: 'Dossiers, inscriptions, attributions et accès' },
+  { cle: 'enseignantes', nom: 'Enseignantes', lien: '/admin/enseignantes', icone: IA.enseignantes, groupe: GROUPE_QUOTIDIEN, permission: 'enseignantes', etat: 'demo', detail: 'Dossiers, élèves attribuées et supervision' },
+  { cle: 'messages', nom: 'Messages', lien: '/admin/messages', icone: IA.messages, groupe: GROUPE_QUOTIDIEN, etat: 'partiel', detail: 'Messagerie interne, messages collectifs et groupes' },
+
+  { cle: 'contacts', nom: 'Contacts', lien: '/admin/contacts', icone: IA.contacts, groupe: 'Gestion de l’institut', permission: 'eleves', etat: 'demo', detail: 'Annuaire interne des élèves et des enseignantes' },
+  { cle: 'abonnements', nom: 'Abonnements et paiements', lien: '/admin/abonnements', icone: IA.abonnements, groupe: 'Gestion de l’institut', permission: 'paiements', etat: 'demo', detail: 'Formules, échéances, paiements et relances' },
+  { cle: 'documents', nom: 'Documents', lien: '/admin/documents', icone: IA.documents, groupe: 'Gestion de l’institut', permission: 'documents', etat: 'demo', detail: 'Contrats, règlements et documents individuels' },
+  { cle: 'avertissements', nom: 'Avertissements', lien: '/admin/avertissements', icone: IA.avertissement, groupe: 'Gestion de l’institut', permission: 'eleves', etat: 'partiel', detail: 'Avertissements administratifs et pédagogiques' },
+
   { cle: 'pedagogie', nom: 'Suivi pédagogique', lien: '/admin/pedagogie', icone: IA.suivi, groupe: 'Pédagogie', permission: 'pedagogie', etat: 'partiel', detail: 'Suivis, fiches, évaluations et présences' },
-  { cle: 'signalements', nom: 'Signalements', lien: '/admin/signalements', icone: IA.avertissement, groupe: 'Pédagogie', permission: 'pedagogie', etat: 'demo', detail: 'Difficultés signalées par les enseignantes' },
-  { cle: 'calendrier', nom: 'Calendrier', lien: '/admin/calendrier', icone: IA.calendrier, groupe: 'Pédagogie', etat: 'demo', detail: 'Vacances, séminaires, réunions et fermetures' },
-  { cle: 'abonnements', nom: 'Abonnements et paiements', lien: '/admin/abonnements', icone: IA.abonnements, groupe: 'Gestion', permission: 'paiements', etat: 'demo', detail: 'Formules, échéances, paiements et relances' },
-  { cle: 'documents', nom: 'Documents', lien: '/admin/documents', icone: IA.documents, groupe: 'Gestion', permission: 'documents', etat: 'demo', detail: 'Contrats, règlements et documents individuels' },
-  { cle: 'avertissements', nom: 'Avertissements', lien: '/admin/avertissements', icone: IA.avertissement, groupe: 'Gestion', permission: 'eleves', etat: 'partiel', detail: 'Avertissements administratifs et pédagogiques' },
+  { cle: 'signalements', nom: 'Signalements des enseignantes', lien: '/admin/signalements', icone: IA.drapeau, groupe: 'Pédagogie', permission: 'pedagogie', etat: 'demo', detail: 'Difficultés signalées par les enseignantes' },
+  { cle: 'calendrier', nom: 'Calendrier de l’institut', lien: '/admin/calendrier', icone: IA.calendrier, groupe: 'Pédagogie', etat: 'demo', detail: 'Vacances, séminaires, réunions et fermetures' },
+  { cle: 'ressources', nom: 'Ressources', lien: '/admin/contenus', icone: IA.ressources, groupe: 'Pédagogie', permission: 'ressources', etat: 'partiel', detail: 'Bibliothèque des élèves' },
+
   { cle: 'emails', nom: 'E-mails', lien: '/admin/emails', icone: IA.email, groupe: 'Communication', permission: 'emails', etat: 'service', detail: 'Rédaction, modèles, brouillons et programmation' },
   { cle: 'annonces', nom: 'Annonces', lien: '/admin/annonces', icone: IA.annonce, groupe: 'Communication', etat: 'demo', detail: 'Annonces pour l’institut ou certains groupes' },
   { cle: 'automatisations', nom: 'Messages automatiques', lien: '/admin/automatisations', icone: IA.auto, groupe: 'Communication', permission: 'automatisations', etat: 'serveur', detail: 'Rappels, relances et alertes' },
-  { cle: 'ressources', nom: 'Ressources', lien: '/admin/contenus', icone: IA.ressources, groupe: 'Contenus', permission: 'ressources', etat: 'partiel', detail: 'Bibliothèque des élèves' },
-  { cle: 'formules', nom: 'Formules et tarifs', lien: '/admin/abonnements?onglet=formules', icone: IA.abonnements, groupe: 'Réglages', permission: 'paiements', etat: 'demo', detail: 'Séances, tarifs et modalités de chaque formule' },
-  { cle: 'import', nom: 'Import depuis Notion', lien: '/admin/import', icone: IA.documents, groupe: 'Réglages', permission: 'fondatrice', etat: 'partiel', detail: 'Reprendre les fiches et les suivis existants' },
-  { cle: 'comptes', nom: 'Comptes et autorisations', lien: '/admin/comptes', icone: IA.comptes, groupe: 'Réglages', permission: 'fondatrice', etat: 'serveur', detail: 'Comptes administratifs et droits d’accès' },
-  { cle: 'journal', nom: 'Journal des actions', lien: '/admin/journal', icone: IA.journal, groupe: 'Réglages', permission: 'fondatrice', etat: 'demo', detail: 'Historique des actions importantes' },
+
+  { cle: 'guide', nom: 'Guide administratif', lien: '/admin/guide', icone: IA.journal, groupe: 'Administration', etat: 'demo', detail: 'Procédures internes pour les administratrices' },
+  { cle: 'comptes', nom: 'Comptes et autorisations', lien: '/admin/comptes', icone: IA.comptes, groupe: 'Administration', permission: 'fondatrice', etat: 'serveur', detail: 'Comptes administratifs et droits d’accès' },
+  { cle: 'journal', nom: 'Journal des actions', lien: '/admin/journal', icone: IA.historique, groupe: 'Administration', permission: 'fondatrice', etat: 'demo', detail: 'Historique des actions importantes' },
+  { cle: 'moncompte', nom: 'Mon profil', lien: '/admin/mon-compte', icone: IA.profil, groupe: 'Administration', etat: 'demo', detail: 'Prénom et avatar' },
+  { cle: 'parametres', nom: 'Paramètres', lien: '/admin/parametres', icone: IA.reglages, groupe: 'Administration', etat: 'demo', detail: 'Formules et tarifs, import, services' },
+
+  // Accessibles depuis « Paramètres »
+  { cle: 'formules', nom: 'Formules et tarifs', lien: '/admin/abonnements?onglet=formules', icone: IA.abonnements, groupe: 'Administration', permission: 'paiements', etat: 'demo', detail: 'Séances, tarifs et modalités de chaque formule', cache: true, parent: 'parametres' },
+  { cle: 'import', nom: 'Import depuis Notion', lien: '/admin/import', icone: IA.documents, groupe: 'Administration', permission: 'fondatrice', etat: 'partiel', detail: 'Reprendre les fiches et les suivis existants', cache: true, parent: 'parametres' },
 ]
 const GROUPES = [...new Set(RUBRIQUES.map((r) => r.groupe))]
+const actifDe = (r?: Rubrique) => r?.parent ?? r?.cle
 const parCle = (cle: string) => RUBRIQUES.find((r) => r.cle === cle)
 
 export function BadgeEtat({ etat, court }: { etat: EtatFonction; court?: boolean }) {
@@ -82,7 +98,7 @@ export default function CadreAdmin({ actif, children }: { actif: string; childre
   const compte = compteActif(d)
   const rub = parCle(actif) ?? RUBRIQUES.find((r) => r.nom === actif || (actif === 'Contenus' && r.cle === 'ressources') || (actif === 'Abonnements' && r.cle === 'abonnements'))
   const autorise = !rub?.permission || peut(rub.permission, d)
-  const visibles = RUBRIQUES.filter((r) => !r.permission || peut(r.permission, d))
+  const visibles = RUBRIQUES.filter((r) => !r.cache && (!r.permission || peut(r.permission, d)))
   return (
     <div className="admin">
       <aside className="admin-cote" aria-label="Administration">
@@ -98,7 +114,7 @@ export default function CadreAdmin({ actif, children }: { actif: string; childre
               <div key={g} style={{ marginTop: 14 }}>
                 <p style={{ margin: '0 12px 4px', fontSize: 10, letterSpacing: '.16em', textTransform: 'uppercase', color: '#A88E78' }}>{g}</p>
                 {items.map((r) => (
-                  <NavLink key={r.cle} to={r.lien} end={r.lien === '/admin'} className={() => 'admin-lien' + (rub?.cle === r.cle ? ' actif' : '')}>
+                  <NavLink key={r.cle} to={r.lien} end={r.lien === '/admin'} className={() => 'admin-lien' + (actifDe(rub) === r.cle ? ' actif' : '')}>
                     {r.icone}<span>{r.nom}</span>
                   </NavLink>
                 ))}
@@ -127,9 +143,9 @@ export default function CadreAdmin({ actif, children }: { actif: string; childre
 
       <nav className="barre admin-barre" aria-label="Navigation administration">
         {([['/admin', 'Accueil', IA.accueil, true], ['/admin/eleves', 'Élèves', IA.eleves], ['/admin/enseignantes', 'Enseignantes', IA.enseignantes], ['/admin/messages', 'Messages', IA.messages], ['/admin/menu', 'Menu', IA.menu]] as [string, string, ReactNode, boolean?][]).map(([lien, nom, ic, fin]) => {
-          const dansMenu = lien === '/admin/menu' && rub && !['accueil', 'eleves', 'enseignantes', 'messages'].includes(rub.cle)
+          const dansMenu = lien === '/admin/menu' && (actif === 'menu' || (rub && rub.groupe !== GROUPE_QUOTIDIEN))
           return (
-            <NavLink key={lien} to={lien} end={fin} className={({ isActive }) => (isActive || dansMenu || rub?.lien === lien ? 'active' : '')}>{ic}{nom}</NavLink>
+            <NavLink key={lien} to={lien} end={fin} className={() => (dansMenu || (rub?.groupe === GROUPE_QUOTIDIEN && rub.lien === lien) ? 'active' : '')}>{ic}{nom}</NavLink>
           )
         })}
       </nav>

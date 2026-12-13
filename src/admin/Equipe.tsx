@@ -52,8 +52,8 @@ export function MonCompteAdmin() {
   const fichier = useRef<HTMLInputElement>(null)
   const choix = { ...avatarsEnseignante, ...avatars } as Record<string, typeof avatars.sable>
   return (
-    <CadreAdmin actif="accueil">
-      <EnTeteAdmin titre="Mon compte" surtitre="Accueil" retour="/admin" />
+    <CadreAdmin actif="moncompte">
+      <EnTeteAdmin titre="Mon profil" />
       <form onSubmit={(e) => { e.preventDefault(); maj((x) => ({ comptes: x.comptes.map((c) => (c.id === compte.id ? { ...c, prenom: prenom.trim(), avatar, photo } : c)) })); naviguer('/admin') }} style={{ maxWidth: 560 }}>
         <label className="a-champ">Prénom affiché<input value={prenom} onChange={(e) => setPrenom(e.target.value)} placeholder="Votre prénom" /></label>
         <Section titre="Mon avatar">
@@ -73,6 +73,41 @@ export function MonCompteAdmin() {
         </Section>
         <button type="submit" className="a-btn" style={{ marginTop: 22 }}>Enregistrer</button>
       </form>
+    </CadreAdmin>
+  )
+}
+
+/* ---------- Paramètres ---------- */
+
+export function ParametresAdmin() {
+  const d = useAdmin()
+  const lignes: [string, string, string, ReactNode, boolean][] = [
+    ['Formules et tarifs', 'Séances, tarifs par périodicité, frais d’inscription et modalités', '/admin/abonnements?onglet=formules', IA.abonnements, peut('paiements', d)],
+    ['Import depuis Notion', 'Reprendre les fiches de suivi, les révisions et les programmes', '/admin/import', IA.documents, peut('fondatrice', d)],
+    ['Comptes et autorisations', 'Comptes administratifs et droits d’accès', '/admin/comptes', IA.comptes, peut('fondatrice', d)],
+  ]
+  return (
+    <CadreAdmin actif="parametres">
+      <EnTeteAdmin titre="Paramètres" />
+      <ul style={{ listStyle: 'none', margin: 0, padding: 0, borderTop: '1px solid var(--sable)', maxWidth: 760 }}>
+        {lignes.filter((l) => l[4]).map(([nom, detail, lien, ic]) => (
+          <li key={nom}>
+            <Link to={lien} className="a-menu-lien">
+              <span className="a-menu-ic">{ic}</span>
+              <span style={{ flex: 1, minWidth: 0 }}>{nom}<span className="discret" style={{ display: 'block', fontSize: 12.5, fontWeight: 400, marginTop: 1 }}>{detail}</span></span>
+              <span style={{ color: 'var(--sable-fonce)', display: 'flex' }}>{IA.fleche}</span>
+            </Link>
+          </li>
+        ))}
+      </ul>
+      <Section titre="Services">
+        <dl className="a-dl" style={{ maxWidth: 760 }}>
+          <dt>Comptes et connexion</dt><dd><Statut fond="#EEE3EA" encre="#6B3F5C">Serveur à configurer</Statut></dd>
+          <dt>Envoi d’e-mails</dt><dd><Statut fond="#E3E6EA" encre="#3F5A6B">Service à connecter</Statut></dd>
+          <dt>Stockage des documents</dt><dd><Statut fond="#EEE3EA" encre="#6B3F5C">Sur cet appareil (démonstration)</Statut></dd>
+        </dl>
+        <p className="discret" style={{ fontSize: 12.5, margin: '8px 0 0', maxWidth: 760 }}>Aucun service payant n’est souscrit. La mise en service se fera avec l’accord de la fondatrice.</p>
+      </Section>
     </CadreAdmin>
   )
 }
