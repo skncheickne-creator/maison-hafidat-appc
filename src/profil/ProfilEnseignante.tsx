@@ -64,7 +64,7 @@ export function ProfilEnseignantePage() {
         </ul>
       </Rubrique>
 
-      <p style={{ marginTop: 34, textAlign: 'center' }}><Link to="/" style={{ fontSize: 13.5, color: 'var(--discret)' }}>Se déconnecter</Link></p>
+      <p style={{ marginTop: 34, textAlign: 'center' }}><Link to="/?deconnexion=1" style={{ fontSize: 13.5, color: 'var(--discret)' }}>Se déconnecter</Link></p>
     </div>
   )
 }

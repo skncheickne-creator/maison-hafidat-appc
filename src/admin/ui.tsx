@@ -126,7 +126,7 @@ export default function CadreAdmin({ actif, children }: { actif: string; childre
           <p style={{ margin: 0, fontWeight: 700 }}>{compte.role === 'fondatrice' ? 'Fondatrice' : `${compte.prenom} ${compte.nom}`}</p>
           <p style={{ margin: '2px 0 8px', color: '#A88E78' }}>{compte.role === 'fondatrice' ? compte.email : 'Administratrice'}</p>
           {compte.role !== 'fondatrice' && <button type="button" onClick={() => maj(() => ({ session: 'fondatrice' }))} style={{ display: 'block', margin: '0 0 6px', padding: 0, border: 0, background: 'none', color: '#E6D2BA', font: '12px var(--texte)', textDecoration: 'underline', cursor: 'pointer' }}>Revenir au compte fondatrice (démo)</button>}
-          <Link to="/" style={{ color: '#C9AE93', fontSize: 12 }}>Se déconnecter</Link>
+          <Link to="/?deconnexion=1" style={{ color: '#C9AE93', fontSize: 12 }}>Se déconnecter</Link>
         </div>
       </aside>
 

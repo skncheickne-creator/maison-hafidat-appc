@@ -29,7 +29,7 @@ export default function MenuAdmin() {
         </section>
       ))}
       <p style={{ marginTop: 32, textAlign: 'center' }}>
-        <Link to="/" style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: 13.5, color: 'var(--discret)' }}>{IA.deconnexion}Se déconnecter</Link>
+        <Link to="/?deconnexion=1" style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: 13.5, color: 'var(--discret)' }}>{IA.deconnexion}Se déconnecter</Link>
       </p>
     </CadreAdmin>
   )

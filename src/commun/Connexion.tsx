@@ -1,10 +1,11 @@
 // Page de connexion : photo des arcades et logo bordeaux, versets en carrousel, formulaire, installation.
-// Démonstration : l'adresse saisie oriente vers l'espace correspondant (« admin… » → administration,
-// « enseignante… » ou « moualima… » → espace enseignante, autre → espace élève).
+// Connexion réelle par Supabase Auth : le rôle du compte (table « comptes ») ouvre l'espace élève, enseignante
+// ou administration. Sans projet Supabase configuré (développement local), l'ancien accès de démonstration reste affiché.
 
 import { useEffect, useState } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { authConfiguree, messageErreur, PAGE_MOT_DE_PASSE, supabase } from '../auth/client'
+import { espaceDe, seConnecter, seDeconnecter, useSession } from '../auth/session'
 import { versets } from '../donnees/demo'
 import { FeuilleInstallation, useInstallation } from './Installer'
 
@@ -23,7 +24,15 @@ export default function Connexion() {
   const naviguer = useNavigate()
   const [email, setEmail] = useState('')
   const [voir, setVoir] = useState(false)
-  const [params] = useSearchParams()
+  const [params, setParams] = useSearchParams()
+  const [mdp, setMdp] = useState('')
+  const [connexion, setConnexion] = useState<{ envoi: boolean; erreur?: string }>({ envoi: false })
+  const { pret, session, compte } = useSession()
+  const sortie = params.get('deconnexion') === '1'
+  useEffect(() => {
+    if (sortie) { void seDeconnecter().then(() => setParams({}, { replace: true })); return }
+    if (pret && session && compte && compte.statut !== 'suspendu') naviguer(espaceDe(compte.role), { replace: true })
+  }, [sortie, pret, session, compte, naviguer, setParams])
   const [oubli, setOubli] = useState(params.get('oubli') === '1')
   const [lien, setLien] = useState<{ etat: 'repos' | 'envoi' | 'envoye' | 'erreur'; texte?: string }>({ etat: 'repos' })
   const [feuille, setFeuille] = useState(false)
@@ -47,8 +56,16 @@ export default function Connexion() {
     setLien(error && (error.status === 429 || /rate|fetch|network/i.test(error.message)) ? { etat: 'erreur', texte: messageErreur(error) } : { etat: 'envoye' })
   }
 
-  const connecter = () => {
+  const connecter = async () => {
     const e = email.trim().toLowerCase()
+    if (authConfiguree) {
+      if (!e || !mdp) { setConnexion({ envoi: false, erreur: 'Saisissez votre adresse e-mail et votre mot de passe.' }); return }
+      setConnexion({ envoi: true })
+      const r = await seConnecter(e, mdp)
+      if (r.ok) naviguer(r.espace, { replace: true })
+      else setConnexion({ envoi: false, erreur: r.message })
+      return
+    }
     naviguer(e.startsWith('admin') ? '/admin' : /^(enseignante|moualima)/.test(e) ? '/enseignante' : '/eleve')
   }
 
@@ -79,7 +96,7 @@ export default function Connexion() {
 
           <label htmlFor="cnx-mdp" style={{ ...libelle, marginTop: 14 }}><span style={{ color: 'var(--encre)', display: 'flex' }}>{IcCadenas}</span>Mot de passe</label>
           <div style={{ position: 'relative' }}>
-            <input id="cnx-mdp" type={voir ? 'text' : 'password'} autoComplete="current-password" placeholder="••••••••" style={{ ...champ, paddingRight: 50 }} />
+            <input id="cnx-mdp" type={voir ? 'text' : 'password'} autoComplete="current-password" placeholder="••••••••" value={mdp} onChange={(e) => setMdp(e.target.value)} style={{ ...champ, paddingRight: 50 }} />
             <button type="button" onClick={() => setVoir(!voir)} aria-label={voir ? 'Masquer le mot de passe' : 'Afficher le mot de passe'} aria-pressed={voir}
               style={{ position: 'absolute', right: 4, top: 0, width: 44, height: 44, border: 0, background: 'none', color: 'var(--encre)', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer' }}>
               {voir ? IcOeilBarre : IcOeil}
@@ -93,7 +110,7 @@ export default function Connexion() {
           {oubli && authConfiguree && (
             <div role="status" style={{ margin: '8px 0 0', padding: '12px 14px', border: '1px solid #E2CFBC', borderRadius: 9, background: 'rgba(255,255,255,.4)', fontSize: 13.5, lineHeight: 1.55, color: 'var(--encre)' }}>
               {lien.etat === 'envoye' ? (
-                <p style={{ margin: 0 }}>Si un compte existe pour <strong>{email.trim().toLowerCase()}</strong>, un e-mail vient de partir avec un lien pour choisir un nouveau mot de passe. Il est valable une heure. Pensez à regarder dans les courriers indésirables.</p>
+                <p style={{ margin: 0 }}>Si un compte existe pour <strong>{email.trim().toLowerCase()}</strong>, un e-mail vient de partir avec un lien pour choisir un nouveau mot de passe. Il n’est valable que peu de temps. Pensez à regarder dans les courriers indésirables.</p>
               ) : (
                 <>
                   <p style={{ margin: 0 }}>Saisissez votre adresse e-mail ci-dessus : nous vous enverrons un lien pour choisir un nouveau mot de passe.</p>
@@ -104,7 +121,8 @@ export default function Connexion() {
             </div>
           )}
 
-          <button type="submit" style={{ marginTop: 16, height: 46, border: 0, borderRadius: 7, background: '#771E2D', color: CREME, font: '600 16.5px var(--texte)', cursor: 'pointer', boxShadow: '0 2px 0 rgba(0,0,0,.04)' }}>Se connecter</button>
+          {connexion.erreur && <p role="alert" style={{ margin: '12px 0 0', fontSize: 14, lineHeight: 1.5, color: '#8B1E2D' }}>{connexion.erreur}</p>}
+          <button type="submit" disabled={connexion.envoi} style={{ opacity: connexion.envoi ? 0.7 : 1, marginTop: 16, height: 46, border: 0, borderRadius: 7, background: '#771E2D', color: CREME, font: '600 16.5px var(--texte)', cursor: 'pointer', boxShadow: '0 2px 0 rgba(0,0,0,.04)' }}>{connexion.envoi ? 'Connexion…' : 'Se connecter'}</button>
         </form>
 
         <p style={{ display: 'flex', alignItems: 'center', gap: 14, margin: '18px 0 0', fontSize: 12.5, color: 'var(--encre)' }}>
@@ -119,14 +137,14 @@ export default function Connexion() {
             <span style={{ display: 'flex' }}>{IcExterne}</span>
           </button>
         )}
-        <div style={{ marginTop: 18, borderTop: '1px solid #E3D2C1', paddingTop: 14, textAlign: 'center' }}>
+        {!authConfiguree && <div style={{ marginTop: 18, borderTop: '1px solid #E3D2C1', paddingTop: 14, textAlign: 'center' }}>
           <p style={{ margin: '0 0 10px', fontSize: 10.5, letterSpacing: '.14em', textTransform: 'uppercase', color: '#7A6A5E' }}>Démonstration · données fictives</p>
           <div style={{ display: 'flex', gap: 6, justifyContent: 'center' }}>
             {([['/eleve', 'Élève'], ['/enseignante', 'Enseignante'], ['/admin', 'Administration']] as const).map(([lien, nom]) => (
               <Link key={lien} to={lien} style={{ height: 34, padding: '0 10px', display: 'inline-flex', alignItems: 'center', border: '1px solid var(--bordeaux)', borderRadius: 7, color: 'var(--bordeaux)', fontSize: 12.5, fontWeight: 600, textDecoration: 'none', whiteSpace: 'nowrap' }}>{nom}</Link>
             ))}
           </div>
-        </div>
+        </div>}
       </main>
 
       <img src="/images/connexion-drape.webp" alt="" aria-hidden="true" width={941} height={161}

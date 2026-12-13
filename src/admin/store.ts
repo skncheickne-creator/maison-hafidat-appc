@@ -2,6 +2,7 @@
 // En production, chaque table vivra côté serveur (Supabase) et les autorisations seront vérifiées par les règles
 // d'accès de la base : le masquage des boutons ici n'est qu'un confort d'affichage.
 
+import { authConfiguree } from '../auth/client'
 import { useSyncExternalStore } from 'react'
 import { CALENDRIER, majAbonnement, majProfil, lireProfils, type Formule, type TypeEvenement } from '../profil/store'
 import { lireEquipe } from '../profil/equipe'
@@ -24,7 +25,7 @@ export const COULEURS_INVITATION: Record<EtatInvitation, { fond: string; encre: 
   'a-envoyer': { fond: '#EFE0C6', encre: '#6B4A1F' }, 'en-file': { fond: '#E3E6EA', encre: '#3F5A6B' }, envoyee: { fond: '#EEE3EA', encre: '#6B3F5C' }, acceptee: { fond: '#E1E7D3', encre: '#3F4A26' },
 }
 /** Aucun service d'envoi n'est encore relié : les invitations restent en file d'attente. */
-export const SERVICE_INVITATIONS_ACTIF = false
+export const SERVICE_INVITATIONS_ACTIF = authConfiguree
 export interface Signalement {
   id: string; enseignante: string; eleve?: string; categorie: string; urgence: 'normale' | 'importante' | 'urgente'
   description: string; date: string; statut: 'nouveau' | 'en-cours' | 'resolu'; reponse?: string; traitePar?: string

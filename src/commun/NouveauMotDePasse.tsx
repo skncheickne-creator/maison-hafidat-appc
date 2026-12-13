@@ -48,6 +48,7 @@ export default function NouveauMotDePasse() {
     const sb = supabase()
     const { error } = await sb.auth.updateUser({ password: mdp })
     if (error) { setErreur(messageErreur(error)); setEnvoi(false); return }
+    await sb.rpc('activer_mon_compte') // passe le compte de « invité » à « actif » (sans effet s'il l'est déjà)
     await sb.auth.signOut()
     setEtat('termine')
   }

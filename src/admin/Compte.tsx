@@ -1,7 +1,9 @@
 // Compte utilisateur d'une élève ou d'une enseignante : statut, invitation, suspension ; étapes d'inscription ;
 // page de création du mot de passe (démonstration).
 
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
+import { authConfiguree } from '../auth/client'
+import { actionCompte, useComptes } from '../auth/session'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { useEquipe } from '../profil/equipe'
 import { useProfils } from '../profil/store'
@@ -10,7 +12,72 @@ import {
 } from './store'
 import { Note, Section, Statut, dateFr } from './ui'
 
-export function BlocCompte({ type, id }: { type: 'eleve' | 'enseignante'; id: string }) {
+export function BlocCompte(p: { type: 'eleve' | 'enseignante'; id: string }) {
+  return authConfiguree ? <BlocCompteReel {...p} /> : <BlocCompteDemo {...p} />
+}
+
+/** Invitation réelle : la fonction serveur « inviter » crée le compte et Supabase envoie l'e-mail par Brevo. */
+export async function inviterPourDe(type: 'eleve' | 'enseignante', id: string, email: string, prenom?: string, nom?: string, renvoi = false) {
+  const r = await actionCompte({ action: 'inviter', email, role: type, prenom, nom, dossier: id })
+  if (r.ok) envoyerInvitation(type, id, renvoi)
+  return r
+}
+
+function BlocCompteReel({ type, id }: { type: 'eleve' | 'enseignante'; id: string }) {
+  const d = useAdmin()
+  const { eleves } = useProfils()
+  const { enseignantes } = useEquipe()
+  const comptes = useComptes()
+  const [message, setMessage] = useState<{ ton: 'ok' | 'alerte'; texte: string } | null>(null)
+  const [occupe, setOccupe] = useState(false)
+  const dos = type === 'eleve' ? d.eleves[id] : d.enseignantes[id]
+  const reel = dos?.email ? comptes[dos.email.trim().toLowerCase()] : undefined
+  const invEtat = dos?.invitation.etat
+  useEffect(() => { if (reel?.statut === 'actif' && invEtat && invEtat !== 'acceptee') activerCompteDemo(type, id) }, [reel?.statut, invEtat, type, id])
+  if (!dos) return null
+  const p = type === 'eleve' ? eleves[id] : enseignantes[id]
+  const nom = `${p?.prenom ?? ''} ${p?.nom ?? ''}`.trim()
+  const flash = (ton: 'ok' | 'alerte', texte: string) => { setMessage({ ton, texte }); if (ton === 'ok') window.setTimeout(() => setMessage(null), 6000) }
+  const lancer = async (f: () => Promise<{ ok: boolean; message?: string }>, succes: string) => {
+    setOccupe(true); const r = await f(); setOccupe(false)
+    flash(r.ok ? 'ok' : 'alerte', r.ok ? (r.message ?? succes) : (r.message ?? 'Action impossible.'))
+  }
+  const inviter = () => {
+    if (!dos.email) return flash('alerte', 'Ajoutez d’abord une adresse e-mail : elle sert d’identifiant.')
+    void lancer(() => inviterPourDe(type, id, dos.email, p?.prenom, p?.nom, !!reel), `Invitation envoyée à ${dos.email}.`)
+  }
+  const statut = (s: 'suspendre' | 'reactiver') => lancer(async () => {
+    const r = await actionCompte({ action: s, email: dos.email })
+    if (r.ok) {
+      const statut = s === 'suspendre' ? 'suspendue' : 'active'
+      const action = `Accès de ${nom} ${s === 'suspendre' ? 'suspendu' : 'réactivé'}`
+      if (type === 'eleve') majDossierEleve(id, { statut }, action); else majDossierEnseignante(id, { statut }, action)
+    }
+    return r
+  }, s === 'suspendre' ? 'Accès suspendu : la personne ne peut plus se connecter. Ses données sont conservées.' : 'Accès réactivé.')
+  const libelle = !reel ? 'Invitation à envoyer' : reel.statut === 'actif' ? 'Compte activé' : reel.statut === 'suspendu' ? 'Accès suspendu' : 'Invitation envoyée'
+  const c = !reel ? COULEURS_INVITATION['a-envoyer'] : reel.statut === 'actif' ? COULEURS_INVITATION.acceptee : reel.statut === 'suspendu' ? { fond: '#F2D9D3', encre: '#8A2A22' } : COULEURS_INVITATION.envoyee
+  const date = reel ? (reel.statut === 'actif' ? reel.active_le : reel.invite_le) : null
+  return (
+    <Section titre="Compte et accès">
+      <dl className="a-dl">
+        <dt>Identifiant</dt><dd>{dos.email || <span style={{ color: '#8A2A22' }}>Adresse e-mail manquante</span>}</dd>
+        <dt>Statut du compte</dt><dd><Statut {...c}>{libelle}</Statut>{date && <span className="discret" style={{ fontSize: 12.5, marginLeft: 8 }}>{dateFr(date.slice(0, 10))}</span>}</dd>
+        <dt>Mot de passe</dt><dd>{reel?.statut === 'actif' ? 'Créé par la personne elle-même' : 'Créé par la personne grâce au lien d’invitation'}</dd>
+      </dl>
+      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginTop: 12 }}>
+        {(!reel || reel.statut === 'invite') && <button type="button" className="a-btn-contour a-petit" disabled={occupe} onClick={inviter}>{occupe ? 'Envoi…' : reel ? 'Renvoyer l’invitation' : 'Envoyer l’invitation'}</button>}
+        {reel && (reel.statut === 'suspendu'
+          ? <button type="button" className="a-btn a-petit" disabled={occupe} onClick={() => statut('reactiver')}>Réactiver l’accès</button>
+          : <button type="button" className="a-btn-discret a-petit" disabled={occupe} style={{ color: '#8A2A22' }} onClick={() => statut('suspendre')}>Suspendre l’accès</button>)}
+      </div>
+      {message && <Note ton={message.ton}>{message.texte}</Note>}
+      {reel?.statut === 'invite' && <p className="discret" style={{ fontSize: 12, margin: '8px 0 0' }}>Le lien d’invitation est valable 24 heures. Passé ce délai, renvoyez l’invitation.</p>}
+    </Section>
+  )
+}
+
+function BlocCompteDemo({ type, id }: { type: 'eleve' | 'enseignante'; id: string }) {
   const d = useAdmin()
   const { eleves } = useProfils()
   const { enseignantes } = useEquipe()
@@ -54,7 +121,7 @@ export function BlocCompte({ type, id }: { type: 'eleve' | 'enseignante'; id: st
 export function EtapesInscription({ id }: { id: string }) {
   const d = useAdmin()
   const { documents } = useEquipe()
-  useProfils()
+  const { eleves } = useProfils()
   const [creneaux, setCreneaux] = useState(d.eleves[id]?.creneaux ?? '')
   const etapes = etapesInscription(id, d, documents)
   const faites = etapes.filter((e) => e.fait).length
@@ -81,7 +148,7 @@ export function EtapesInscription({ id }: { id: string }) {
               ) : <span className="discret" style={{ display: 'block', fontSize: 13 }}>{e.detail}</span>}
             </span>
             {!e.fait && lien[e.cle] && <Link to={lien[e.cle]!} style={{ fontSize: 13, color: 'var(--bordeaux)', whiteSpace: 'nowrap' }}>{e.cle === 'paiement' ? 'Enregistrer' : 'Déposer'}</Link>}
-            {!e.fait && e.cle === 'invitation' && d.eleves[id]?.invitation.etat === 'a-envoyer' && <button type="button" onClick={() => envoyerInvitation('eleve', id)} style={{ border: 0, background: 'none', padding: 0, fontSize: 13, color: 'var(--bordeaux)', cursor: 'pointer', whiteSpace: 'nowrap', textDecoration: 'underline' }}>Envoyer</button>}
+            {!e.fait && e.cle === 'invitation' && d.eleves[id]?.invitation.etat === 'a-envoyer' && <button type="button" onClick={() => { const e = d.eleves[id]; if (!authConfiguree) envoyerInvitation('eleve', id); else if (e?.email) void inviterPourDe('eleve', id, e.email, eleves[id]?.prenom, eleves[id]?.nom) }} style={{ border: 0, background: 'none', padding: 0, fontSize: 13, color: 'var(--bordeaux)', cursor: 'pointer', whiteSpace: 'nowrap', textDecoration: 'underline' }}>Envoyer</button>}
           </li>
         ))}
       </ol>

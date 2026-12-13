@@ -8,6 +8,7 @@ import Barre from './commun/Barre'
 import Connexion from './commun/Connexion'
 import NouveauMotDePasse from './commun/NouveauMotDePasse'
 import { redirigerLienRecu } from './auth/client'
+import Garde from './auth/Garde'
 import { Bulle, Calendrier, Etagere, Groupe, Livre, Maison, Personne, Soleil } from './commun/Icones'
 import Accueil from './eleve/Accueil'
 import Suivi from './eleve/Suivi'
@@ -33,7 +34,6 @@ import { AnnoncesAdmin, AvertissementsAdmin, NouvelAvertissement, NouvelleAnnonc
 import { AutomatisationsAdmin, CalendrierAdmin, ComptesAdmin, EditeurAutomatisation, JournalAdmin } from './admin/Reglages'
 import { conversationsAdmin } from './admin/conversations'
 import { GuideAdmin, MonCompteAdmin, NotificationsAdmin, ParametresAdmin, ProcedureAdmin, SignalementsAdmin } from './admin/Equipe'
-import { PageActivation } from './admin/Compte'
 import ImportNotion from './admin/ImportNotion'
 import { GuideEleve, GuideEnseignante, PageSignaler } from './profil/Guides'
 import { ModifierProfilEnseignante, PageCalendrierEnseignante, PageContratEnseignante, PageMotDePasseEnseignante, PageNotificationsEnseignante, PageReglementEnseignante, ProfilEnseignantePage } from './profil/ProfilEnseignante'
@@ -106,6 +106,7 @@ createRoot(document.getElementById('root')!).render(
       <Routes>
         <Route path="/" element={<Connexion />} />
         <Route path="/nouveau-mot-de-passe" element={<NouveauMotDePasse />} />
+        <Route element={<Garde />}>
         <Route path="/eleve" element={<EspaceEleve />}>
           <Route index element={<Accueil />} />
           <Route path="coran" element={<MonCoran />} />
@@ -186,12 +187,12 @@ createRoot(document.getElementById('root')!).render(
         <Route path="/admin/signalements" element={<SignalementsAdmin />} />
         <Route path="/admin/guide" element={<GuideAdmin />} />
         <Route path="/admin/guide/:id" element={<ProcedureAdmin />} />
-        <Route path="/activer" element={<PageActivation />} />
         <Route path="/admin/import" element={<ImportNotion />} />
         <Route path="/admin/contenus" element={<ListeContenus />} />
         <Route path="/admin/abonnements" element={<Abonnements />} />
         <Route path="/admin/documents" element={<DocumentsEquipe />} />
         <Route path="/admin/contenus/:id" element={<FormulaireContenu />} />
+        </Route>
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
     </BrowserRouter>

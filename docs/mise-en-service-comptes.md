@@ -46,3 +46,13 @@ Aucun service ne sera souscrit sans votre accord.
 - Activation : renseigner `VITE_SUPABASE_URL` et `VITE_SUPABASE_PUBLISHABLE_KEY` (clé publique uniquement) au moment de la compilation.
   Sans ces valeurs, l'application garde le comportement de démonstration.
 - Modèles Supabase : garder `{{ .ConfirmationURL }}` comme lien dans « Reset password » et « Invite user ».
+
+## Comptes réels (branché)
+
+- Connexion réelle (`signInWithPassword`) ; le rôle lu dans la table `comptes` ouvre l'espace. Les espaces sont protégés
+  (`src/auth/Garde.tsx`) : l'administration peut tout ouvrir, une élève ou une enseignante seulement son espace.
+- Le bloc « Compte et accès » d'un dossier appelle la fonction serveur `inviter` (`supabase/functions/inviter`) :
+  invitation, renvoi, suspension, réactivation. La clé secrète reste dans Supabase.
+- Base : `supabase/migrations/001_comptes.sql` (table `comptes`, règles RLS, `activer_mon_compte`, `id_utilisateur`).
+- Le premier compte administrateur est créé à la main (invitation depuis le tableau de bord, puis une ligne dans `comptes`).
+- Le contenu des espaces (dossiers, suivis, messages…) reste pour l'instant enregistré sur l'appareil : migration à venir.
