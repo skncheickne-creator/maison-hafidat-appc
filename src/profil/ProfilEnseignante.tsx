@@ -12,7 +12,7 @@ import { aujourdhuiIso, dateCourte } from '../programme/moteur'
 import { enregistrerFichier, proportionsImage, tailleLisible, useUrl } from '../ressources/fichiers'
 import { useCalendrierPour } from '../admin/store'
 import { documentsPour, majEnseignante, majNotificationsEquipe, useEquipe, type DocumentPro, type ProfilEnseignante, type TypeDocument } from './equipe'
-import { EnTete, Ic, Interrupteur, Ligne, PageCalendrier, PageMotDePasse, Rubrique, boutonContour, boutonRect, champ } from './Profil'
+import { EnTete, Ic, Interrupteur, Ligne, PageCalendrier, PageMotDePasse, Rubrique, boutonContour, boutonRect } from './Profil'
 
 const LecteurPdf = lazy(() => import('../ressources/LecteurPdf'))
 const MOI = 'amina'
@@ -20,7 +20,6 @@ const BASE = '/enseignante/profil'
 const titreRubrique = { fontFamily: 'var(--titre)', fontWeight: 600, fontSize: 22, lineHeight: 1.15, margin: 0, color: 'var(--encre)' } as const
 const t = { width: 21, height: 21, viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', strokeWidth: 1.5, strokeLinecap: 'round' as const, strokeLinejoin: 'round' as const, 'aria-hidden': true }
 const IcRegle = <svg {...t}><path d="M6 4h12v16H6z" /><path d="M9 8h6M9 11.5h6M9 15h4" /></svg>
-const IcCrayon = <svg {...t}><path d="M4 20h4L19 9l-4-4L4 16v4zM13.5 6.5l4 4" /></svg>
 
 function useContacterDirection() {
   const naviguer = useNavigate()
@@ -57,7 +56,6 @@ export function ProfilEnseignantePage() {
       <Rubrique titre="Mes paramètres">
         <ul style={{ listStyle: 'none', margin: 0, padding: 0 }}>
           <Ligne vers={`${BASE}/notifications`} icone={Ic.cloche} titre="Notifications" />
-          <Ligne vers={`${BASE}/modifier`} icone={IcCrayon} titre="Modifier mon profil" />
           <Ligne vers={`${BASE}/mot-de-passe`} icone={Ic.cadenas} titre="Modifier mon mot de passe" />
           <Ligne onClick={contacter} icone={Ic.message} titre="Contacter la direction" />
         </ul>
@@ -111,15 +109,9 @@ export function ModifierProfilEnseignante() {
         </div>
       </section>
 
-      <section style={{ marginTop: 32, display: 'flex', flexDirection: 'column', gap: 14 }}>
-        <h2 style={titreRubrique}>Mes informations</h2>
-        <label className="champ">Téléphone<input type="tel" value={p.telephone} maxLength={30} onChange={(e) => setP({ ...p, telephone: e.target.value })} /></label>
-        <label className="champ">Ville<input value={p.ville} maxLength={60} onChange={(e) => setP({ ...p, ville: e.target.value })} /></label>
-        <label className="champ">Courte présentation<textarea rows={3} value={p.presentation} maxLength={300} onChange={(e) => setP({ ...p, presentation: e.target.value })} style={{ ...champ, resize: 'vertical' }} /></label>
-      </section>
 
       <button type="button" style={{ ...boutonRect, width: '100%', height: 48, marginTop: 28 }}
-        onClick={() => { majEnseignante(MOI, { avatar: p.avatar, photo: p.photo, telephone: p.telephone, ville: p.ville, presentation: p.presentation }); naviguer(BASE) }}>Enregistrer</button>
+        onClick={() => { majEnseignante(MOI, { avatar: p.avatar, photo: p.photo }); naviguer(BASE) }}>Enregistrer</button>
     </div>
   )
 }
