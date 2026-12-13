@@ -1,15 +1,16 @@
 // Espace personnel de l'élève : profil, abonnement (consultation), vie à l'institut, paramètres.
 
-import { lazy, Suspense, useEffect, useState } from 'react'
+import { lazy, Suspense, useEffect, useRef, useState } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import AvatarFemme, { avatars } from '../commun/AvatarFemme'
+import AvatarPerso, { preparerPhoto } from '../commun/AvatarPerso'
 import { Retour } from '../commun/Icones'
 import { useMessagerie } from '../commun/messagerieStore'
 import { annuaireEleve, contactsDeDepartEleve } from '../donnees/annuaire'
 import { conversationsEleve } from '../donnees/messagerie'
 import { aujourdhuiIso, dateCourte, MOIS } from '../programme/moteur'
-import { tailleLisible } from '../ressources/fichiers'
-import { CALENDRIER, DOCUMENTS, TYPES_EVENEMENT, majNotifications, majProfil, useProfils, vueBinome, type Champ, type CleAvatar, type ProfilEleve } from './store'
+import { enregistrerFichier, supprimerFichier, tailleLisible } from '../ressources/fichiers'
+import { CALENDRIER, DOCUMENTS, TYPES_EVENEMENT, majNotifications, majProfil, useProfils, vueBinome, VISIBILITES, type Champ, type CleAvatar, type ProfilEleve, type Visibilite } from './store'
 
 const LecteurPdf = lazy(() => import('../ressources/LecteurPdf'))
 const MOI = 'maryam'
@@ -77,7 +78,7 @@ export function Profil() {
   return (
     <div className="ecran">
       <header style={{ display: 'flex', alignItems: 'center', gap: 16 }}>
-        <AvatarFemme style={avatars[moi.avatar]} taille={72} label={`Avatar de ${moi.prenom}`} />
+        <AvatarPerso p={moi} taille={72} />
         <div style={{ minWidth: 0 }}>
           <h1 className="titre-page" style={{ fontSize: 30 }}>{moi.prenom} {moi.nom}</h1>
           <p className="discret" style={{ margin: '3px 0 0', fontSize: 13.5 }}>Élève de {moi.enseignante}</p>
@@ -157,14 +158,57 @@ export function Interrupteur({ actif, onChange, libelle: l }: { actif: boolean; 
 export const champ = { width: '100%', borderRadius: 8, border: '1px solid var(--sable-fonce)', background: 'var(--beige-clair)', padding: '11px 12px', font: '16px/1.45 var(--texte)', color: 'var(--encre)' } as const
 export const FUSEAUX = ['Europe/Paris (UTC+1)', 'Europe/Brussels (UTC+1)', 'Europe/London (UTC+0)', 'Africa/Dakar (UTC+0)', 'Africa/Casablanca (UTC+1)', 'Africa/Algiers (UTC+1)', 'America/Montreal (UTC−5)', 'Asia/Dubai (UTC+4)']
 
+const IcVisibilite = ({ prive }: { prive: boolean }) => (
+  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    {prive ? <><rect x="5" y="11" width="14" height="9" rx="2" /><path d="M8 11V8a4 4 0 0 1 8 0v3" /></> : <><path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z" /><circle cx="12" cy="12" r="2.6" /></>}
+  </svg>
+)
+
+function ChoixVisibilite({ valeur, libelle: l, onChange }: { valeur: Visibilite; libelle: string; onChange: (v: Visibilite) => void }) {
+  return (
+    <span style={{ position: 'relative', display: 'inline-flex', alignItems: 'center', gap: 5, padding: '6px 0', fontSize: 12.5, color: valeur === 'prive' ? 'var(--discret)' : 'var(--bordeaux)', flexShrink: 0 }}>
+      <IcVisibilite prive={valeur === 'prive'} />
+      <span aria-hidden="true">{VISIBILITES[valeur]}</span>
+      <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg>
+      <select aria-label={`Visibilité : ${l}`} value={valeur} onChange={(e) => onChange(e.target.value as Visibilite)}
+        style={{ position: 'absolute', inset: 0, width: '100%', opacity: 0, cursor: 'pointer', font: '16px var(--texte)' }}>
+        {(Object.keys(VISIBILITES) as Visibilite[]).map((v) => <option key={v} value={v}>{VISIBILITES[v]}</option>)}
+      </select>
+    </span>
+  )
+}
+
 export function ModifierProfil() {
   const { eleves } = useProfils()
   const [params] = useSearchParams()
   const naviguer = useNavigate()
   const moi = eleves[MOI]
   const [p, setP] = useState<ProfilEleve>(moi)
+  const [photo, setPhoto] = useState<string | undefined>(moi.photo) // photo disponible, même si un avatar est choisi
+  const [erreur, setErreur] = useState<string | null>(null)
+  const importees = useRef<string[]>([])
+  const fichier = useRef<HTMLInputElement>(null)
   useEffect(() => { if (params.get('section') === 'avatar') document.getElementById('avatar')?.scrollIntoView({ block: 'start' }) }, [params])
-  const champs: [Champ, string][] = [['ville', 'Lieu de résidence'], ['fuseau', 'Fuseau horaire'], ['disponibilites', 'Disponibilités'], ['presentation', 'Courte présentation']]
+  const champs: [Champ, string][] = [['presentation', 'Courte présentation'], ['ville', 'Lieu de résidence'], ['fuseau', 'Fuseau horaire'], ['disponibilites', 'Disponibilités']]
+
+  const importer = async (f: File) => {
+    if (!f.type.startsWith('image/')) return setErreur('Choisis une image.')
+    if (f.size > 15 * 1024 * 1024) return setErreur('La photo dépasse 15 Mo.')
+    try {
+      const ref = await enregistrerFichier(await preparerPhoto(f))
+      importees.current.push(ref)
+      setErreur(null); setPhoto(ref); setP((x) => ({ ...x, photo: ref }))
+    } catch { setErreur('Cette image n’a pas pu être ouverte.') }
+  }
+  const enregistrer = () => {
+    const garder = p.photo
+    // Fichiers qui ne servent plus : ancienne photo remplacée ou supprimée, essais non retenus.
+    ;[moi.photo, ...importees.current].forEach((r) => { if (r && r !== garder) supprimerFichier(r) })
+    majProfil(MOI, { avatar: p.avatar, photo: garder, ville: p.ville, fuseau: p.fuseau, disponibilites: p.disponibilites, presentation: p.presentation, visibilite: p.visibilite })
+    naviguer('/eleve/profil')
+  }
+  const rond = (actif: boolean) => ({ border: 0, background: 'none', padding: 3, borderRadius: '50%', boxShadow: actif ? '0 0 0 2px var(--bordeaux)' : 'none', transition: 'box-shadow 160ms' }) as const
+  const lienDiscret = { border: 0, background: 'none', padding: '6px 0', font: '13px var(--texte)', color: 'var(--bordeaux)', cursor: 'pointer' } as const
 
   return (
     <div className="ecran">
@@ -173,42 +217,56 @@ export function ModifierProfil() {
 
       <section id="avatar" style={{ marginTop: 26, scrollMarginTop: 20 }}>
         <h2 style={titreRubrique}>Mon avatar</h2>
-        <div role="radiogroup" aria-label="Avatar" style={{ marginTop: 14, display: 'flex', gap: 16 }}>
+        <div role="radiogroup" aria-label="Avatar" style={{ marginTop: 14, display: 'flex', justifyContent: 'space-between', gap: 6 }}>
+          {photo ? (
+            <button type="button" role="radio" aria-checked={p.photo === photo} aria-label="Ma photo" onClick={() => setP({ ...p, photo })} style={rond(p.photo === photo)}>
+              <AvatarPerso p={{ avatar: p.avatar, photo, prenom: p.prenom }} taille={54} label="" />
+            </button>
+          ) : (
+            <button type="button" aria-label="Importer une photo" onClick={() => fichier.current?.click()} style={{ ...rond(false), padding: 3 }}>
+              <span style={{ width: 54, height: 54, borderRadius: '50%', border: '1px dashed var(--sable-fonce)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--bordeaux)' }}>
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" aria-hidden="true"><path d="M4 8.5h3l1.6-2.5h6.8L17 8.5h3V19H4z" /><circle cx="12" cy="13.2" r="3.3" /></svg>
+              </span>
+            </button>
+          )}
           {(Object.keys(avatars) as CleAvatar[]).map((k) => (
-            <button key={k} type="button" role="radio" aria-checked={p.avatar === k} aria-label={`Avatar ${k}`} onClick={() => setP({ ...p, avatar: k })}
-              style={{ border: 0, background: 'none', padding: 3, borderRadius: '50%', boxShadow: p.avatar === k ? '0 0 0 2px var(--bordeaux)' : 'none', transition: 'box-shadow 160ms' }}>
-              <AvatarFemme style={avatars[k]} taille={60} label="" />
+            <button key={k} type="button" role="radio" aria-checked={!p.photo && p.avatar === k} aria-label={`Avatar ${k}`} onClick={() => setP({ ...p, avatar: k, photo: undefined })} style={rond(!p.photo && p.avatar === k)}>
+              <AvatarFemme style={avatars[k]} taille={54} label="" />
             </button>
           ))}
         </div>
+        <div style={{ marginTop: 6, display: 'flex', gap: 16 }}>
+          <button type="button" style={lienDiscret} onClick={() => fichier.current?.click()}>{photo ? 'Changer la photo' : 'Importer une photo'}</button>
+          {photo && <button type="button" style={{ ...lienDiscret, color: 'var(--discret)' }} onClick={() => { setPhoto(undefined); setP({ ...p, photo: undefined }) }}>Supprimer la photo</button>}
+        </div>
+        <input ref={fichier} type="file" accept="image/*" hidden onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) importer(f) }} />
+        {erreur && <p role="alert" style={{ margin: '4px 0 0', fontSize: 13, color: '#B3261E' }}>{erreur}</p>}
       </section>
 
-      <section style={{ marginTop: 32 }}>
-        <h2 style={titreRubrique}>Ce que je partage avec mon binôme</h2>
-        <p className="discret" style={{ margin: '4px 0 0', fontSize: 13 }}>Ton binôme ne voit que les informations que tu choisis de partager.</p>
-        <div style={{ marginTop: 14, display: 'flex', flexDirection: 'column', gap: 18 }}>
+      <section style={{ marginTop: 30 }}>
+        <h2 style={titreRubrique}>À propos de moi</h2>
+        <div style={{ marginTop: 12, display: 'flex', flexDirection: 'column', gap: 16 }}>
           {champs.map(([c, l]) => (
             <div key={c}>
               <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10 }}>
                 <label htmlFor={'champ-' + c} style={{ fontSize: 14, fontWeight: 700 }}>{l}</label>
-                <span style={{ display: 'flex', alignItems: 'center', gap: 4, fontSize: 12.5, color: 'var(--discret)' }}>{p.partage[c] ? 'Partagé' : 'Privé'}
-                  <Interrupteur actif={p.partage[c]} libelle={`Partager : ${l}`} onChange={(v) => setP({ ...p, partage: { ...p.partage, [c]: v } })} /></span>
+                <ChoixVisibilite valeur={p.visibilite[c]} libelle={l} onChange={(v) => setP({ ...p, visibilite: { ...p.visibilite, [c]: v } })} />
               </div>
               {c === 'fuseau' ? (
-                <select id={'champ-' + c} value={p.fuseau} onChange={(e) => setP({ ...p, fuseau: e.target.value })} style={{ ...champ, marginTop: 6 }}>
-                  {[...new Set([p.fuseau, ...FUSEAUX])].map((f) => <option key={f}>{f}</option>)}
+                <select id={'champ-' + c} value={p.fuseau} onChange={(e) => setP({ ...p, fuseau: e.target.value })} style={{ ...champ, marginTop: 4 }}>
+                  {[...new Set([p.fuseau, ...FUSEAUX])].filter(Boolean).map((f) => <option key={f}>{f}</option>)}
                 </select>
               ) : c === 'presentation' || c === 'disponibilites' ? (
-                <textarea id={'champ-' + c} rows={c === 'presentation' ? 3 : 2} maxLength={280} value={p[c]} onChange={(e) => setP({ ...p, [c]: e.target.value })} style={{ ...champ, marginTop: 6, resize: 'vertical' }} />
+                <textarea id={'champ-' + c} rows={c === 'presentation' ? 3 : 2} maxLength={280} value={p[c]} onChange={(e) => setP({ ...p, [c]: e.target.value })} style={{ ...champ, marginTop: 4, resize: 'vertical' }} />
               ) : (
-                <input id={'champ-' + c} value={p[c]} maxLength={60} onChange={(e) => setP({ ...p, [c]: e.target.value })} style={{ ...champ, marginTop: 6 }} />
+                <input id={'champ-' + c} value={p[c]} maxLength={60} onChange={(e) => setP({ ...p, [c]: e.target.value })} style={{ ...champ, marginTop: 4 }} />
               )}
             </div>
           ))}
         </div>
       </section>
 
-      <button type="button" style={{ ...boutonRect, width: '100%', height: 48, marginTop: 28 }} onClick={() => { majProfil(MOI, { avatar: p.avatar, ville: p.ville, fuseau: p.fuseau, disponibilites: p.disponibilites, presentation: p.presentation, partage: p.partage }); naviguer('/eleve/profil') }}>Enregistrer</button>
+      <button type="button" style={{ ...boutonRect, width: '100%', height: 48, marginTop: 28 }} onClick={enregistrer}>Enregistrer</button>
     </div>
   )
 }

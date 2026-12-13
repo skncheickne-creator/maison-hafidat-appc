@@ -4,6 +4,7 @@
 import { lazy, Suspense, useEffect, useRef, useState } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import AvatarFemme, { avatars } from '../commun/AvatarFemme'
+import AvatarPerso from '../commun/AvatarPerso'
 import { useMessagerie } from '../commun/messagerieStore'
 import { annuaireEquipe, contactsDeDepart } from '../donnees/annuaire'
 import { conversationsEnseignante } from '../donnees/messagerie'
@@ -20,13 +21,6 @@ const titreRubrique = { fontFamily: 'var(--titre)', fontWeight: 600, fontSize: 2
 const t = { width: 21, height: 21, viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', strokeWidth: 1.5, strokeLinecap: 'round' as const, strokeLinejoin: 'round' as const, 'aria-hidden': true }
 const IcRegle = <svg {...t}><path d="M6 4h12v16H6z" /><path d="M9 8h6M9 11.5h6M9 15h4" /></svg>
 const IcCrayon = <svg {...t}><path d="M4 20h4L19 9l-4-4L4 16v4zM13.5 6.5l4 4" /></svg>
-
-/** Avatar illustré ou photo importée. */
-export function AvatarPerso({ p, taille }: { p: Pick<ProfilEnseignante, 'avatar' | 'photo' | 'prenom'>; taille: number }) {
-  const url = useUrl(p.photo)
-  if (p.photo && url) return <img src={url} alt={`Photo de ${p.prenom}`} width={taille} height={taille} style={{ width: taille, height: taille, borderRadius: '50%', objectFit: 'cover', flexShrink: 0 }} />
-  return <AvatarFemme style={avatars[p.avatar]} taille={taille} label={`Avatar de ${p.prenom}`} />
-}
 
 function useContacterDirection() {
   const naviguer = useNavigate()

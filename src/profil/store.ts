@@ -6,10 +6,14 @@ import { useSyncExternalStore } from 'react'
 
 export type CleAvatar = 'sable' | 'terre' | 'bordeaux' | 'olive'
 export type Champ = 'ville' | 'fuseau' | 'disponibilites' | 'presentation'
+/** Qui peut voir une information : personne d'autre, le binôme, l'enseignante, ou les deux. */
+export type Visibilite = 'prive' | 'binome' | 'enseignante' | 'tous'
+export const VISIBILITES: Record<Visibilite, string> = { prive: 'Privée', binome: 'Mon binôme', enseignante: 'Mon enseignante', tous: 'Binôme et enseignante' }
+export const PRIVE: Record<Champ, Visibilite> = { presentation: 'prive', ville: 'prive', fuseau: 'prive', disponibilites: 'prive' }
 export interface ProfilEleve {
-  id: string; prenom: string; nom: string; enseignante: string; avatar: CleAvatar
+  id: string; prenom: string; nom: string; enseignante: string; avatar: CleAvatar; photo?: string
   ville: string; fuseau: string; disponibilites: string; presentation: string
-  partage: Record<Champ, boolean>
+  visibilite: Record<Champ, Visibilite>
   binome: string | null
 }
 export type Formule = 'Bidaya' | 'Thabat' | 'Itqan'
@@ -22,12 +26,12 @@ const DEMO: Donnees = {
   eleves: {
     maryam: { id: 'maryam', prenom: 'Maryam', nom: 'Diallo', enseignante: 'Moualima Amina', avatar: 'sable', ville: 'Paris', fuseau: 'Europe/Paris (UTC+1)',
       disponibilites: 'Lundi et mercredi soir, dimanche matin', presentation: 'Je mémorise le Juz Tabarak en ce moment et j’aime réviser à voix haute avant le Fajr.',
-      partage: { ville: true, fuseau: true, disponibilites: true, presentation: true }, binome: 'safiya' },
+      visibilite: { ...PRIVE }, binome: 'safiya' },
     safiya: { id: 'safiya', prenom: 'Safiya', nom: 'Benali', enseignante: 'Moualima Amina', avatar: 'terre', ville: 'Lyon', fuseau: 'Europe/Paris (UTC+1)',
       disponibilites: 'Mardi et jeudi soir, samedi matin', presentation: 'Maman de deux enfants, je reprends la mémorisation avec Al-Mulk. Je suis ravie de réviser ensemble, in shaa Allah.',
-      partage: { ville: true, fuseau: true, disponibilites: true, presentation: true }, binome: 'maryam' },
-    nour: { id: 'nour', prenom: 'Nour', nom: 'Haddad', enseignante: 'Moualima Souad', avatar: 'olive', ville: 'Bruxelles', fuseau: 'Europe/Brussels (UTC+1)', disponibilites: '', presentation: '', partage: { ville: false, fuseau: true, disponibilites: false, presentation: false }, binome: null },
-    khadija: { id: 'khadija', prenom: 'Khadija', nom: 'Sow', enseignante: 'Moualima Nadia', avatar: 'bordeaux', ville: 'Dakar', fuseau: 'Africa/Dakar (UTC+0)', disponibilites: '', presentation: '', partage: { ville: true, fuseau: true, disponibilites: false, presentation: false }, binome: null },
+      visibilite: { presentation: 'tous', ville: 'binome', fuseau: 'tous', disponibilites: 'tous' }, binome: 'maryam' },
+    nour: { id: 'nour', prenom: 'Nour', nom: 'Haddad', enseignante: 'Moualima Souad', avatar: 'olive', ville: 'Bruxelles', fuseau: 'Europe/Brussels (UTC+1)', disponibilites: '', presentation: '', visibilite: { ...PRIVE, fuseau: 'enseignante' }, binome: null },
+    khadija: { id: 'khadija', prenom: 'Khadija', nom: 'Sow', enseignante: 'Moualima Nadia', avatar: 'bordeaux', ville: 'Dakar', fuseau: 'Africa/Dakar (UTC+0)', disponibilites: '', presentation: '', visibilite: { ...PRIVE }, binome: null },
   },
   abonnements: {
     maryam: { formule: 'Thabat', seances: 2, periodicite: 'Trimestrielle', renouvellement: '2027-03-01', statut: 'À jour' },
@@ -44,6 +48,9 @@ let cache: Donnees | null = null
 function lire(): Donnees {
   if (cache) return cache
   try { const b = localStorage.getItem(CLE); cache = b ? { ...DEMO, ...JSON.parse(b) } : DEMO } catch { cache = DEMO }
+  // Anciennes données (partage oui/non) : on repart des réglages privés par défaut.
+  const eleves = Object.fromEntries(Object.entries(cache!.eleves).map(([k, e]) => [k, e.visibilite ? e : { ...e, visibilite: DEMO.eleves[k]?.visibilite ?? { ...PRIVE } }]))
+  cache = { ...cache!, eleves }
   return cache!
 }
 function ecrire(d: Donnees) {
@@ -57,10 +64,12 @@ export const majProfil = (id: string, m: Partial<ProfilEleve>) => { const d = li
 export const majAbonnement = (id: string, a: Abonnement) => { const d = lire(); ecrire({ ...d, abonnements: { ...d.abonnements, [id]: a } }) }
 export const majNotifications = (n: Record<string, boolean>) => { const d = lire(); ecrire({ ...d, notifications: n }) }
 
-/** Ce qu'une élève voit de son binôme : uniquement les champs que celui-ci a choisi de partager. */
-export function vueBinome(p: ProfilEleve) {
-  return { id: p.id, prenom: p.prenom, avatar: p.avatar, ...(Object.fromEntries((['ville', 'fuseau', 'disponibilites', 'presentation'] as Champ[]).filter((c) => p.partage[c] && p[c]).map((c) => [c, p[c]])) as Partial<Record<Champ, string>>) }
-}
+const visiblesPar = (p: ProfilEleve, qui: 'binome' | 'enseignante') =>
+  Object.fromEntries((['ville', 'fuseau', 'disponibilites', 'presentation'] as Champ[]).filter((c) => (p.visibilite[c] === qui || p.visibilite[c] === 'tous') && p[c]).map((c) => [c, p[c]])) as Partial<Record<Champ, string>>
+/** Ce qu'une élève voit de son binôme : uniquement les champs ouverts au binôme. La photo reste privée. */
+export const vueBinome = (p: ProfilEleve) => ({ id: p.id, prenom: p.prenom, avatar: p.avatar, ...visiblesPar(p, 'binome') })
+/** Ce que l'enseignante voit de « À propos de moi ». */
+export const vueEnseignante = (p: ProfilEleve) => ({ id: p.id, prenom: p.prenom, avatar: p.avatar, ...visiblesPar(p, 'enseignante') })
 
 export const DOCUMENTS = [
   { id: 'contrat', titre: 'Contrat d’engagement pédagogique', detail: 'Signé le 1er septembre 2026', fichier: '/documents/demo/contrat-engagement.pdf', nom: 'contrat-engagement.pdf', taille: 28219 },
