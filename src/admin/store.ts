@@ -5,6 +5,7 @@
 import { authConfiguree } from '../auth/client'
 import { cleLocale, MODE_REEL } from '../auth/local'
 import { lireSession } from '../auth/session'
+import { envoyerNotif } from '../notifs/store'
 import { useSyncExternalStore } from 'react'
 import { CALENDRIER, majAbonnement, majProfil, lireProfils, type Formule, type TypeEvenement } from '../profil/store'
 import { lireEquipe } from '../profil/equipe'
@@ -416,7 +417,14 @@ export function libelleCible(c: Cible): string {
 
 export function publierAnnonce(a: Annonce) {
   maj((d) => ({ annonces: [a, ...d.annonces.filter((x) => x.id !== a.id)] }), `Annonce publiée : ${a.titre}`)
-  const { eleves } = destinatairesDe(a.cible)
+  const { eleves, enseignantes } = destinatairesDe(a.cible)
+  if (MODE_REEL && a.notifier && a.debut <= aujourdhui()) {
+    // Une vraie notification pour chaque destinataire (cloche, et écran du téléphone si elle l'a activé).
+    const detail = a.texte.length > 140 ? a.texte.slice(0, 137) + '…' : a.texte
+    eleves.forEach((id) => envoyerNotif({ pour: { type: 'eleve', id }, categorie: 'institut', titre: `Annonce : ${a.titre}`, detail, lien: '/eleve', action: 'Ouvrir' }))
+    enseignantes.forEach((id) => envoyerNotif({ pour: { type: 'enseignante', id }, categorie: 'institut', titre: `Annonce : ${a.titre}`, detail, lien: '/enseignante', action: 'Ouvrir' }))
+    return
+  }
   if (a.notifier && eleves.length && a.debut <= aujourdhui()) {
     ajouterNotifPubliee({ id: `annonce-${a.id}-${Date.now().toString(36)}`, titre: `Annonce : ${a.titre}`, lien: '/eleve/profil/calendrier', destinataires: eleves, creeLe: Date.now() })
   }

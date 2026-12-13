@@ -26,6 +26,7 @@ interface Liaison {
   roles: Role[]                                          // qui charge cette collection
   ecrit: (role: Role, cle: string, moi: string, eleve: string | null) => boolean // qui peut l'envoyer (l'administration : tout)
   cree?: boolean                                         // une élève ou une enseignante peut créer et supprimer des lignes
+  graine?: boolean                                       // réglages : si le serveur est vide, on garde ceux de l'application et on les envoie
   extraire: () => Record<string, Portee>
   injecter: (lignes: Ligne[]) => void
   ecouter: (f: () => void) => () => void
@@ -146,6 +147,47 @@ LIAISONS.push(
   },
 )
 
+/* ---------- Étape D : données de l'administration, calendrier, annonces, signalements ---------- */
+
+type CleAdmin = 'paiements' | 'relances' | 'presences' | 'emails' | 'avertissements' | 'journal' | 'notifications' | 'calendrier'
+  | 'annonces' | 'signalements' | 'modeles' | 'modelesAvertissement' | 'automatisations' | 'procedures'
+const tableauAdmin = <K extends CleAdmin>(collection: string, cle: K, options: Partial<Liaison> & { portee?: (x: any) => { eleve: string | null; enseignante: string | null } } = {}): Liaison => ({
+  collection, roles: ['admin'], ecrit: () => false,
+  extraire: () => Object.fromEntries((lireAdmin()[cle] as unknown as { id: string }[]).map((x) => [x.id, { ...(options.portee?.(x) ?? { eleve: null, enseignante: null }), donnees: x }])),
+  injecter: (l) => injecterAdmin({ [cle]: l.map((x) => x.donnees) } as never),
+  ecouter: ecouterAdmin,
+  ...options,
+})
+const parEleveAdmin = (x: { eleve?: string }) => ({ eleve: x.eleve ?? null, enseignante: null })
+
+LIAISONS.push(
+  tableauAdmin('paiement', 'paiements', { portee: parEleveAdmin }),
+  tableauAdmin('relance', 'relances', { portee: parEleveAdmin }),
+  tableauAdmin('presence', 'presences', { portee: parEleveAdmin }),
+  tableauAdmin('email', 'emails'),
+  tableauAdmin('avertissement', 'avertissements'),
+  tableauAdmin('journal', 'journal'),
+  tableauAdmin('notification_admin', 'notifications'),
+  tableauAdmin('annonce', 'annonces'),
+  tableauAdmin('modele', 'modeles', { graine: true }),
+  tableauAdmin('modele_avertissement', 'modelesAvertissement', { graine: true }),
+  tableauAdmin('automatisation', 'automatisations', { graine: true }),
+  tableauAdmin('procedure', 'procedures', { graine: true }),
+  // Calendrier de l'institut : écrit par l'administration, lu par tout le monde.
+  tableauAdmin('calendrier', 'calendrier', { roles: ['admin', 'eleve', 'enseignante'] }),
+  // Signalements : envoyés par une enseignante, traités par l'administration.
+  tableauAdmin('signalement', 'signalements', {
+    roles: ['admin', 'enseignante'], cree: true, ecrit: (role) => role === 'enseignante',
+    portee: (x: { eleve?: string; enseignante: string }) => ({ eleve: x.eleve ?? null, enseignante: x.enseignante }),
+  }),
+  {
+    collection: 'formule', roles: ['admin'], ecrit: () => false, graine: true,
+    extraire: () => Object.fromEntries(Object.entries(lireAdmin().formules).map(([k, v]) => [k, { eleve: null, enseignante: null, donnees: v }])),
+    injecter: (l) => injecterAdmin({ formules: { ...lireAdmin().formules, ...Object.fromEntries(l.map((x) => [x.cle, x.donnees])) } as never }),
+    ecouter: ecouterAdmin,
+  },
+)
+
 /* ---------- État ---------- */
 
 const instantanes = new Map<string, Record<string, string>>() // dernière version connue du serveur, par collection
@@ -180,7 +222,13 @@ async function toutLire(): Promise<Ligne[]> {
 async function charger() {
   const lignes = await toutLire()
   for (const l of actives()) {
-    l.injecter(lignes.filter((x) => x.collection === l.collection))
+    const siennes = lignes.filter((x) => x.collection === l.collection)
+    if (l.graine && !siennes.length) {
+      // Réglages encore absents du serveur : ceux de l'application seront envoyés (administration seulement).
+      if (!instantanes.has(l.collection)) instantanes.set(l.collection, {})
+      continue
+    }
+    l.injecter(siennes)
     instantanes.set(l.collection, instantane(l))
   }
 }

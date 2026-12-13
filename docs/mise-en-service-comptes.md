@@ -89,3 +89,12 @@ Aucun service ne sera souscrit sans votre accord.
 - Rappel du soir : jamais un jour de repos, jamais si le suivi est déjà renseigné.
 - E-mail récapitulatif à l'administration (élèves sans suivi) : seulement si le secret `BREVO_API_KEY` est ajouté.
 - iPhone : notifications sur l'écran seulement si l'application est installée sur l'écran d'accueil (iOS 16.4 ou plus).
+
+## Étape D (1/2) : données de l'administration (branché)
+
+- `supabase/migrations/006_institut.sql`. Collections réservées à l'administration : paiement, relance, presence, email,
+  avertissement, journal, notification_admin, annonce, modele, modele_avertissement, automatisation, procedure, formule.
+  Les réglages (modèles, automatisations, guide, formules) sont envoyés au serveur à la première connexion de l'administration.
+- Calendrier : lu par toutes les personnes connectées. Signalements : créés par l'enseignante (pour ses élèves), traités par l'administration.
+- Annonces avec « notifier » : une vraie notification à chaque destinataire.
+- Reste (2/2) : fichiers (contrats, documents, photos, ressources) dans un stockage privé, et messagerie.
