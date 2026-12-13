@@ -45,7 +45,7 @@ export default function Connexion() {
       <div style={{ position: 'relative', flexShrink: 0 }}>
         <img src="/images/connexion-arcades.webp" alt="" width={941} height={775} style={{ display: 'block', width: '100%', height: 'auto' }} />
         <img src="/images/logo-complet-bordeaux.png" alt="Maison Hafidat · Science de la mémorisation" width={600} height={415}
-          style={{ position: 'absolute', left: '11.2%', top: '3.2%', width: '21.8%', height: 'auto', filter: 'drop-shadow(0 0 2px rgba(253,242,234,.95)) drop-shadow(0 0 7px rgba(253,242,234,.85)) drop-shadow(0 0 16px rgba(253,242,234,.6))' }} />
+          style={{ position: 'absolute', left: '10.6%', top: '21%', width: '24.4%', height: 'auto', filter: 'drop-shadow(0 0 5px rgba(253,242,234,.45))' }} />
       </div>
 
       <main style={{ position: 'relative', marginTop: 'calc(-11.3% + 22px)', padding: '0 7.5%', display: 'flex', flexDirection: 'column' }}>
