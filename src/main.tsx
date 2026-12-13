@@ -3,6 +3,7 @@ import { createRoot } from 'react-dom/client'
 import { BrowserRouter, Navigate, Outlet, Route, Routes } from 'react-router-dom'
 import { registerSW } from 'virtual:pwa-register'
 import './styles.css'
+import { ecouterInstallation } from './commun/Installer'
 import Barre from './commun/Barre'
 import Connexion from './commun/Connexion'
 import { Bulle, Calendrier, Etagere, Groupe, Livre, Maison, Personne, Soleil } from './commun/Icones'
@@ -95,6 +96,7 @@ const Bientot = ({ phase }: { phase: number }) => (
   </div>
 )
 
+ecouterInstallation()
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <BrowserRouter>

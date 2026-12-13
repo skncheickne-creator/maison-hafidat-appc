@@ -1,81 +1,91 @@
-import { useEffect, useState } from 'react'
-import { Link, useNavigate } from 'react-router-dom'
-import { versets } from '../donnees/demo'
+// Page de connexion, fidèle à la maquette : salle d'étude, verset Tâ-Hâ 20:114, formulaire, installation.
+// Démonstration : l'adresse saisie oriente vers l'espace correspondant (« admin… » → administration,
+// « enseignante… » ou « moualima… » → espace enseignante, autre → espace élève).
 
-// Carrousel de la page de connexion : les photos se succèdent en fondu.
-const photosConnexion = [
-  { src: '/images/connexion-lecture.jpg', position: '70% 50%' },
-  { src: '/images/connexion-patio.jpg', position: '58% 50%' },
-]
+import { useState } from 'react'
+import { useNavigate } from 'react-router-dom'
+import { FeuilleInstallation, useInstallation } from './Installer'
+
+const CREME = '#FDF2EA'
+const t = { fill: 'none', stroke: 'currentColor', strokeWidth: 1.5, strokeLinecap: 'round' as const, strokeLinejoin: 'round' as const, 'aria-hidden': true }
+const IcMail = <svg width="21" height="21" viewBox="0 0 24 24" {...t}><rect x="3" y="5.5" width="18" height="13" rx="1.6" /><path d="M3.6 6.4 12 12.6l8.4-6.2" /></svg>
+const IcCadenas = <svg width="21" height="21" viewBox="0 0 24 24" {...t}><rect x="5" y="10.5" width="14" height="10" rx="1.8" /><path d="M8 10.5V8a4 4 0 0 1 8 0v2.5" /><path d="M12 14.6v2.2" /></svg>
+const IcOeil = <svg width="24" height="24" viewBox="0 0 24 24" {...t}><path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z" /><circle cx="12" cy="12" r="2.8" /></svg>
+const IcOeilBarre = <svg width="24" height="24" viewBox="0 0 24 24" {...t}><path d="M4 4l16 16" /><path d="M9.9 5.8A9.6 9.6 0 0 1 12 5.5c6 0 9.5 6.5 9.5 6.5a17 17 0 0 1-2.6 3.4M6.2 7.4A16.6 16.6 0 0 0 2.5 12s3.5 6.5 9.5 6.5a9 9 0 0 0 4-.9" /><path d="M9.9 10a2.8 2.8 0 0 0 4 4" /></svg>
+const IcTelecharger = <svg width="23" height="23" viewBox="0 0 24 24" {...t}><path d="M12 4v11M7.5 10.5 12 15l4.5-4.5" /><path d="M4 15.5V19a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3.5" /></svg>
+const IcExterne = <svg width="21" height="21" viewBox="0 0 24 24" {...t}><path d="M14 4h6v6M20 4l-9 9" /><path d="M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5" /></svg>
+
+const Ligne = () => <span aria-hidden="true" style={{ flex: 1, height: 1, background: 'linear-gradient(to right, transparent, #D8C3AE, transparent)' }} />
 
 export default function Connexion() {
   const naviguer = useNavigate()
-  const [i, setI] = useState(0)
-  const [photo, setPhoto] = useState(0)
+  const [email, setEmail] = useState('')
+  const [voir, setVoir] = useState(false)
+  const [oubli, setOubli] = useState(false)
+  const [feuille, setFeuille] = useState(false)
+  const { installee, installer } = useInstallation()
 
-  useEffect(() => {
-    const t = setInterval(() => setPhoto((n) => (n + 1) % photosConnexion.length), 6000)
-    return () => clearInterval(t)
-  }, [])
+  const champ = { width: '100%', height: 44, padding: '0 14px', border: '1px solid #CDB9A5', borderRadius: 9, background: 'rgba(255,255,255,.35)', font: '16px var(--texte)', color: 'var(--encre)', outline: 'none' } as const
+  const libelle = { display: 'flex', alignItems: 'center', gap: 10, fontSize: 14.5, fontWeight: 600, color: 'var(--encre)', marginBottom: 6 } as const
 
-  useEffect(() => {
-    const t = setInterval(() => setI((n) => (n + 1) % versets.length), 9000)
-    return () => clearInterval(t)
-  }, [])
-
-  const v = versets[i]
+  const connecter = () => {
+    const e = email.trim().toLowerCase()
+    naviguer(e.startsWith('admin') ? '/admin' : /^(enseignante|moualima)/.test(e) ? '/enseignante' : '/eleve')
+  }
 
   return (
-    <div style={{ maxWidth: 560, margin: '0 auto', minHeight: '100dvh', display: 'flex', flexDirection: 'column', background: 'var(--beige)' }}>
-      <div style={{ position: 'relative', height: '42dvh', minHeight: 310, flexShrink: 0, overflow: 'hidden' }}>
-        {photosConnexion.map((ph, n) => (
-          <img key={ph.src} src={ph.src} alt="" style={{
-            position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover', objectPosition: ph.position,
-            WebkitMaskImage: 'linear-gradient(to bottom, #000 0%, #000 68%, transparent 100%)',
-            maskImage: 'linear-gradient(to bottom, #000 0%, #000 68%, transparent 100%)',
-            opacity: n === photo ? 1 : 0, transition: 'opacity 1400ms ease-in-out',
-          }} />
-        ))}
-        <div aria-hidden="true" style={{ position: 'absolute', inset: '0 0 auto 0', height: 190, background: 'linear-gradient(to bottom, rgba(252,245,239,0.35), rgba(252,245,239,0))' }} />
-        <div aria-hidden="false" style={{ position: 'absolute', left: -14, top: 'calc(env(safe-area-inset-top) - 14px)', padding: '26px 40px 30px', background: 'radial-gradient(ellipse closest-side at center, rgba(252,245,239,0.78) 0%, rgba(252,245,239,0.62) 45%, rgba(252,245,239,0.3) 72%, rgba(252,245,239,0.08) 90%, rgba(252,245,239,0) 100%)' }}>
-          <img src="/images/logo-complet-or.png" alt="Maison Hafidat · Science de la mémorisation" style={{ display: 'block', width: 116, height: 'auto', filter: 'drop-shadow(0 0 6px rgba(252,245,239,0.9))' }} />
-        </div>
-      </div>
+    <div className="connexion" style={{ maxWidth: 560, margin: '0 auto', minHeight: '100dvh', display: 'flex', flexDirection: 'column', background: CREME, overflowX: 'hidden' }}>
+      <img src="/images/connexion-salle.webp" alt="Maison Hafidat · Science de la mémorisation" width={941} height={775}
+        style={{ display: 'block', width: '100%', height: 'auto', flexShrink: 0 }} />
 
-      <div style={{ padding: '0 26px calc(env(safe-area-inset-bottom) + 28px)', display: 'flex', flexDirection: 'column', gap: 22, marginTop: -18, position: 'relative' }}>
-        <figure key={i} style={{ margin: 0, display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 8, textAlign: 'center', borderBottom: '1px solid var(--sable)', paddingBottom: 20, animation: 'apparition 400ms ease-out' }}>
-          <p className="verset-ar" lang="ar" style={{ fontSize: 24, color: 'var(--bordeaux)', textAlign: 'center', lineHeight: 1.6 }}>{v.arabe}</p>
-          <p className="verset-fr" style={{ fontSize: 18 }}>{v.traduction}</p>
-          <figcaption className="verset-ref discret" style={{ letterSpacing: '0.2em' }}>{v.reference}</figcaption>
+      <main style={{ position: 'relative', marginTop: '-7.6%', padding: '0 7.5%', display: 'flex', flexDirection: 'column' }}>
+        <figure style={{ margin: 0, textAlign: 'center' }}>
+          <p lang="ar" dir="rtl" style={{ margin: 0, fontFamily: 'var(--arabe)', fontSize: 'clamp(25px, 6.8vw, 34px)', lineHeight: 1.45, color: 'var(--bordeaux)' }}>وَقُل رَّبِّ زِدْنِي عِلْمًا</p>
+          <p style={{ margin: '2px 0 0', fontFamily: 'var(--titre)', fontStyle: 'italic', fontSize: 'clamp(15px, 3.9vw, 19px)', lineHeight: 1.3, whiteSpace: 'nowrap', color: 'var(--encre)' }}>« Et dis : Mon Seigneur ! Accrois mon savoir ! »</p>
+          <figcaption style={{ display: 'flex', alignItems: 'center', gap: 14, margin: '9px 0 0' }}>
+            <Ligne /><span style={{ fontSize: 11, letterSpacing: '.22em', color: '#6B5A4E', whiteSpace: 'nowrap' }}>SOURATE TÂ-HÂ · 20:114</span><Ligne />
+          </figcaption>
         </figure>
 
-        <form
-          style={{ display: 'flex', flexDirection: 'column', gap: 14 }}
-          onSubmit={(e) => { e.preventDefault(); naviguer('/eleve') }}
-        >
-          <label className="champ">Adresse e-mail
-            <input type="email" autoComplete="email" placeholder="prenom@exemple.fr" />
-          </label>
-          <label className="champ">Mot de passe
-            <input type="password" autoComplete="current-password" placeholder="••••••••" />
-          </label>
-          <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
-            <a href="#" onClick={(e) => e.preventDefault()} style={{ fontSize: 13 }}>Mot de passe oublié ?</a>
+        <form onSubmit={(e) => { e.preventDefault(); connecter() }} style={{ marginTop: 20, display: 'flex', flexDirection: 'column' }}>
+          <label htmlFor="cnx-email" style={libelle}><span style={{ color: 'var(--encre)', display: 'flex' }}>{IcMail}</span>Adresse e-mail</label>
+          <input id="cnx-email" type="email" autoComplete="email" inputMode="email" placeholder="prenom@exemple.fr" value={email} onChange={(e) => setEmail(e.target.value)} style={champ} />
+
+          <label htmlFor="cnx-mdp" style={{ ...libelle, marginTop: 14 }}><span style={{ color: 'var(--encre)', display: 'flex' }}>{IcCadenas}</span>Mot de passe</label>
+          <div style={{ position: 'relative' }}>
+            <input id="cnx-mdp" type={voir ? 'text' : 'password'} autoComplete="current-password" placeholder="••••••••" style={{ ...champ, paddingRight: 50 }} />
+            <button type="button" onClick={() => setVoir(!voir)} aria-label={voir ? 'Masquer le mot de passe' : 'Afficher le mot de passe'} aria-pressed={voir}
+              style={{ position: 'absolute', right: 4, top: 0, width: 44, height: 44, border: 0, background: 'none', color: 'var(--encre)', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer' }}>
+              {voir ? IcOeilBarre : IcOeil}
+            </button>
           </div>
-          <button type="submit" className="bouton large">Se connecter</button>
+
+          <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: 8 }}>
+            <button type="button" onClick={() => setOubli(!oubli)} style={{ border: 0, background: 'none', padding: '4px 0', font: '500 13.5px var(--texte)', color: 'var(--bordeaux)', textDecoration: 'underline', textUnderlineOffset: 3, cursor: 'pointer' }}>Mot de passe oublié ?</button>
+          </div>
+          {oubli && <p role="status" style={{ margin: '6px 0 0', fontSize: 13.5, lineHeight: 1.5, color: '#6B5A4E', textAlign: 'right' }}>La réinitialisation par e-mail sera disponible à la mise en service des comptes.</p>}
+
+          <button type="submit" style={{ marginTop: 16, height: 46, border: 0, borderRadius: 7, background: '#771E2D', color: CREME, font: '600 16.5px var(--texte)', cursor: 'pointer', boxShadow: '0 2px 0 rgba(0,0,0,.04)' }}>Se connecter</button>
         </form>
 
-        <p style={{ margin: 0, textAlign: 'center', fontSize: 13, color: 'var(--encre)' }}>Accès réservé aux membres de Maison Hafidat</p>
+        <p style={{ display: 'flex', alignItems: 'center', gap: 14, margin: '18px 0 0', fontSize: 12.5, color: 'var(--encre)' }}>
+          <Ligne /><span style={{ whiteSpace: 'nowrap' }}>Accès réservé aux membres de Maison Hafidat</span><Ligne />
+        </p>
 
-        <div style={{ borderTop: '1px solid var(--sable)', paddingTop: 16 }}>
-          <p className="etiquette" style={{ textAlign: 'center' }}>Version de démonstration · données fictives</p>
-          <div style={{ display: 'flex', gap: 8, justifyContent: 'center', flexWrap: 'wrap' }}>
-            <Link className="bouton-contour" to="/eleve">Espace élève</Link>
-            <Link className="bouton-contour" to="/enseignante">Espace enseignante</Link>
-            <Link className="bouton-contour" to="/admin">Administration</Link>
-          </div>
-        </div>
-      </div>
+        {!installee && (
+          <button type="button" onClick={async () => { if ((await installer()) === 'instructions') setFeuille(true) }}
+            style={{ alignSelf: 'center', marginTop: 10, display: 'inline-flex', alignItems: 'center', gap: 12, border: 0, background: 'none', padding: '8px 4px', color: 'var(--bordeaux)', font: '500 16px var(--texte)', cursor: 'pointer' }}>
+            <span style={{ color: 'var(--encre)', display: 'flex' }}>{IcTelecharger}</span>
+            Installer l’application
+            <span style={{ display: 'flex' }}>{IcExterne}</span>
+          </button>
+        )}
+      </main>
+
+      <img src="/images/connexion-drape.webp" alt="" aria-hidden="true" width={941} height={161}
+        style={{ display: 'block', width: '100%', height: 'auto', marginTop: 'auto', paddingTop: 6, flexShrink: 0 }} />
+
+      {feuille && <FeuilleInstallation fermer={() => setFeuille(false)} />}
     </div>
   )
 }
