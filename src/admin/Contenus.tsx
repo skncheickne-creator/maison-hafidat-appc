@@ -4,9 +4,10 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom'
 import { dateCourte } from '../programme/moteur'
 import { Couverture } from '../ressources/Bibliotheque'
-import { enregistrerFichier, proportionsImage, supprimerFichier, tailleLisible } from '../ressources/fichiers'
+import { enregistrerFichier, proportionsImage, supprimerFichier, tailleLisible, LIMITE_SERVEUR } from '../ressources/fichiers'
 import { ELEVES, LIBELLES_TYPE, enregistrerRessource, supprimerRessource, triees, useBibliotheque, type Fichier, type Ressource, type TypeContenu } from '../ressources/store'
 import CadreAdmin from './Cadre'
+import { MODE_REEL } from '../auth/local'
 
 const petit = { height: 34, padding: '0 12px', borderRadius: 6, border: '1px solid var(--sable-fonce)', background: 'transparent', color: 'var(--encre)', fontSize: 12.5, fontWeight: 700, display: 'inline-flex', alignItems: 'center', textDecoration: 'none' } as const
 const destinatairesTexte = (d: Ressource['destinataires']) => d === 'toutes' ? 'Toutes les élèves' : d.length === 1 ? ELEVES.find((e) => e.id === d[0])?.prenom ?? '1 élève' : `${d.length} élèves`
@@ -55,7 +56,7 @@ export function ListeContenus() {
 }
 
 const ACCEPTE: Record<TypeContenu, string> = { pdf: 'application/pdf', carrousel: 'image/*', video: 'video/*', audio: 'audio/*' }
-const LIMITE = 200 * 1024 * 1024
+const LIMITE = MODE_REEL ? LIMITE_SERVEUR : 200 * 1024 * 1024
 
 function ChampFichier({ libelle, accepte, multiple, onFichiers }: { libelle: string; accepte: string; multiple?: boolean; onFichiers: (f: File[]) => void }) {
   const ref = useRef<HTMLInputElement>(null)
@@ -90,8 +91,9 @@ export function FormulaireContenu() {
   const crees = useRef<Set<string>>(new Set())
 
   const importer = async (f: File, image: boolean): Promise<Fichier | null> => {
-    if (f.size > LIMITE) { setErreurs([`« ${f.name} » dépasse 200 Mo.`]); return null }
-    const ref = await enregistrerFichier(f)
+    if (f.size > LIMITE) { setErreurs([`« ${f.name} » dépasse ${MODE_REEL ? 50 : 200} Mo.`]); return null }
+    let ref: string
+    try { ref = await enregistrerFichier(f, 'institut') } catch (e) { setErreurs([(e as Error).message]); return null }
     crees.current.add(ref)
     return { ref, nom: f.name, type: f.type, taille: f.size, ...(image ? { ratio: await proportionsImage(f) } : {}) }
   }

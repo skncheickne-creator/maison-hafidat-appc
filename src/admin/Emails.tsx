@@ -86,7 +86,7 @@ export function EditeurEmail() {
   const personnaliser = (s: string) => s.replaceAll('{prenom}', exemple.prenom).replaceAll('{nom}', exemple.nom).replaceAll('{enseignante}', exemple.enseignante).replaceAll('{formule}', exemple.formule).replaceAll('{date}', new Date().toLocaleDateString('fr-FR'))
   const ajouterPieces = async (fs: FileList) => {
     const ajout: PieceJointe[] = []
-    for (const f of Array.from(fs)) { if (f.size > 10 * 1024 * 1024) { setMessage(`« ${f.name} » dépasse 10 Mo.`); continue } ajout.push({ nom: f.name, taille: f.size, ref: await enregistrerFichier(f) }) }
+    for (const f of Array.from(fs)) { if (f.size > 10 * 1024 * 1024) { setMessage(`« ${f.name} » dépasse 10 Mo.`); continue } ajout.push({ nom: f.name, taille: f.size, ref: await enregistrerFichier(f, 'admin') }) }
     setE((x) => ({ ...x, pieces: [...x.pieces, ...ajout] }))
   }
   const btnOutil = { width: 36, height: 34, border: 0, background: 'none', borderRadius: 4, cursor: 'pointer', color: 'var(--encre)', font: '15px var(--texte)' } as const

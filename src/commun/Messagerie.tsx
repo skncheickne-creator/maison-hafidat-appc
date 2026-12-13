@@ -2,7 +2,8 @@ import { useEffect, useRef, useState } from 'react'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { Retour } from './Icones'
 import AvatarFemme from './AvatarFemme'
-import { useMessagerie } from './messagerieStore'
+import { useAnnuaireReel, useMessagerie } from './messagerieStore'
+import { MODE_REEL } from '../auth/local'
 import type { Conversation as Conv } from '../donnees/messagerie'
 import type { Contact } from '../donnees/annuaire'
 
@@ -26,7 +27,9 @@ type Props = {
 
 // Liste des conversations. Avec un annuaire (équipe), affiche « Mes contacts » pour démarrer une discussion,
 // y compris sur un compte neuf sans aucun message.
-export function ListeMessagerie({ espace, conversations: base, onglets, base: chemin, annuaire, contactsDeDepart, lienContacts }: Props) {
+export function ListeMessagerie({ espace, conversations: base, onglets, base: chemin, annuaire: annuaireDemo, contactsDeDepart, lienContacts }: Props) {
+  const reel = useAnnuaireReel(espace)
+  const annuaire = MODE_REEL ? (annuaireDemo ? reel : undefined) : annuaireDemo
   const [params, setParams] = useSearchParams()
   const naviguer = useNavigate()
   const { conversations, contacts, discussionAvec } = useMessagerie(espace, base, contactsDeDepart)
@@ -133,7 +136,9 @@ export function ListeMessagerie({ espace, conversations: base, onglets, base: ch
 }
 
 // Annuaire de l’équipe : ajouter un contact ou écrire directement.
-export function Contacts({ espace, conversations: base, annuaire, contactsDeDepart, base: chemin }: { espace: string; conversations: Conv[]; annuaire: Contact[]; contactsDeDepart?: string[]; base: string }) {
+export function Contacts({ espace, conversations: base, annuaire: annuaireDemo, contactsDeDepart, base: chemin }: { espace: string; conversations: Conv[]; annuaire: Contact[]; contactsDeDepart?: string[]; base: string }) {
+  const reel = useAnnuaireReel(espace)
+  const annuaire = MODE_REEL ? reel : annuaireDemo
   const naviguer = useNavigate()
   const { contacts, ajouterContact, retirerContact, discussionAvec } = useMessagerie(espace, base, contactsDeDepart)
   const [q, setQ] = useState('')
@@ -141,7 +146,7 @@ export function Contacts({ espace, conversations: base, annuaire, contactsDeDepa
   const eleve = espace === 'eleve'
   const groupes = [
     { nom: 'Direction', items: liste.filter((c) => c.id === 'direction') },
-    { nom: eleve ? 'Mon enseignante' : 'Enseignantes', items: liste.filter((c) => c.id !== 'direction') }
+    { nom: eleve ? 'Mon enseignante' : MODE_REEL ? 'Mes élèves' : 'Enseignantes', items: liste.filter((c) => c.id !== 'direction') }
   ]
 
   return (
@@ -189,8 +194,10 @@ export function Contacts({ espace, conversations: base, annuaire, contactsDeDepa
 // en phase 3, ils seront enregistrés et notifiés (texte, vocaux, images, documents).
 export function Conversation({ espace, conversations: base, base: chemin, contactsDeDepart }: { espace: string; conversations: Conv[]; base: string; contactsDeDepart?: string[] }) {
   const { id } = useParams()
-  const { conversations, envoyer } = useMessagerie(espace, base, contactsDeDepart)
-  const conv = conversations.find((c) => c.id === id)
+  const { conversations, envoyer, convVide, marquerLu } = useMessagerie(espace, base, contactsDeDepart)
+  const conv = conversations.find((c) => c.id === id) ?? (id ? convVide(id) : undefined)
+  const nbMessages = conv?.messages.length ?? 0
+  useEffect(() => { if (id) marquerLu(id) }, [id, nbMessages]) // eslint-disable-line react-hooks/exhaustive-deps
   const [texte, setTexte] = useState('')
   const fin = useRef<HTMLDivElement>(null)
   useEffect(() => { fin.current?.scrollIntoView({ block: 'end' }) }, [conv?.messages.length])
@@ -239,13 +246,13 @@ export function Conversation({ espace, conversations: base, base: chemin, contac
       ) : (
         <form onSubmit={(e) => { e.preventDefault(); valider() }}
           style={{ position: 'sticky', bottom: 0, background: 'var(--beige-clair)', borderTop: '1px solid var(--sable)', padding: '10px 12px calc(env(safe-area-inset-bottom) + 10px)', display: 'flex', alignItems: 'center', gap: 8 }}>
-          <button type="button" aria-label="Joindre un fichier" style={{ width: 40, height: 40, borderRadius: 20, border: 0, background: 'transparent', color: 'var(--encre-douce)', fontSize: 22 }}>+</button>
+          {!MODE_REEL && <button type="button" aria-label="Joindre un fichier" style={{ width: 40, height: 40, borderRadius: 20, border: 0, background: 'transparent', color: 'var(--encre-douce)', fontSize: 22 }}>+</button>}
           <label style={{ flex: 1 }}>
             <span style={{ position: 'absolute', width: 1, height: 1, overflow: 'hidden', clip: 'rect(0 0 0 0)' }}>Votre message</span>
             <input value={texte} onChange={(e) => setTexte(e.target.value)} placeholder="Écrire un message…"
               style={{ width: '100%', height: 42, borderRadius: 21, border: '1px solid var(--sable-fonce)', background: 'var(--beige)', padding: '0 16px', font: '16px var(--texte)', color: 'var(--encre)' }} />
           </label>
-          {texte.trim() ? (
+          {texte.trim() || MODE_REEL ? (
             <button type="submit" aria-label="Envoyer" style={{ width: 42, height: 42, borderRadius: 21, border: 0, background: 'var(--bordeaux)', color: 'var(--beige)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
               <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6" /></svg>
             </button>

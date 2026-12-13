@@ -1,8 +1,22 @@
-// Fichiers importés (couvertures, PDF, images, vidéos, audios).
+// Fichiers importés (couvertures, PDF, images, vidéos, audios, contrats, photos).
 // Démonstration : gardés sur l'appareil dans IndexedDB, sous une référence « idb:… ».
-// En phase 1 : stockage Supabase privé, lus avec des liens signés et temporaires.
+// Service réel : stockage Supabase PRIVÉ (seau « fichiers »), référence « sb:<dossier>/<nom> », lus avec des liens
+// signés valables une heure. Le dossier décide qui peut ouvrir le fichier (règles du serveur) :
+//   institut/            toutes les personnes connectées (ressources, documents pour tout l'institut)
+//   equipe/              administration et enseignantes
+//   eleve/<id>/          administration et cette élève (contrats, documents personnels)
+//   enseignante/<id>/    administration et cette enseignante
+//   photo-eleve/<id>/    administration, l'élève et son enseignante
+//   photo-enseignante/<id>/  toutes les personnes connectées
+//   admin/               administration seulement (pièces jointes des e-mails…)
 
 import { useEffect, useState } from 'react'
+import { MODE_REEL } from '../auth/local'
+import { supabase } from '../auth/client'
+
+const SEAU = 'fichiers'
+/** Taille maximale d'un fichier sur l'offre gratuite de Supabase. */
+export const LIMITE_SERVEUR = 50 * 1024 * 1024
 
 const BASE = 'mh-fichiers', MAGASIN = 'fichiers'
 
@@ -15,7 +29,15 @@ function ouvrir(): Promise<IDBDatabase> {
   })
 }
 
-export async function enregistrerFichier(blob: Blob): Promise<string> {
+export async function enregistrerFichier(blob: Blob, dossier = 'institut'): Promise<string> {
+  if (MODE_REEL) {
+    if (blob.size > LIMITE_SERVEUR) throw new Error('Fichier trop lourd (50 Mo au maximum).')
+    const nom = (blob as File).name ? (blob as File).name.normalize('NFD').replace(/[^\w.-]+/g, '-').slice(-60) : 'fichier'
+    const chemin = `${dossier}/${Date.now().toString(36)}${Math.random().toString(36).slice(2, 8)}-${nom}`
+    const { error } = await supabase().storage.from(SEAU).upload(chemin, blob, { contentType: blob.type || undefined, upsert: false })
+    if (error) throw new Error('L’envoi du fichier a échoué. Vérifiez votre connexion puis réessayez.')
+    return 'sb:' + chemin
+  }
   const id = 'idb:' + Date.now().toString(36) + Math.random().toString(36).slice(2, 8)
   const db = await ouvrir()
   await new Promise<void>((ok, ko) => {
@@ -28,6 +50,7 @@ export async function enregistrerFichier(blob: Blob): Promise<string> {
 }
 
 export async function supprimerFichier(ref: string) {
+  if (ref.startsWith('sb:')) { await supabase().storage.from(SEAU).remove([ref.slice(3)]).catch(() => {}); signes.delete(ref); return }
   if (!ref.startsWith('idb:')) return
   const db = await ouvrir()
   db.transaction(MAGASIN, 'readwrite').objectStore(MAGASIN).delete(ref)
@@ -35,7 +58,16 @@ export async function supprimerFichier(ref: string) {
 }
 
 const urls = new Map<string, string>()
+const signes = new Map<string, { url: string; expire: number }>()
 export async function urlDe(ref: string): Promise<string | null> {
+  if (ref.startsWith('sb:')) {
+    const deja = signes.get(ref)
+    if (deja && deja.expire > Date.now()) return deja.url
+    const { data, error } = await supabase().storage.from(SEAU).createSignedUrl(ref.slice(3), 3600)
+    if (error || !data) return null
+    signes.set(ref, { url: data.signedUrl, expire: Date.now() + 50 * 60_000 })
+    return data.signedUrl
+  }
   if (!ref.startsWith('idb:')) return ref
   const deja = urls.get(ref); if (deja) return deja
   const db = await ouvrir()
@@ -52,7 +84,7 @@ export async function urlDe(ref: string): Promise<string | null> {
 
 /** Adresse affichable d'un fichier (statique ou importé). */
 export function useUrl(ref: string | undefined): string | null {
-  const [u, setU] = useState<string | null>(ref && !ref.startsWith('idb:') ? ref : null)
+  const [u, setU] = useState<string | null>(ref && !ref.startsWith('idb:') && !ref.startsWith('sb:') ? ref : null)
   useEffect(() => {
     let actif = true
     if (!ref) { setU(null); return }

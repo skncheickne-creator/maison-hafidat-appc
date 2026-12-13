@@ -9,6 +9,11 @@ import { TYPES_DOCUMENT, enregistrerDocument, supprimerDocument, useEquipe, type
 import { useProfils } from '../profil/store'
 import { aujourdhui, maj, nouvelId, useAdmin } from './store'
 import CadreAdmin, { EnTeteAdmin, Filtres, IA, Note, Recherche, Statut, Tableau, dateFr } from './ui'
+import { lireProfils } from '../profil/store'
+
+/** Dossier de stockage d'un document, selon son destinataire (il décide qui peut l'ouvrir). */
+const dossierDocument = (dest: string) => dest === 'toutes' ? 'equipe' : dest === 'eleves' || dest === 'institut' ? 'institut'
+  : lireProfils().eleves[dest] ? `eleve/${dest}` : `enseignante/${dest}`
 
 /** Destinataires possibles pour chaque type de document. */
 const POUR: Record<TypeDocument, ('eleve' | 'enseignante' | 'toutes' | 'eleves' | 'institut')[]> = {
@@ -39,8 +44,9 @@ export default function DocumentsAdmin() {
     .sort((a, b) => b.majLe.localeCompare(a.majLe))
   const actualiser = async (d: DocumentPro, f: File) => {
     if (f.type !== 'application/pdf') return setMessage('Importez un fichier PDF.')
-    const ref = await enregistrerFichier(f)
-    if (d.ref.startsWith('idb:')) supprimerFichier(d.ref)
+    let ref: string
+    try { ref = await enregistrerFichier(f, dossierDocument(d.destinataire)) } catch (e) { return setMessage((e as Error).message) }
+    if (d.ref.startsWith('idb:') || d.ref.startsWith('sb:')) supprimerFichier(d.ref)
     enregistrerDocument({ ...d, ref, nom: f.name, taille: f.size, majLe: aujourdhui() })
     maj(() => ({}), `Document remplacé : ${d.titre} (${nomDe(d.destinataire)})`)
     setMessage(`« ${d.titre} » a été remplacé.`)
@@ -60,7 +66,7 @@ export default function DocumentsAdmin() {
           <span>{nomDe(d.destinataire)}{individuel(d) && <> <Statut fond="#F3E4CC" encre="#8A5A3C">confidentiel</Statut></>}</span>,
           dateFr(d.majLe),
           aSupprimer === d.id
-            ? <span style={{ display: 'inline-flex', gap: 6 }}><button type="button" className="a-btn a-petit" style={{ background: '#8A2A22' }} onClick={() => { if (d.ref.startsWith('idb:')) supprimerFichier(d.ref); supprimerDocument(d.id); maj(() => ({}), `Document supprimé : ${d.titre}`); setASupprimer(null); setMessage('Document supprimé.') }}>Confirmer</button><button type="button" className="a-btn-discret a-petit" onClick={() => setASupprimer(null)}>Annuler</button></span>
+            ? <span style={{ display: 'inline-flex', gap: 6 }}><button type="button" className="a-btn a-petit" style={{ background: '#8A2A22' }} onClick={() => { if (d.ref.startsWith('idb:') || d.ref.startsWith('sb:')) supprimerFichier(d.ref); supprimerDocument(d.id); maj(() => ({}), `Document supprimé : ${d.titre}`); setASupprimer(null); setMessage('Document supprimé.') }}>Confirmer</button><button type="button" className="a-btn-discret a-petit" onClick={() => setASupprimer(null)}>Annuler</button></span>
             : <span style={{ display: 'inline-flex', gap: 6, flexWrap: 'wrap' }}><button type="button" className="a-btn-discret a-petit" onClick={() => { setCible(d); remplacer.current?.click() }}>Remplacer</button><button type="button" className="a-btn-discret a-petit" style={{ color: '#8A2A22' }} onClick={() => setASupprimer(d.id)}>Supprimer</button></span>,
         ] }))} vide="Aucun document." />
       <input ref={remplacer} type="file" accept="application/pdf" hidden onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f && cible) actualiser(cible, f) }} />
@@ -93,7 +99,8 @@ function FormDocument({ pour, fermer }: { pour?: string; fermer: (message?: stri
     if (f.type !== 'application/pdf') return setErreur('Importez un fichier PDF.')
     if (!titre.trim()) return setErreur('Indiquez un titre.')
     if (!choixDest.some(([v]) => v === dest)) return setErreur('Choisissez à qui ce document est destiné.')
-    const ref = await enregistrerFichier(f)
+    let ref: string
+    try { ref = await enregistrerFichier(f, dossierDocument(dest)) } catch (e) { return setErreur((e as Error).message) }
     enregistrerDocument({ id: nouvelId('doc'), titre: titre.trim(), type, destinataire: dest, ref, nom: f.name, taille: f.size, majLe: aujourdhui() })
     maj(() => ({}), `Document ajouté : ${titre.trim()} (${choixDest.find(([v]) => v === dest)?.[1]})`)
     fermer('Document ajouté. Il apparaît dans le profil des personnes concernées.')

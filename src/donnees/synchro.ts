@@ -16,6 +16,9 @@ import { ecouterProgrammes, injecterProgrammes, lireProgrammes, type ProgrammeEl
 import { ecouterProgressions, injecterProgressions, lireProgressions, type Progression } from '../progression/store'
 import { cleSuivi, ecouterSuivis, injecterSuivis, lireSuivis, type CommentaireSuivi, type SuiviJour } from '../suivi/store'
 import { ecouterCours, injecterCours, lireCours, type Evaluation, type Fiche, type Point } from '../cours/store'
+import { ecouterBibliotheque, injecterBibliotheque, lireBibliotheque, type Ressource } from '../ressources/store'
+import { ecouterMessages, injecterMessages, lireMessages, type MessageServeur } from '../messagerie/store'
+import type { DocumentPro } from '../profil/equipe'
 import { ecouterNotifsServeur, injecterNotifsServeur, lireNotifsServeur, type NotifServeur } from '../notifs/store'
 
 interface Ligne { collection: string; cle: string; eleve: string | null; enseignante: string | null; donnees: unknown }
@@ -32,6 +35,9 @@ interface Liaison {
   ecouter: (f: () => void) => () => void
 }
 
+// Valeurs par défaut d'un profil d'élève (fiche importée ou incomplète).
+const PROFIL_VIDE = { avatar: 'sable', ville: '', fuseau: '', disponibilites: '', presentation: '', binome: null,
+  visibilite: { presentation: 'prive', ville: 'prive', fuseau: 'prive', disponibilites: 'prive' } } as const
 const enseignanteDe = (eleve: string) => lireAdmin().eleves[eleve]?.enseignante ?? null
 const sansCle = <T extends object, K extends keyof T>(o: T, k: K) => { const c = { ...o }; delete c[k]; return c }
 
@@ -41,7 +47,7 @@ const LIAISONS: Liaison[] = [
     ecrit: (role, cle, moi) => role === 'eleve' && cle === moi,
     extraire: () => Object.fromEntries(Object.entries(lireProfils().eleves).map(([id, p]) =>
       [id, { eleve: id, enseignante: enseignanteDe(id) ?? p.enseignanteId ?? null, donnees: sansCle(p, 'enseignanteId') }])),
-    injecter: (l) => injecterProfils({ eleves: Object.fromEntries(l.map((x) => [x.cle, { ...(x.donnees as ProfilEleve), enseignanteId: x.enseignante ?? undefined }])) }),
+    injecter: (l) => injecterProfils({ eleves: Object.fromEntries(l.map((x) => [x.cle, { ...PROFIL_VIDE, ...(x.donnees as ProfilEleve), enseignanteId: x.enseignante ?? undefined }])) }),
     ecouter: ecouterProfils,
   },
   {
@@ -185,6 +191,35 @@ LIAISONS.push(
     extraire: () => Object.fromEntries(Object.entries(lireAdmin().formules).map(([k, v]) => [k, { eleve: null, enseignante: null, donnees: v }])),
     injecter: (l) => injecterAdmin({ formules: { ...lireAdmin().formules, ...Object.fromEntries(l.map((x) => [x.cle, x.donnees])) } as never }),
     ecouter: ecouterAdmin,
+  },
+)
+
+/* ---------- Étape D (2/2) : messagerie, ressources, documents ---------- */
+
+LIAISONS.push(
+  {
+    // Messages : chacune ne lit que les conversations dont elle est membre (règle du serveur).
+    collection: 'message', roles: ['admin', 'eleve', 'enseignante'], cree: true, ecrit: () => true,
+    extraire: () => Object.fromEntries(Object.values(lireMessages()).map((m) => [m.id, { eleve: null, enseignante: null, donnees: m }])),
+    injecter: (l) => injecterMessages(Object.fromEntries(l.map((x) => [x.cle, x.donnees as MessageServeur]))),
+    ecouter: ecouterMessages,
+  },
+  {
+    // Bibliothèque de ressources : publiée par l'administration, lue par toutes.
+    collection: 'ressource', roles: ['admin', 'eleve', 'enseignante'], ecrit: () => false,
+    extraire: () => Object.fromEntries(lireBibliotheque().ressources.map((r) => [r.id, { eleve: null, enseignante: null, donnees: r }])),
+    injecter: (l) => {
+      const ressources = l.map((x) => x.donnees as Ressource)
+      injecterBibliotheque({ ressources, categories: Array.from(new Set([...lireBibliotheque().categories, ...ressources.map((r) => r.categorie)])) })
+    },
+    ecouter: ecouterBibliotheque,
+  },
+  {
+    // Documents (contrats, documents de l'équipe…) : chacune ne lit que ceux qui lui sont destinés (règle du serveur).
+    collection: 'document', roles: ['admin', 'eleve', 'enseignante'], ecrit: () => false,
+    extraire: () => Object.fromEntries(lireEquipe().documents.map((d) => [d.id, { eleve: null, enseignante: null, donnees: d }])),
+    injecter: (l) => injecterEquipe({ documents: l.map((x) => x.donnees as DocumentPro) }),
+    ecouter: ecouterEquipe,
   },
 )
 

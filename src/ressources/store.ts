@@ -5,6 +5,9 @@ import { useSyncExternalStore } from 'react'
 import { cleLocale, demoOu } from '../auth/local'
 import { supprimerFichier } from './fichiers'
 import { moiId } from '../auth/session'
+import { MODE_REEL } from '../auth/local'
+import { envoyerNotif } from '../notifs/store'
+import { lireProfils } from '../profil/store'
 
 export type TypeContenu = 'pdf' | 'carrousel' | 'video' | 'audio'
 export interface Fichier { ref: string; nom: string; type: string; taille?: number; ratio?: number }
@@ -58,6 +61,9 @@ function ecrire(b: Bibliotheque) {
   try { localStorage.setItem(cleLocale(CLE), JSON.stringify(b)) } catch { /* stockage indisponible */ }
   abonnes.forEach((f) => f())
 }
+export const lireBibliotheque = lire
+export const injecterBibliotheque = (m: Partial<Bibliotheque>) => ecrire({ ...lire(), ...m })
+export const ecouterBibliotheque = (f: () => void) => { abonnes.add(f); return () => { abonnes.delete(f) } }
 export const useBibliotheque = () => useSyncExternalStore((f) => { abonnes.add(f); return () => abonnes.delete(f) }, lire, lire)
 
 export const visiblePour = (r: Ressource, eleve: string) => r.destinataires === 'toutes' || r.destinataires.includes(eleve)
@@ -73,7 +79,11 @@ export function enregistrerRessource(r: Ressource, notifier: boolean, nouvelle: 
   }
   const categories = b.categories.includes(r.categorie) ? b.categories : [...b.categories, r.categorie]
   ecrire({ categories, ressources: avant ? b.ressources.map((x) => (x.id === r.id ? r : x)) : [r, ...b.ressources] })
-  if (notifier) ajouterNotifPubliee({
+  if (notifier && MODE_REEL) {
+    // Une vraie notification pour chaque élève concernée.
+    const ids = r.destinataires === 'toutes' ? Object.keys(lireProfils().eleves) : r.destinataires
+    ids.forEach((id) => envoyerNotif({ pour: { type: 'eleve', id }, categorie: 'institut', titre: `${nouvelle ? 'Nouvelle ressource' : 'Ressource mise à jour'} : ${r.titre}`, lien: `/eleve/ressources/${r.id}`, action: 'Découvrir' }))
+  } else if (notifier) ajouterNotifPubliee({
     id: `pub-${r.id}-${Date.now().toString(36)}`, titre: `${nouvelle ? 'Nouvelle ressource' : 'Ressource mise à jour'} : ${r.titre}`,
     lien: `/eleve/ressources/${r.id}`, destinataires: r.destinataires, creeLe: Date.now(),
   })

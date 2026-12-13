@@ -61,7 +61,7 @@ export function MonCompteAdmin() {
             <AvatarPerso p={{ avatar, photo, prenom }} taille={64} label="" />
             <button type="button" className="a-btn-contour a-petit" onClick={() => fichier.current?.click()}>{photo ? 'Changer la photo' : 'Importer une photo'}</button>
             {photo && <button type="button" className="a-btn-discret a-petit" onClick={() => setPhoto(undefined)}>Supprimer la photo</button>}
-            <input ref={fichier} type="file" accept="image/*" hidden onChange={async (e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) setPhoto(await enregistrerFichier(await preparerPhoto(f))) }} />
+            <input ref={fichier} type="file" accept="image/*" hidden onChange={async (e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) setPhoto(await enregistrerFichier(await preparerPhoto(f), 'admin')) }} />
           </div>
           <div role="radiogroup" aria-label="Avatar" style={{ display: 'flex', flexWrap: 'wrap', gap: 10, marginTop: 14 }}>
             {Object.keys(choix).map((k) => (

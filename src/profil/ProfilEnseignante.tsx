@@ -82,7 +82,8 @@ export function ModifierProfilEnseignante() {
     if (!f.type.startsWith('image/')) return setErreur('Choisissez une image.')
     if (f.size > 8 * 1024 * 1024) return setErreur('La photo dépasse 8 Mo.')
     await proportionsImage(f)
-    setErreur(null); setP({ ...p, photo: await enregistrerFichier(f) })
+    try { const photo = await enregistrerFichier(f, `photo-enseignante/${moiDossier()}`); setErreur(null); setP({ ...p, photo }) }
+    catch (e) { setErreur((e as Error).message) }
   }
   return (
     <div className="ecran">

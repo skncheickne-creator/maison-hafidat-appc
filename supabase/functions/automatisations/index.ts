@@ -5,7 +5,8 @@
 //   rappel_soir  20 h : rappel aux élèves qui n'ont pas renseigné leur suivi (jamais un jour de repos)
 //   alertes       9 h : élèves sans suivi depuis 2 jours ou plus (repos exclus) → notification à l'enseignante,
 //                       et récapitulatif par e-mail à l'administration si la clé Brevo est configurée (facultatif)
-//   evenement        : nouveau suivi → enseignante ; mot de l'enseignante ou fiche → élève ; notification → écran
+//   evenement        : nouveau suivi → enseignante ; mot de l'enseignante ou fiche → élève ; message → autres membres ;
+//                      notification → écran
 //
 // Secrets : SUPABASE_URL et SUPABASE_SERVICE_ROLE_KEY sont fournis par Supabase. BREVO_API_KEY est facultatif.
 // Les clés des notifications (VAPID) sont générées au premier appel et gardées dans la base.
@@ -104,12 +105,32 @@ const comptesDe = async (type: 'eleve' | 'enseignante', dossier: string) =>
 
 /* ---------- Actions ---------- */
 
+async function nomDePartie(p: string) {
+  if (p === 'direction') return 'l’administration'
+  const [type, id] = p.split(':')
+  const l = await ligne(type === 'eleve' ? 'profil_eleve' : 'profil_enseignante', id)
+  return type === 'eleve' ? (l?.donnees?.prenom ?? 'une élève') : `Moualima ${l?.donnees?.prenom ?? ''}`.trim()
+}
+
 async function evenement(collection: string, cle: string) {
   const l = await ligne(collection, cle)
   if (!l) return
   if (collection === 'notification') {
     const n = l.donnees as Notif
     await pousser(await comptesDe(n.pour.type, n.pour.id), { id: n.id, titre: n.titre, detail: n.detail, lien: n.lien })
+    return
+  }
+  if (collection === 'message') {
+    // Nouveau message : chaque autre membre (sauf la direction) est notifié. Seul le nom de l'expéditrice est affiché.
+    const m = l.donnees as { conv: string; membres: string[]; de: string; nomGroupe?: string }
+    const nom = await nomDePartie(m.de)
+    for (const p of m.membres) {
+      if (p === m.de || p === 'direction') continue
+      const [type, id] = p.split(':') as ['eleve' | 'enseignante', string]
+      const chez = m.conv.startsWith('groupe-') ? m.conv : m.de
+      await notifier({ id: `message-${cle}-${id}`, pour: { type, id }, categorie: 'messages', titre: m.nomGroupe ? `Nouveau message dans « ${m.nomGroupe} »` : `Nouveau message de ${nom}`,
+        lien: `/${type}/messages/${encodeURIComponent(chez)}`, action: 'Lire le message' })
+    }
     return
   }
   const eleve = l.eleve!

@@ -204,10 +204,10 @@ export function ModifierProfil() {
     if (!f.type.startsWith('image/')) return setErreur('Choisis une image.')
     if (f.size > 15 * 1024 * 1024) return setErreur('La photo dépasse 15 Mo.')
     try {
-      const ref = await enregistrerFichier(await preparerPhoto(f))
+      const ref = await enregistrerFichier(await preparerPhoto(f), `photo-eleve/${moiDossier()}`)
       importees.current.push(ref)
       setErreur(null); setPhoto(ref); setP((x) => ({ ...x, photo: ref }))
-    } catch { setErreur('Cette image n’a pas pu être ouverte.') }
+    } catch (e) { setErreur((e as Error).message?.startsWith('L’envoi') ? (e as Error).message : 'Cette image n’a pas pu être ouverte.') }
   }
   const enregistrer = () => {
     const garder = p.photo

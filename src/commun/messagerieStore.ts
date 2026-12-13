@@ -1,13 +1,27 @@
 import { useState } from 'react'
 import type { Conversation, Message } from '../donnees/messagerie'
 import type { Contact } from '../donnees/annuaire'
-import { cleLocale } from '../auth/local'
+import { cleLocale, MODE_REEL } from '../auth/local'
+import { lireProfils, useProfils } from '../profil/store'
+import { lireEquipe, useEquipe } from '../profil/equipe'
+import { cleConversation, envoyerMessage, maPartie, marquerConversationLue, useLus, useMessages } from '../messagerie/store'
+import { useMesEleves } from '../donnees/mesEleves'
+import { moiId } from '../auth/session'
+import { avatars } from './AvatarFemme'
 
 // État de la messagerie gardé sur l’appareil pour la démonstration :
 // contacts ajoutés, discussions créées et messages envoyés. En phase 3, tout sera en base.
 type Etat = { contacts: string[] | null; creees: Conversation[]; envois: Record<string, Message[]> }
 
 export function useMessagerie(espace: string, base: Conversation[], contactsDeDepart: string[] = []) {
+  // MODE_REEL est fixé à la compilation : l'ordre des hooks ne change jamais.
+  // eslint-disable-next-line react-hooks/rules-of-hooks
+  if (MODE_REEL) return useMessagerieReelle(espace)
+  // eslint-disable-next-line react-hooks/rules-of-hooks
+  return useMessagerieDemo(espace, base, contactsDeDepart)
+}
+
+function useMessagerieDemo(espace: string, base: Conversation[], contactsDeDepart: string[] = []) {
   const cle = cleLocale('messagerie-' + espace)
   const [etat, setEtat] = useState<Etat>(() => {
     try { return { contacts: null, creees: [], envois: {}, ...JSON.parse(localStorage.getItem(cle) ?? '{}') } }
@@ -49,6 +63,87 @@ export function useMessagerie(espace: string, base: Conversation[], contactsDeDe
       }
       enregistrer({ ...etat, creees, envois })
     },
-    envoyer: (id: string, m: Message) => enregistrer({ ...etat, envois: { ...etat.envois, [id]: [...(etat.envois[id] ?? []), m] } })
+    envoyer: (id: string, m: Message) => enregistrer({ ...etat, envois: { ...etat.envois, [id]: [...(etat.envois[id] ?? []), m] } }),
+    creerGroupe: (_nom: string, _membres: string[], _texte: string) => '',
+    convVide: (_id: string): Conversation | undefined => undefined,
+    marquerLu: (_id: string) => {},
+  }
+}
+
+/* ---------- Service réel ---------- */
+
+/** Nom affiché d'un membre d'une conversation. */
+export function nomDePartie(p: string): string {
+  if (p === 'direction') return 'Direction Maison Hafidat'
+  const [type, id] = p.split(':')
+  if (type === 'eleve') { const e = lireProfils().eleves[id]; return e ? `${e.prenom} ${e.nom}` : 'Élève' }
+  const e = lireEquipe().enseignantes[id]; return e ? `Moualima ${e.prenom}` : 'Enseignante'
+}
+const initialesDe = (p: string) => (p === 'direction' ? 'MH' : (nomDePartie(p).replace('Moualima ', '')[0] ?? '?').toUpperCase())
+/** Partie (membre) correspondant à un identifiant de contact ou de dossier. */
+function partieDe(id: string, groupe?: string) {
+  if (id === 'direction' || id.includes(':') || id.startsWith('groupe-')) return id
+  return groupe === 'eleves' ? `eleve:${id}` : `enseignante:${id}`
+}
+const heureDe = (iso: string) => new Date(iso).toTimeString().slice(0, 5)
+
+/** Annuaire réel : la direction, puis l'enseignante de l'élève ou les élèves de l'enseignante. */
+export function useAnnuaireReel(espace: string): Contact[] {
+  const { eleves } = useProfils(); const { enseignantes } = useEquipe()
+  const mesEleves = useMesEleves()
+  const direction: Contact = { id: 'direction', prenom: 'Direction', nom: 'Direction Maison Hafidat', role: 'Administration de l’institut', avatar: avatars.bordeaux }
+  if (espace === 'eleve') {
+    const ens = enseignantes[eleves[moiId('maryam')]?.enseignanteId ?? '']
+    return [direction, ...(ens ? [{ id: `enseignante:${ens.id}`, prenom: ens.prenom, nom: `Moualima ${ens.prenom}`, role: 'Mon enseignante', avatar: avatars.terre }] : [])]
+  }
+  if (espace === 'enseignante') return [direction, ...mesEleves.map((e) => ({ id: `eleve:${e.id}`, prenom: e.prenom, nom: `${e.prenom} ${e.nom}`, role: 'Mon élève', avatar: avatars.sable }))]
+  return [direction]
+}
+
+function useMessagerieReelle(espace: string) {
+  const tous = useMessages(); const lusPar = useLus(); useProfils(); useEquipe()
+  const annuaire = useAnnuaireReel(espace)
+  const moi = maPartie()
+  const groupeDe = (autre: string, groupe: boolean) =>
+    groupe ? 'groupes' : espace === 'admin' ? (autre.startsWith('eleve:') ? 'eleves' : 'enseignantes') : espace === 'enseignante' ? (autre.startsWith('eleve:') ? 'eleves' : 'enseignantes') : 'toutes'
+  const parConv = new Map<string, typeof tous[string][]>()
+  for (const m of Object.values(tous)) if (m.membres.includes(moi)) parConv.set(m.conv, [...(parConv.get(m.conv) ?? []), m])
+  const conversations: Conversation[] = [...parConv.entries()].map(([conv, ms]) => {
+    ms.sort((a, b) => a.envoyeLe.localeCompare(b.envoyeLe))
+    const groupe = conv.startsWith('groupe-')
+    const autre = groupe ? conv : ms[0].membres.find((x) => x !== moi) ?? moi
+    const dernier = ms.at(-1)!
+    const lu = lusPar[conv] ?? ''
+    return {
+      id: autre, groupe: groupeDe(autre, groupe),
+      nom: groupe ? `${ms[0].nomGroupe ?? 'Groupe'} · ${ms[0].membres.length - 1} membres` : nomDePartie(autre),
+      initiales: groupe ? (ms[0].nomGroupe ?? 'G').slice(0, 2).toUpperCase() : initialesDe(autre),
+      apercu: dernier.texte, nonLus: ms.filter((m) => m.de !== moi && m.envoyeLe > lu).length,
+      messages: ms.map((m) => ({ de: m.de === moi ? 'moi' as const : 'autre' as const, texte: groupe && m.de !== moi && espace === 'admin' ? `${nomDePartie(m.de)} : ${m.texte}` : m.texte, heure: heureDe(m.envoyeLe) })),
+    }
+  }).sort((a, b) => (b.messages.length ? 1 : 0) - (a.messages.length ? 1 : 0))
+  const convDe = (id: string) => {
+    const p = partieDe(id)
+    if (p.startsWith('groupe-')) { const m = Object.values(tous).find((x) => x.conv === p); return m ? { cle: p, membres: m.membres, nom: m.nomGroupe } : null }
+    return { cle: cleConversation(moi, p), membres: [moi, p], nom: undefined }
+  }
+  return {
+    conversations,
+    contacts: annuaire.map((c) => c.id),
+    ajouterContact: (_id: string) => {},
+    retirerContact: (_id: string) => {},
+    discussionAvec: (c: Contact, groupe = 'enseignantes') => partieDe(c.id, groupe),
+    creer: (c: Conversation, premier?: Message) => { const p = partieDe(c.id, c.groupe); if (premier) envoyerMessage(cleConversation(moi, p), [moi, p], premier.texte) },
+    creerPlusieurs: (cs: { c: Conversation; m: Message }[]) => cs.forEach(({ c, m }) => { const p = partieDe(c.id, c.groupe); envoyerMessage(cleConversation(moi, p), [moi, p], m.texte) }),
+    envoyer: (id: string, m: Message) => { const c = convDe(id); if (c) envoyerMessage(c.cle, c.membres, m.texte, c.nom) },
+    /** Groupe créé par l'administration : chaque membre peut y répondre. */
+    creerGroupe: (nom: string, membres: string[], texte: string) => { const cle = `groupe-${Date.now().toString(36)}`; envoyerMessage(cle, [moi, ...membres], texte, nom); return cle },
+    /** Conversation encore vide (premier message à écrire). */
+    convVide: (id: string): Conversation | undefined => {
+      const p = partieDe(id)
+      if (p.startsWith('groupe-')) return undefined
+      return { id: p, groupe: groupeDe(p, false), nom: nomDePartie(p), initiales: initialesDe(p), apercu: '', messages: [] }
+    },
+    marquerLu: (id: string) => { const c = convDe(id); if (c) marquerConversationLue(c.cle) },
   }
 }

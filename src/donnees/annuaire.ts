@@ -22,7 +22,7 @@ const annuaireEleve_DEMO: Contact[] = [
 const contactsDeDepartEleve_DEMO = ['amina']
 
 // En service réel, aucune donnée fictive.
-export const annuaireEquipe = demoOu(annuaireEquipe_DEMO, [])
+export const annuaireEquipe = demoOu(annuaireEquipe_DEMO, annuaireEquipe_DEMO.filter((c) => c.id === 'direction'))
 export const contactsDeDepart = demoOu(contactsDeDepart_DEMO, [])
-export const annuaireEleve = demoOu(annuaireEleve_DEMO, [])
+export const annuaireEleve = demoOu(annuaireEleve_DEMO, annuaireEleve_DEMO.filter((c) => c.id === 'direction'))
 export const contactsDeDepartEleve = demoOu(contactsDeDepartEleve_DEMO, [])

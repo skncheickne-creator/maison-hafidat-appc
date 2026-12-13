@@ -11,6 +11,7 @@ import { conversationsAdmin } from './conversations'
 import { useEcrire } from './Eleves'
 import { STATUTS_ELEVE, destinatairesDe, maj, nouvelId, peut, useAdmin, libelleCible, type Cible } from './store'
 import CadreAdmin, { EnTeteAdmin, Filtres, IA, Note, Recherche, Section, Tableau } from './ui'
+import { MODE_REEL } from '../auth/local'
 
 /* ---------- Contacts ---------- */
 
@@ -97,7 +98,7 @@ export function MessagesAdmin() {
         ))}
       </ul>
       {!liste.length && <p className="discret" style={{ fontFamily: 'var(--titre)', fontStyle: 'italic', fontSize: 18 }}>Aucune conversation.</p>}
-      <Note>Opérationnel : conversations individuelles, groupes, messages collectifs et messages vocaux, sur cet appareil. À venir avec le serveur : remise réelle aux destinataires, envoi de documents, d’images et de liens. Les échanges entre une élève et l’administration ne sont jamais visibles par son enseignante.</Note>
+      {MODE_REEL ? <Note>Conversations individuelles, groupes et messages collectifs, remis réellement aux destinataires, avec une notification. Les échanges entre une élève et son enseignante restent entre elles : l’administration ne les voit pas, et inversement.</Note> : <Note>Opérationnel : conversations individuelles, groupes, messages collectifs et messages vocaux, sur cet appareil. À venir avec le serveur : remise réelle aux destinataires, envoi de documents, d’images et de liens. Les échanges entre une élève et l’administration ne sont jamais visibles par son enseignante.</Note>}
     </CadreAdmin>
   )
 }
@@ -110,7 +111,7 @@ export function NouveauMessage() {
   const { eleves } = useProfils()
   const { enseignantes } = useEquipe()
   const ecrire = useEcrire()
-  const { creer, creerPlusieurs } = useMessagerie('admin', conversationsAdmin)
+  const { creer, creerPlusieurs, creerGroupe } = useMessagerie('admin', conversationsAdmin)
   const [cible, setCible] = useState<Cible>(type === 'groupe' ? { type: 'enseignantes', ids: [] } : { type: 'eleves', ids: [] })
   const [texte, setTexte] = useState('')
   const [nomGroupe, setNomGroupe] = useState('')
@@ -142,8 +143,13 @@ export function NouveauMessage() {
       maj(() => ({}), `Message collectif envoyé : ${libelleCible(cible)} (${nb})`)
       naviguer('/admin/messages', { replace: true })
     } else {
-      const id = nouvelId('groupe')
       const nom = nomGroupe.trim() || 'Groupe'
+      if (MODE_REEL) {
+        const cle = creerGroupe(nom, [...dest.eleves.map((x) => `eleve:${x}`), ...dest.enseignantes.map((x) => `enseignante:${x}`)], texte.trim())
+        maj(() => ({}), `Groupe créé : ${nom} (${nb} membres)`)
+        return naviguer(`/admin/messages/${cle}`, { replace: true })
+      }
+      const id = nouvelId('groupe')
       creer({ id, groupe: 'groupes', nom: `${nom} · ${nb} membres`, initiales: nom.slice(0, 2).toUpperCase(), apercu: '', messages: [] }, { de: 'moi', texte: texte.trim(), heure })
       maj(() => ({}), `Groupe créé : ${nom} (${nb} membres)`)
       naviguer(`/admin/messages/${id}`, { replace: true })

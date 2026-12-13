@@ -98,3 +98,13 @@ Aucun service ne sera souscrit sans votre accord.
 - Calendrier : lu par toutes les personnes connectées. Signalements : créés par l'enseignante (pour ses élèves), traités par l'administration.
 - Annonces avec « notifier » : une vraie notification à chaque destinataire.
 - Reste (2/2) : fichiers (contrats, documents, photos, ressources) dans un stockage privé, et messagerie.
+
+## Étape D (2/2) : fichiers privés et messagerie (branché)
+
+- `supabase/migrations/007_fichiers_messagerie.sql` : seau « fichiers » privé (50 Mo par fichier sur l'offre gratuite),
+  accès selon le dossier (voir l'en-tête de `src/ressources/fichiers.ts`), liens signés d'une heure.
+- Messagerie : collection `message` ; chaque message porte ses membres (`direction`, `eleve:<id>`, `enseignante:<id>`).
+  Lecture réservée aux membres : l'administration ne lit pas les échanges élève ↔ enseignante. Groupes ouverts par l'administration.
+  Un nouveau message notifie les autres membres (nom de l'expéditrice seulement, jamais le contenu).
+- Ressources et documents partagés (`ressource`, `document`) ; une ressource publiée avec « notifier » envoie une vraie notification.
+- Pas encore : pièces jointes et messages vocaux dans la messagerie (boutons masqués en service réel).
