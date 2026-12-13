@@ -1,10 +1,9 @@
-// Page de connexion : photo des arcades et logo blanc, versets en carrousel (police Gulzar), formulaire, installation.
+// Page de connexion : photo des arcades et logo bordeaux, versets en carrousel, formulaire, installation.
 // Démonstration : l'adresse saisie oriente vers l'espace correspondant (« admin… » → administration,
 // « enseignante… » ou « moualima… » → espace enseignante, autre → espace élève).
 
 import { useEffect, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
-import '@fontsource/gulzar/arabic-400.css'
 import { versets } from '../donnees/demo'
 import { FeuilleInstallation, useInstallation } from './Installer'
 
@@ -45,15 +44,15 @@ export default function Connexion() {
     <div className="connexion" style={{ maxWidth: 560, margin: '0 auto', minHeight: '100dvh', display: 'flex', flexDirection: 'column', background: CREME, overflowX: 'hidden' }}>
       <div style={{ position: 'relative', flexShrink: 0 }}>
         <img src="/images/connexion-arcades.webp" alt="" width={941} height={775} style={{ display: 'block', width: '100%', height: 'auto' }} />
-        <img src="/images/logo-complet-blanc.png" alt="Maison Hafidat · Science de la mémorisation" width={600} height={415}
-          style={{ position: 'absolute', left: '11.2%', top: '3.2%', width: '21.8%', height: 'auto', filter: 'drop-shadow(0 1px 1.5px rgba(40,22,12,.7)) drop-shadow(0 0 8px rgba(40,22,12,.5))' }} />
+        <img src="/images/logo-complet-bordeaux.png" alt="Maison Hafidat · Science de la mémorisation" width={600} height={415}
+          style={{ position: 'absolute', left: '11.2%', top: '3.2%', width: '21.8%', height: 'auto', filter: 'drop-shadow(0 0 2px rgba(253,242,234,.95)) drop-shadow(0 0 7px rgba(253,242,234,.85)) drop-shadow(0 0 16px rgba(253,242,234,.6))' }} />
       </div>
 
       <main style={{ position: 'relative', marginTop: 'calc(-11.3% + 22px)', padding: '0 7.5%', display: 'flex', flexDirection: 'column' }}>
         <div style={{ display: 'grid' }} aria-live="polite">
           {versets.map((v, n) => (
             <figure key={v.reference} aria-hidden={n !== iv} style={{ gridArea: '1 / 1', margin: 0, textAlign: 'center', alignSelf: 'center', opacity: n === iv ? 1 : 0, transition: 'opacity 900ms ease-in-out', pointerEvents: n === iv ? 'auto' : 'none' }}>
-              <p lang="ar" dir="rtl" style={{ margin: 0, fontFamily: "'Gulzar', var(--arabe)", fontSize: 'clamp(26px, 7.4vw, 34px)', lineHeight: 1.8, color: 'var(--bordeaux)' }}>{v.arabe}</p>
+              <p lang="ar" dir="rtl" style={{ margin: 0, fontFamily: 'var(--arabe)', fontSize: 'clamp(24px, 6.6vw, 32px)', lineHeight: 1.6, color: 'var(--bordeaux)' }}>{v.arabe}</p>
               <p style={{ margin: '2px 0 0', fontFamily: 'var(--titre)', fontStyle: 'italic', fontSize: 'clamp(15.5px, 4.1vw, 19px)', lineHeight: 1.3, color: 'var(--encre)' }}>{v.traduction}</p>
               <figcaption style={{ display: 'flex', alignItems: 'center', gap: 14, margin: '9px 0 0' }}>
                 <Ligne /><span style={{ fontSize: 11, letterSpacing: '.22em', color: '#6B5A4E', whiteSpace: 'nowrap', textTransform: 'uppercase' }}>{v.reference}</span><Ligne />

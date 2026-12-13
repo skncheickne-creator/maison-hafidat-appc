@@ -9,7 +9,6 @@
     "preview": "vite preview"
   },
   "dependencies": {
-    "@fontsource/gulzar": "^5.3.1",
     "jszip": "^3.10.2",
     "pdfjs-dist": "^4.10.38",
     "react": "^19.3.1",
