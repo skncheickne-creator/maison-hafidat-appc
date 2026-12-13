@@ -1,9 +1,11 @@
-// Page de connexion, fidèle à la maquette : salle d'étude, verset Tâ-Hâ 20:114, formulaire, installation.
+// Page de connexion : photo des arcades et logo blanc, versets en carrousel (police Gulzar), formulaire, installation.
 // Démonstration : l'adresse saisie oriente vers l'espace correspondant (« admin… » → administration,
 // « enseignante… » ou « moualima… » → espace enseignante, autre → espace élève).
 
-import { useState } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { useEffect, useState } from 'react'
+import { Link, useNavigate } from 'react-router-dom'
+import '@fontsource/gulzar/arabic-400.css'
+import { versets } from '../donnees/demo'
 import { FeuilleInstallation, useInstallation } from './Installer'
 
 const CREME = '#FDF2EA'
@@ -24,6 +26,12 @@ export default function Connexion() {
   const [oubli, setOubli] = useState(false)
   const [feuille, setFeuille] = useState(false)
   const { installee, installer } = useInstallation()
+  const [iv, setIv] = useState(0)
+  useEffect(() => {
+    const reduit = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+    const t = setInterval(() => setIv((n) => (n + 1) % versets.length), reduit ? 14000 : 9000)
+    return () => clearInterval(t)
+  }, [])
 
   const champ = { width: '100%', height: 44, padding: '0 14px', border: '1px solid #CDB9A5', borderRadius: 9, background: 'rgba(255,255,255,.35)', font: '16px var(--texte)', color: 'var(--encre)', outline: 'none' } as const
   const libelle = { display: 'flex', alignItems: 'center', gap: 10, fontSize: 14.5, fontWeight: 600, color: 'var(--encre)', marginBottom: 6 } as const
@@ -35,17 +43,24 @@ export default function Connexion() {
 
   return (
     <div className="connexion" style={{ maxWidth: 560, margin: '0 auto', minHeight: '100dvh', display: 'flex', flexDirection: 'column', background: CREME, overflowX: 'hidden' }}>
-      <img src="/images/connexion-salle.webp" alt="Maison Hafidat · Science de la mémorisation" width={941} height={775}
-        style={{ display: 'block', width: '100%', height: 'auto', flexShrink: 0 }} />
+      <div style={{ position: 'relative', flexShrink: 0 }}>
+        <img src="/images/connexion-arcades.webp" alt="" width={941} height={775} style={{ display: 'block', width: '100%', height: 'auto' }} />
+        <img src="/images/logo-complet-blanc.png" alt="Maison Hafidat · Science de la mémorisation" width={600} height={415}
+          style={{ position: 'absolute', left: '11.2%', top: '3.2%', width: '21.8%', height: 'auto', filter: 'drop-shadow(0 1px 1.5px rgba(40,22,12,.7)) drop-shadow(0 0 8px rgba(40,22,12,.5))' }} />
+      </div>
 
-      <main style={{ position: 'relative', marginTop: '-7.6%', padding: '0 7.5%', display: 'flex', flexDirection: 'column' }}>
-        <figure style={{ margin: 0, textAlign: 'center' }}>
-          <p lang="ar" dir="rtl" style={{ margin: 0, fontFamily: 'var(--arabe)', fontSize: 'clamp(25px, 6.8vw, 34px)', lineHeight: 1.45, color: 'var(--bordeaux)' }}>وَقُل رَّبِّ زِدْنِي عِلْمًا</p>
-          <p style={{ margin: '2px 0 0', fontFamily: 'var(--titre)', fontStyle: 'italic', fontSize: 'clamp(15px, 3.9vw, 19px)', lineHeight: 1.3, whiteSpace: 'nowrap', color: 'var(--encre)' }}>« Et dis : Mon Seigneur ! Accrois mon savoir ! »</p>
-          <figcaption style={{ display: 'flex', alignItems: 'center', gap: 14, margin: '9px 0 0' }}>
-            <Ligne /><span style={{ fontSize: 11, letterSpacing: '.22em', color: '#6B5A4E', whiteSpace: 'nowrap' }}>SOURATE TÂ-HÂ · 20:114</span><Ligne />
-          </figcaption>
-        </figure>
+      <main style={{ position: 'relative', marginTop: 'calc(-11.3% + 22px)', padding: '0 7.5%', display: 'flex', flexDirection: 'column' }}>
+        <div style={{ display: 'grid' }} aria-live="polite">
+          {versets.map((v, n) => (
+            <figure key={v.reference} aria-hidden={n !== iv} style={{ gridArea: '1 / 1', margin: 0, textAlign: 'center', alignSelf: 'center', opacity: n === iv ? 1 : 0, transition: 'opacity 900ms ease-in-out', pointerEvents: n === iv ? 'auto' : 'none' }}>
+              <p lang="ar" dir="rtl" style={{ margin: 0, fontFamily: "'Gulzar', var(--arabe)", fontSize: 'clamp(26px, 7.4vw, 34px)', lineHeight: 1.8, color: 'var(--bordeaux)' }}>{v.arabe}</p>
+              <p style={{ margin: '2px 0 0', fontFamily: 'var(--titre)', fontStyle: 'italic', fontSize: 'clamp(15.5px, 4.1vw, 19px)', lineHeight: 1.3, color: 'var(--encre)' }}>{v.traduction}</p>
+              <figcaption style={{ display: 'flex', alignItems: 'center', gap: 14, margin: '9px 0 0' }}>
+                <Ligne /><span style={{ fontSize: 11, letterSpacing: '.22em', color: '#6B5A4E', whiteSpace: 'nowrap', textTransform: 'uppercase' }}>{v.reference}</span><Ligne />
+              </figcaption>
+            </figure>
+          ))}
+        </div>
 
         <form onSubmit={(e) => { e.preventDefault(); connecter() }} style={{ marginTop: 20, display: 'flex', flexDirection: 'column' }}>
           <label htmlFor="cnx-email" style={libelle}><span style={{ color: 'var(--encre)', display: 'flex' }}>{IcMail}</span>Adresse e-mail</label>
@@ -80,6 +95,14 @@ export default function Connexion() {
             <span style={{ display: 'flex' }}>{IcExterne}</span>
           </button>
         )}
+        <div style={{ marginTop: 18, borderTop: '1px solid #E3D2C1', paddingTop: 14, textAlign: 'center' }}>
+          <p style={{ margin: '0 0 10px', fontSize: 10.5, letterSpacing: '.14em', textTransform: 'uppercase', color: '#7A6A5E' }}>Démonstration · données fictives</p>
+          <div style={{ display: 'flex', gap: 6, justifyContent: 'center' }}>
+            {([['/eleve', 'Élève'], ['/enseignante', 'Enseignante'], ['/admin', 'Administration']] as const).map(([lien, nom]) => (
+              <Link key={lien} to={lien} style={{ height: 34, padding: '0 10px', display: 'inline-flex', alignItems: 'center', border: '1px solid var(--bordeaux)', borderRadius: 7, color: 'var(--bordeaux)', fontSize: 12.5, fontWeight: 600, textDecoration: 'none', whiteSpace: 'nowrap' }}>{nom}</Link>
+            ))}
+          </div>
+        </div>
       </main>
 
       <img src="/images/connexion-drape.webp" alt="" aria-hidden="true" width={941} height={161}
