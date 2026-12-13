@@ -20,6 +20,7 @@ import {
 import { BlocCompte, EtapesInscription, inviterPourDe } from './Compte'
 import { MODE_REEL } from '../auth/local'
 import CadreAdmin, { EnTeteAdmin, Filtres, IA, Note, Recherche, Section, Selecteur, Statut, Tableau, Vide, dateFr, euros } from './ui'
+import ChampTelephone from './Telephone'
 
 const FORMULES: Formule[] = ['Bidaya', 'Thabat', 'Itqan']
 
@@ -117,7 +118,7 @@ export function NouvelleEleve() {
             <label className="a-champ">Prénom<input value={f.prenom} onChange={set('prenom')} autoComplete="off" /></label>
             <label className="a-champ">Nom<input value={f.nom} onChange={set('nom')} autoComplete="off" /></label>
             <label className="a-champ">E-mail (identifiant de connexion)<input type="email" value={f.email} onChange={set('email')} autoComplete="off" /></label>
-            <label className="a-champ">Téléphone<input type="tel" value={f.telephone} onChange={set('telephone')} autoComplete="off" /></label>
+            <ChampTelephone valeur={f.telephone} pays={f.pays} onChange={(v) => setF((x) => ({ ...x, telephone: v }))} />
             <label className="a-champ">Pays de résidence<input value={f.pays} onChange={set('pays')} /></label>
           </div>
         </Section>
@@ -284,7 +285,7 @@ function ChampsCoordonnees({ id }: { id: string }) {
     <form onSubmit={(e) => { e.preventDefault(); majDossierEleve(id, f); setOk(true); window.setTimeout(() => setOk(false), 2000) }}>
       <div className="a-form">
         <label className="a-champ">E-mail<input type="email" value={f.email} onChange={(e) => setF({ ...f, email: e.target.value })} /></label>
-        <label className="a-champ">Téléphone<input type="tel" value={f.telephone} onChange={(e) => setF({ ...f, telephone: e.target.value })} /></label>
+        <ChampTelephone valeur={f.telephone} pays={f.pays} onChange={(v) => setF((x) => ({ ...x, telephone: v }))} />
         <label className="a-champ">Pays<input value={f.pays} onChange={(e) => setF({ ...f, pays: e.target.value })} /></label>
       </div>
       {(modifie || ok) && <button type="submit" className="a-btn a-petit" style={{ marginTop: 10 }} disabled={!modifie}>{ok ? 'Enregistré' : 'Enregistrer'}</button>}

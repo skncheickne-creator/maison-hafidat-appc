@@ -13,6 +13,7 @@ import CadreAdmin, { EnTeteAdmin, Filtres, IA, Note, Recherche, Section, Statut,
 import { joursManquants, suivisDe, useSuivis } from '../suivi/store'
 import { SEUIL_ALERTE } from '../suivi/notifs'
 import { useProgrammes } from '../programme/store'
+import ChampTelephone from './Telephone'
 
 const ACTIVE = { fond: '#E1E7D3', encre: '#3F4A26' }, SUSPENDUE = { fond: '#F2D9D3', encre: '#8A2A22' }
 
@@ -84,7 +85,7 @@ export function NouvelleEnseignante() {
           <label className="a-champ">Nom<input value={f.nom} onChange={set('nom')} /></label>
           <label className="a-champ">Fonction<input value={f.fonction} onChange={set('fonction')} /></label>
           <label className="a-champ">E-mail (identifiant de connexion)<input type="email" value={f.email} onChange={set('email')} /></label>
-          <label className="a-champ">Téléphone<input type="tel" value={f.telephone} onChange={set('telephone')} /></label>
+          <ChampTelephone valeur={f.telephone} onChange={(v) => setF((x) => ({ ...x, telephone: v }))} />
           <label className="a-champ">Ville<input value={f.ville} onChange={set('ville')} /></label>
           <label className="a-champ large">Jours d’enseignement<input value={f.jours} onChange={set('jours')} placeholder="Par exemple : lundi, mercredi, samedi" /></label>
         </div>
@@ -224,7 +225,7 @@ function FormEnseignante({ id }: { id: string }) {
         <label className="a-champ">Nom<input value={f.nom} onChange={set('nom')} /></label>
         <label className="a-champ large">Fonction<input value={f.fonction} onChange={set('fonction')} /></label>
         <label className="a-champ">E-mail<input type="email" value={f.email} onChange={set('email')} /></label>
-        <label className="a-champ">Téléphone<input type="tel" value={f.telephone} onChange={set('telephone')} /></label>
+        <ChampTelephone valeur={f.telephone} onChange={(v) => setF((x) => ({ ...x, telephone: v }))} />
         <label className="a-champ">Ville<input value={f.ville} onChange={set('ville')} /></label>
         <label className="a-champ">Jours<input value={f.jours} onChange={set('jours')} /></label>
       </div>
