@@ -5,8 +5,9 @@ import { Link, useLocation, useNavigate, useParams } from 'react-router-dom'
 import AvatarPerso from '../commun/AvatarPerso'
 import { ajouterEnseignante, documentsPour, majEnseignante, useEquipe, TYPES_DOCUMENT } from '../profil/equipe'
 import { useProfils } from '../profil/store'
-import { ETATS_INVITATION, STATUTS_PRESENCE, STATUTS_SUIVI, aujourdhui, compteActif, majDossierEleve, majDossierEnseignante, maj, nouvelId, useAdmin } from './store'
-import { NotesPrivees, useEcrire } from './Eleves'
+import { envoyerInvitation, STATUTS_PRESENCE, STATUTS_SUIVI, aujourdhui, compteActif, majDossierEleve, majDossierEnseignante, maj, nouvelId, useAdmin } from './store'
+import { ChoixInvitation, NotesPrivees, useEcrire } from './Eleves'
+import { BlocCompte } from './Compte'
 import CadreAdmin, { EnTeteAdmin, Filtres, IA, Note, Recherche, Section, Statut, Tableau, dateFr } from './ui'
 
 const ACTIVE = { fond: '#E1E7D3', encre: '#3F4A26' }, SUSPENDUE = { fond: '#F2D9D3', encre: '#8A2A22' }
@@ -49,6 +50,7 @@ export default function ListeEnseignantesAdmin() {
 export function NouvelleEnseignante() {
   const naviguer = useNavigate()
   const [f, setF] = useState({ prenom: '', nom: '', fonction: 'Enseignante de Coran', email: '', telephone: '', ville: '', jours: '' })
+  const [invitation, setInvitation] = useState<'maintenant' | 'plus-tard'>('maintenant')
   const [erreur, setErreur] = useState<string | null>(null)
   const set = (k: keyof typeof f) => (e: { target: { value: string } }) => setF({ ...f, [k]: e.target.value })
   const valider = () => {
@@ -56,7 +58,8 @@ export function NouvelleEnseignante() {
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(f.email)) return setErreur('Indiquez une adresse e-mail valide.')
     const id = ajouterEnseignante({ prenom: f.prenom.trim(), nom: f.nom.trim(), fonction: f.fonction, telephone: f.telephone, ville: f.ville })
     maj((d) => ({ enseignantes: { ...d.enseignantes, [id]: { id, email: f.email.trim(), statut: 'active', arriveeLe: aujourdhui(), invitation: { etat: 'a-envoyer' }, notes: [], jours: f.jours } } }), `Enseignante ajoutée : ${f.prenom} ${f.nom}`)
-    naviguer(`/admin/enseignantes/${id}`, { state: { message: 'Enseignante ajoutée. Son invitation est prête à être envoyée.' } })
+    if (invitation === 'maintenant') envoyerInvitation('enseignante', id)
+    naviguer(`/admin/enseignantes/${id}`, { state: { message: invitation === 'maintenant' ? 'Dossier créé. L’invitation est en file d’attente : elle partira dès que le service d’e-mails sera configuré.' : 'Dossier créé. Vous pourrez envoyer l’invitation depuis ce dossier.' } })
   }
   return (
     <CadreAdmin actif="enseignantes">
@@ -66,11 +69,12 @@ export function NouvelleEnseignante() {
           <label className="a-champ">Prénom<input value={f.prenom} onChange={set('prenom')} /></label>
           <label className="a-champ">Nom<input value={f.nom} onChange={set('nom')} /></label>
           <label className="a-champ">Fonction<input value={f.fonction} onChange={set('fonction')} /></label>
-          <label className="a-champ">E-mail<input type="email" value={f.email} onChange={set('email')} /></label>
+          <label className="a-champ">E-mail (identifiant de connexion)<input type="email" value={f.email} onChange={set('email')} /></label>
           <label className="a-champ">Téléphone<input type="tel" value={f.telephone} onChange={set('telephone')} /></label>
           <label className="a-champ">Ville<input value={f.ville} onChange={set('ville')} /></label>
           <label className="a-champ large">Jours d’enseignement<input value={f.jours} onChange={set('jours')} placeholder="Par exemple : lundi, mercredi, samedi" /></label>
         </div>
+        <ChoixInvitation valeur={invitation} onChange={setInvitation} />
         {erreur && <Note ton="alerte">{erreur}</Note>}
         <div style={{ display: 'flex', gap: 10, marginTop: 24 }}>
           <button type="submit" className="a-btn">Créer le dossier</button>
@@ -134,19 +138,12 @@ export function DossierEnseignanteAdmin() {
           <Section titre="Informations">
             <FormEnseignante id={id} />
           </Section>
-          <Section titre="Accès au compte">
-            <dl className="a-dl">
-              <dt>Compte</dt><dd>{ETATS_INVITATION[dos.invitation.etat]}{dos.invitation.le ? ` · ${dateFr(dos.invitation.le)}` : ''}</dd>
-              <dt>Arrivée</dt><dd>{dateFr(dos.arriveeLe)}</dd>
-              <dt>Jours</dt><dd>{dos.jours || '—'}</dd>
-            </dl>
-            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginTop: 12 }}>
-              {dos.invitation.etat !== 'acceptee' && <button type="button" className="a-btn-contour a-petit" onClick={() => flash('L’invitation est prête. Son envoi se fera dès que le service d’e-mails et les comptes serveur seront configurés.')}>{dos.invitation.etat === 'a-envoyer' ? 'Envoyer l’invitation' : 'Renvoyer l’invitation'}</button>}
-              {dos.statut === 'suspendue'
-                ? <button type="button" className="a-btn a-petit" onClick={() => { majDossierEnseignante(id, { statut: 'active' }, `Accès de ${nom} réactivé`); flash('Accès réactivé.') }}>Réactiver l’accès</button>
-                : <button type="button" className="a-btn-discret a-petit" style={{ color: '#8A2A22' }} onClick={() => { majDossierEnseignante(id, { statut: 'suspendue' }, `Accès de ${nom} suspendu`); flash('Accès suspendu.') }}>Suspendre l’accès</button>}
-            </div>
-          </Section>
+          <div>
+            <BlocCompte type="enseignante" id={id} />
+            <Section titre="Organisation">
+              <dl className="a-dl"><dt>Arrivée</dt><dd>{dateFr(dos.arriveeLe)}</dd><dt>Jours</dt><dd>{dos.jours || '—'}</dd></dl>
+            </Section>
+          </div>
         </div>
       )}
 

@@ -5,6 +5,7 @@
 import { useSyncExternalStore } from 'react'
 import { CALENDRIER, majAbonnement, majProfil, lireProfils, type Formule, type TypeEvenement } from '../profil/store'
 import { lireEquipe } from '../profil/equipe'
+import { PROCEDURES_DEMO } from './procedures'
 import { ajouterNotifPubliee } from '../ressources/store'
 
 /* ---------- Types ---------- */
@@ -16,25 +17,38 @@ export const STATUTS_ELEVE: Record<StatutEleve, { nom: string; fond: string; enc
   suspendue: { nom: 'Suspendue', fond: '#F2D9D3', encre: '#8A2A22' },
   ancienne: { nom: 'Ancienne élève', fond: '#E8E1D8', encre: '#5C4A3F' },
 }
-export type EtatInvitation = 'a-envoyer' | 'envoyee' | 'acceptee'
-export const ETATS_INVITATION: Record<EtatInvitation, string> = { 'a-envoyer': 'Invitation à envoyer', envoyee: 'Invitation envoyée', acceptee: 'Compte activé' }
+/** a-envoyer : pas encore envoyée · en-file : demandée, en attente du service d'e-mails · envoyee : lien envoyé · acceptee : mot de passe créé. */
+export type EtatInvitation = 'a-envoyer' | 'en-file' | 'envoyee' | 'acceptee'
+export const ETATS_INVITATION: Record<EtatInvitation, string> = { 'a-envoyer': 'Invitation non envoyée', 'en-file': 'Envoi en attente du service e-mail', envoyee: 'Invitation envoyée', acceptee: 'Compte activé' }
+export const COULEURS_INVITATION: Record<EtatInvitation, { fond: string; encre: string }> = {
+  'a-envoyer': { fond: '#EFE0C6', encre: '#6B4A1F' }, 'en-file': { fond: '#E3E6EA', encre: '#3F5A6B' }, envoyee: { fond: '#EEE3EA', encre: '#6B3F5C' }, acceptee: { fond: '#E1E7D3', encre: '#3F4A26' },
+}
+/** Aucun service d'envoi n'est encore relié : les invitations restent en file d'attente. */
+export const SERVICE_INVITATIONS_ACTIF = false
+export interface Signalement {
+  id: string; enseignante: string; eleve?: string; categorie: string; urgence: 'normale' | 'importante' | 'urgente'
+  description: string; date: string; statut: 'nouveau' | 'en-cours' | 'resolu'; reponse?: string; traitePar?: string
+}
+export const CATEGORIES_SIGNALEMENT = ['Difficulté pédagogique', 'Absences répétées', 'Comportement', 'Situation personnelle de l’élève', 'Paiement', 'Problème technique', 'Autre']
+export interface Procedure { id: string; titre: string; categorie: string; contenu: string; ordre: number; majLe: string; par: string }
+export interface NotifAdmin { id: string; titre: string; detail?: string; lien: string; date: string; lu: boolean }
 export interface Note { id: string; texte: string; le: string; par: string }
 export interface DossierEleve {
   id: string; email: string; telephone: string; pays: string; naissance?: string
   statut: StatutEleve; enseignante: string | null; inscritLe: string; debutAbonnement: string
-  invitation: { etat: EtatInvitation; le?: string }; notes: Note[]
+  invitation: { etat: EtatInvitation; le?: string }; notes: Note[]; creneaux?: string
 }
 export interface DossierEnseignante {
   id: string; email: string; statut: 'active' | 'suspendue'; arriveeLe: string
   invitation: { etat: EtatInvitation; le?: string }; notes: Note[]; jours: string
 }
-export interface ConfigFormule { seances: number; tarif: number; periodicites: string[]; modalites: string; description: string }
+export interface ConfigFormule { seances: number; tarif: number; periodicites: string[]; modalites: string; description: string; tarifs?: Record<string, number>; fraisInscription?: number }
 export interface Paiement { id: string; eleve: string; montant: number; date: string; mode: string; periode: string; statut: 'recu' | 'attente' }
 export interface Relance { id: string; eleve: string; date: string; motif: string; canal: string; par: string }
 export type StatutSuivi = 'non-renseigne' | 'attente' | 'traite'
 export const STATUTS_SUIVI: Record<StatutSuivi, { nom: string; fond: string; encre: string }> = {
-  'non-renseigne': { nom: 'Non renseigné', fond: '#F2D9D3', encre: '#8A2A22' },
-  attente: { nom: 'En attente de traitement', fond: '#EFE0C6', encre: '#6B4A1F' },
+  'non-renseigne': { nom: 'Non renseigné par l’élève', fond: '#F2D9D3', encre: '#8A2A22' },
+  attente: { nom: 'À traiter par l’enseignante', fond: '#EFE0C6', encre: '#6B4A1F' },
   traite: { nom: 'Traité', fond: '#E1E7D3', encre: '#3F4A26' },
 }
 export interface Suivi { id: string; eleve: string; enseignante: string; date: string; statut: StatutSuivi; resume?: string; traiteLe?: string; attention?: boolean; interventions: Note[] }
@@ -73,7 +87,7 @@ export const PERMISSIONS: Record<Permission, string> = {
   eleves: 'Gestion des élèves', enseignantes: 'Gestion des enseignantes', paiements: 'Gestion des paiements', emails: 'Envoi d’e-mails',
   ressources: 'Publication de ressources', documents: 'Gestion des documents', pedagogie: 'Supervision pédagogique', automatisations: 'Gestion des automatisations',
 }
-export interface CompteAdmin { id: string; prenom: string; nom: string; email: string; role: 'fondatrice' | 'administratrice'; permissions: Permission[]; statut: 'active' | 'invitee' | 'suspendue'; creeLe: string }
+export interface CompteAdmin { id: string; prenom: string; nom: string; email: string; role: 'fondatrice' | 'administratrice'; permissions: Permission[]; statut: 'active' | 'invitee' | 'suspendue'; creeLe: string; avatar?: string; photo?: string }
 export interface Action { id: string; date: string; par: string; action: string }
 
 interface Donnees {
@@ -84,6 +98,7 @@ interface Donnees {
   avertissements: Avertissement[]; modelesAvertissement: Modele[]
   automatisations: Automatisation[]; calendrier: Evenement[]
   comptes: CompteAdmin[]; session: string; journal: Action[]
+  signalements: Signalement[]; procedures: Procedure[]; notifications: NotifAdmin[]
 }
 
 /* ---------- Données de démonstration ---------- */
@@ -93,7 +108,7 @@ const TOUTES_PERMISSIONS = Object.keys(PERMISSIONS) as Permission[]
 
 const DEMO: Donnees = {
   eleves: {
-    maryam: { id: 'maryam', email: 'maryam.diallo@exemple.fr', telephone: '+33 6 41 20 33 18', pays: 'France', statut: 'active', enseignante: 'amina', inscritLe: '2025-09-02', debutAbonnement: '2026-09-01', invitation: { etat: 'acceptee', le: '2025-09-02' }, notes: [n('n1', 'Préfère être contactée par message plutôt que par téléphone.', '2026-10-04')] },
+    maryam: { id: 'maryam', email: 'maryam.diallo@exemple.fr', telephone: '+33 6 41 20 33 18', pays: 'France', statut: 'active', enseignante: 'amina', inscritLe: '2025-09-02', debutAbonnement: '2026-09-01', invitation: { etat: 'acceptee', le: '2025-09-02' }, creneaux: 'Lundi et jeudi à 18 h', notes: [n('n1', 'Préfère être contactée par message plutôt que par téléphone.', '2026-10-04')] },
     safiya: { id: 'safiya', email: 'safiya.benali@exemple.fr', telephone: '+33 7 52 10 44 90', pays: 'France', statut: 'active', enseignante: 'amina', inscritLe: '2026-01-10', debutAbonnement: '2026-12-05', invitation: { etat: 'acceptee', le: '2026-01-10' }, notes: [] },
     nour: { id: 'nour', email: 'nour.haddad@exemple.be', telephone: '+32 470 12 34 56', pays: 'Belgique', statut: 'active', enseignante: 'souad', inscritLe: '2026-03-18', debutAbonnement: '2026-09-18', invitation: { etat: 'acceptee', le: '2026-03-18' }, notes: [] },
     khadija: { id: 'khadija', email: 'khadija.sow@exemple.sn', telephone: '+221 77 123 45 67', pays: 'Sénégal', statut: 'active', enseignante: 'nadia', inscritLe: '2026-11-20', debutAbonnement: '2026-11-20', invitation: { etat: 'acceptee', le: '2026-11-21' }, notes: [] },
@@ -101,7 +116,7 @@ const DEMO: Donnees = {
     hawa: { id: 'hawa', email: 'hawa.camara@exemple.fr', telephone: '+33 6 18 90 57 02', pays: 'France', statut: 'active', enseignante: 'souad', inscritLe: '2026-02-14', debutAbonnement: '2026-11-14', invitation: { etat: 'acceptee', le: '2026-02-14' }, notes: [] },
     lina: { id: 'lina', email: 'lina.rahmani@exemple.ma', telephone: '+212 6 61 23 45 67', pays: 'Maroc', statut: 'active', enseignante: 'souad', inscritLe: '2026-04-03', debutAbonnement: '2026-10-03', invitation: { etat: 'acceptee', le: '2026-04-03' }, notes: [n('n2', 'Paiement d’octobre reçu en retard, échéancier accordé.', '2026-10-15')] },
     salma: { id: 'salma', email: 'salma.idrissi@exemple.fr', telephone: '+33 7 81 45 66 10', pays: 'France', statut: 'inscription', enseignante: null, inscritLe: '2026-12-09', debutAbonnement: '2027-01-05', invitation: { etat: 'a-envoyer' }, notes: [] },
-    rania: { id: 'rania', email: 'rania.mekki@exemple.ca', telephone: '+1 514 555 0142', pays: 'Canada', statut: 'inscription', enseignante: 'hafsa', inscritLe: '2026-12-06', debutAbonnement: '2027-01-02', invitation: { etat: 'envoyee', le: '2026-12-07' }, notes: [] },
+    rania: { id: 'rania', email: 'rania.mekki@exemple.ca', telephone: '+1 514 555 0142', pays: 'Canada', statut: 'inscription', enseignante: 'hafsa', inscritLe: '2026-12-06', debutAbonnement: '2027-01-02', invitation: { etat: 'en-file', le: '2026-12-07' }, creneaux: 'Mercredi à 19 h (heure de Montréal)', notes: [] },
     zineb: { id: 'zineb', email: 'zineb.ouali@exemple.fr', telephone: '+33 6 02 37 81 64', pays: 'France', statut: 'suspendue', enseignante: 'nadia', inscritLe: '2025-11-12', debutAbonnement: '2026-05-12', invitation: { etat: 'acceptee', le: '2025-11-12' }, notes: [n('n3', 'Accès suspendu le 2 décembre : deux échéances impayées.', '2026-12-02')] },
     aicha: { id: 'aicha', email: 'aicha.ba@exemple.fr', telephone: '+33 6 90 12 11 05', pays: 'France', statut: 'ancienne', enseignante: null, inscritLe: '2024-09-05', debutAbonnement: '2025-09-05', invitation: { etat: 'acceptee', le: '2024-09-05' }, notes: [n('n4', 'A terminé le Juz ‘Amma en juin 2026.', '2026-06-30')] },
   },
@@ -109,12 +124,12 @@ const DEMO: Donnees = {
     amina: { id: 'amina', email: 'amina.kane@maisonhafidat.fr', statut: 'active', arriveeLe: '2024-09-01', invitation: { etat: 'acceptee', le: '2024-09-01' }, notes: [], jours: 'Lundi, mercredi, jeudi, dimanche' },
     souad: { id: 'souad', email: 'souad.belkacem@maisonhafidat.fr', statut: 'active', arriveeLe: '2025-01-15', invitation: { etat: 'acceptee', le: '2025-01-15' }, notes: [], jours: 'Mardi, jeudi, samedi' },
     nadia: { id: 'nadia', email: 'nadia.traore@maisonhafidat.fr', statut: 'active', arriveeLe: '2025-09-01', invitation: { etat: 'acceptee', le: '2025-09-01' }, notes: [], jours: 'Lundi, vendredi' },
-    hafsa: { id: 'hafsa', email: 'hafsa.mansour@maisonhafidat.fr', statut: 'active', arriveeLe: '2026-11-25', invitation: { etat: 'envoyee', le: '2026-11-25' }, notes: [], jours: 'Mercredi, samedi' },
+    hafsa: { id: 'hafsa', email: 'hafsa.mansour@maisonhafidat.fr', statut: 'active', arriveeLe: '2026-11-25', invitation: { etat: 'en-file', le: '2026-11-25' }, notes: [], jours: 'Mercredi, samedi' },
   },
   formules: {
-    Bidaya: { seances: 1, tarif: 45, periodicites: ['Mensuelle', 'Trimestrielle'], modalites: 'Virement ou carte, à régler avant le 5 du mois.', description: 'Pour débuter ou reprendre en douceur.' },
-    Thabat: { seances: 2, tarif: 80, periodicites: ['Mensuelle', 'Trimestrielle', 'Semestrielle'], modalites: 'Virement ou carte, à régler avant le 5 du mois.', description: 'Pour avancer avec régularité.' },
-    Itqan: { seances: 3, tarif: 110, periodicites: ['Mensuelle', 'Trimestrielle', 'Semestrielle', 'Annuelle'], modalites: 'Virement ou carte, à régler avant le 5 du mois.', description: 'Pour un accompagnement intensif.' },
+    Bidaya: { seances: 1, tarif: 45, tarifs: { Mensuelle: 45, Trimestrielle: 130 }, fraisInscription: 0, periodicites: ['Mensuelle', 'Trimestrielle'], modalites: 'Virement ou carte, à régler avant le 5 du mois.', description: 'Pour débuter ou reprendre en douceur.' },
+    Thabat: { seances: 2, tarif: 80, tarifs: { Mensuelle: 80, Trimestrielle: 230, Semestrielle: 450 }, fraisInscription: 0, periodicites: ['Mensuelle', 'Trimestrielle', 'Semestrielle'], modalites: 'Virement ou carte, à régler avant le 5 du mois.', description: 'Pour avancer avec régularité.' },
+    Itqan: { seances: 3, tarif: 110, tarifs: { Mensuelle: 110, Trimestrielle: 320, Semestrielle: 620, Annuelle: 1200 }, fraisInscription: 0, periodicites: ['Mensuelle', 'Trimestrielle', 'Semestrielle', 'Annuelle'], modalites: 'Virement ou carte, à régler avant le 5 du mois.', description: 'Pour un accompagnement intensif.' },
   },
   paiements: [
     { id: 'p1', eleve: 'maryam', montant: 240, date: '2026-09-01', mode: 'Virement', periode: 'Sept.–nov. 2026', statut: 'recu' },
@@ -187,14 +202,23 @@ const DEMO: Donnees = {
     { id: 'cal-r4', debut: '2027-06-10', type: 'reunion', titre: 'Réunion de fin d’année', detail: 'Préparation des évaluations de fin d’année.', public: 'enseignantes' },
   ],
   comptes: [
-    { id: 'fondatrice', prenom: 'Fondatrice', nom: 'Maison Hafidat', email: 'direction@maisonhafidat.fr', role: 'fondatrice', permissions: TOUTES_PERMISSIONS, statut: 'active', creeLe: '2024-09-01' },
-    { id: 'admin-demo', prenom: 'Sarah', nom: 'Exemple', email: 'administration@maisonhafidat.fr', role: 'administratrice', permissions: ['eleves', 'paiements', 'emails', 'documents'], statut: 'invitee', creeLe: '2026-12-10' },
+    { id: 'fondatrice', prenom: '', nom: 'Maison Hafidat', email: 'direction@maisonhafidat.fr', role: 'fondatrice', permissions: TOUTES_PERMISSIONS, statut: 'active', creeLe: '2024-09-01', avatar: 'ivoire' },
+    { id: 'admin-demo', prenom: 'Sarah', nom: 'Exemple', email: 'administration@maisonhafidat.fr', role: 'administratrice', permissions: ['eleves', 'paiements', 'emails', 'documents'], statut: 'invitee', creeLe: '2026-12-10', avatar: 'nuit' },
   ],
   session: 'fondatrice',
   journal: [
     { id: 'j1', date: '2026-12-10T09:12', par: 'Fondatrice', action: 'Compte administratif créé pour Sarah Exemple' },
     { id: 'j2', date: '2026-12-09T18:40', par: 'Fondatrice', action: 'Inscription de Salma Idrissi enregistrée' },
     { id: 'j3', date: '2026-12-02T11:05', par: 'Fondatrice', action: 'Accès de Zineb Ouali suspendu' },
+  ],
+  signalements: [
+    { id: 'sg1', enseignante: 'souad', eleve: 'hawa', categorie: 'Absences répétées', urgence: 'importante', description: 'Hawa a manqué deux cours sur les trois derniers sans prévenir et ne répond pas à mes messages depuis lundi.', date: '2026-12-12', statut: 'nouveau' },
+  ],
+  procedures: PROCEDURES_DEMO,
+  notifications: [
+    { id: 'na1', titre: 'Nouveau signalement de Moualima Souad', detail: 'Absences répétées · Hawa Camara', lien: '/admin/signalements', date: '2026-12-12T19:20', lu: false },
+    { id: 'na2', titre: 'Nouvelle inscription : Salma Idrissi', detail: 'Étapes à finaliser', lien: '/admin/eleves/salma', date: '2026-12-09T18:40', lu: false },
+    { id: 'na3', titre: 'Paiement en attente : Khadija Sow', lien: '/admin/abonnements?onglet=paiements', date: '2026-12-06T09:00', lu: true },
   ],
 }
 
@@ -209,6 +233,11 @@ function lire(): Donnees {
     const b = localStorage.getItem(CLE)
     const s = b ? JSON.parse(b) : {}
     cache = { ...DEMO, ...s, eleves: { ...DEMO.eleves, ...s.eleves }, enseignantes: { ...DEMO.enseignantes, ...s.enseignantes } }
+    // Données enregistrées avant l'ajout des tarifs par périodicité, des créneaux et du prénom de la fondatrice.
+    const c = cache!
+    c.formules = Object.fromEntries(Object.entries(c.formules).map(([k, f]) => [k, { ...DEMO.formules[k as Formule], ...f, tarifs: f.tarifs ?? DEMO.formules[k as Formule].tarifs }])) as Donnees['formules']
+    c.comptes = c.comptes.map((x) => (x.id === 'fondatrice' && x.prenom === 'Fondatrice' ? { ...x, prenom: '', avatar: x.avatar ?? 'ivoire' } : x))
+    c.eleves = Object.fromEntries(Object.entries(c.eleves).map(([k, e]) => [k, e.creneaux === undefined && DEMO.eleves[k]?.creneaux ? { ...e, creneaux: DEMO.eleves[k].creneaux } : e]))
   } catch { cache = DEMO }
   return cache!
 }
@@ -283,6 +312,54 @@ export function ajouterEleve(e: { prenom: string; nom: string; email: string; te
 
 export function majDossierEnseignante(id: string, m: Partial<DossierEnseignante>, action?: string) {
   maj((d) => ({ enseignantes: { ...d.enseignantes, [id]: { ...d.enseignantes[id], ...m } } }), action)
+}
+
+/* ---------- Comptes : invitations ---------- */
+
+/** Demande l'envoi du lien d'invitation (l'adresse e-mail sert d'identifiant).
+ *  Sans service d'envoi relié, la demande reste en file d'attente : rien n'est envoyé. */
+export function envoyerInvitation(type: 'eleve' | 'enseignante', id: string, renvoi = false) {
+  const etat: EtatInvitation = SERVICE_INVITATIONS_ACTIF ? 'envoyee' : 'en-file'
+  const nom = type === 'eleve' ? nomEleve(id) : nomEnseignante(id)
+  const action = `${renvoi ? 'Invitation renvoyée' : 'Invitation demandée'} pour ${nom}${SERVICE_INVITATIONS_ACTIF ? '' : ' (en attente du service e-mail)'}`
+  if (type === 'eleve') majDossierEleve(id, { invitation: { etat, le: aujourdhui() } }, action)
+  else majDossierEnseignante(id, { invitation: { etat, le: aujourdhui() } }, action)
+}
+/** Démonstration : simule l'ouverture du lien et la création du mot de passe. */
+export function activerCompteDemo(type: 'eleve' | 'enseignante', id: string) {
+  const nom = type === 'eleve' ? nomEleve(id) : nomEnseignante(id)
+  if (type === 'eleve') majDossierEleve(id, { invitation: { etat: 'acceptee', le: aujourdhui() } })
+  else majDossierEnseignante(id, { invitation: { etat: 'acceptee', le: aujourdhui() } })
+  notifier({ titre: `Compte activé : ${nom}`, lien: type === 'eleve' ? `/admin/eleves/${id}` : `/admin/enseignantes/${id}` })
+}
+
+export function notifier(n: { titre: string; detail?: string; lien: string }) {
+  maj((d) => ({ notifications: [{ id: nouvelId('na'), date: maintenant(), lu: false, ...n }, ...d.notifications].slice(0, 100) }))
+}
+
+/** Signalement envoyé par une enseignante depuis son espace. */
+export function envoyerSignalement(s: Omit<Signalement, 'id' | 'date' | 'statut'>) {
+  const sg: Signalement = { ...s, id: nouvelId('sg'), date: aujourdhui(), statut: 'nouveau' }
+  maj((d) => ({ signalements: [sg, ...d.signalements] }))
+  notifier({ titre: `Nouveau signalement de ${titreEnseignante(s.enseignante)}`, detail: `${s.categorie}${s.eleve ? ' · ' + nomEleve(s.eleve) : ''}`, lien: '/admin/signalements' })
+}
+
+/* ---------- Étapes d'une nouvelle inscription ---------- */
+
+export interface Etape { cle: string; nom: string; fait: boolean; detail: string }
+export function etapesInscription(id: string, d = lire(), docs: { type: string; destinataire: string }[] = lireEquipe().documents): Etape[] {
+  const e = d.eleves[id]; const ab = lireProfils().abonnements[id]
+  const paye = d.paiements.some((p) => p.eleve === id && p.statut === 'recu') || ab?.statut === 'À jour'
+  const contrat = docs.some((x) => x.type === 'contrat-eleve' && x.destinataire === id)
+  const inv = e?.invitation.etat
+  return [
+    { cle: 'enseignante', nom: 'Attribution de l’enseignante', fait: !!e?.enseignante, detail: e?.enseignante ? titreEnseignante(e.enseignante) : 'À attribuer' },
+    { cle: 'paiement', nom: 'Paiement', fait: paye, detail: paye ? 'Paiement reçu' : 'Aucun paiement reçu' },
+    { cle: 'contrat', nom: 'Contrat', fait: contrat, detail: contrat ? 'Contrat déposé dans son espace' : 'Contrat à déposer' },
+    { cle: 'creneaux', nom: 'Créneaux de cours', fait: !!e?.creneaux?.trim(), detail: e?.creneaux?.trim() || 'À définir' },
+    { cle: 'invitation', nom: 'Invitation', fait: inv === 'envoyee' || inv === 'acceptee', detail: inv ? ETATS_INVITATION[inv] : '—' },
+    { cle: 'activation', nom: 'Activation du compte', fait: inv === 'acceptee', detail: inv === 'acceptee' ? 'Mot de passe créé' : 'En attente de l’élève' },
+  ]
 }
 
 /* ---------- Destinataires ---------- */

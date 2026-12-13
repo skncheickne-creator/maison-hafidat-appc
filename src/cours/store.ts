@@ -135,3 +135,12 @@ export const nouvelIdCours = (p: string) => `${p}-${Date.now().toString(36)}${Ma
 
 /** Vue administration : toutes les fiches, points et évaluations de l'institut. */
 export const useCoursTous = () => useDonnees()
+
+/** Import (reprise de données) : ajoute des fiches sans envoyer de notification ; ignore celles déjà présentes. */
+export function importerFiches(fiches: Fiche[]) {
+  const d = lire()
+  const cles = new Set(d.fiches.map((f) => `${f.eleve}|${f.date}`))
+  const nouvelles = fiches.filter((f) => !cles.has(`${f.eleve}|${f.date}`))
+  ecrire({ ...d, fiches: [...nouvelles, ...d.fiches] })
+  return nouvelles.length
+}

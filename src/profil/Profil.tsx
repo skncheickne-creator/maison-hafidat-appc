@@ -127,6 +127,7 @@ export function Profil() {
           <Ligne vers="/eleve/profil/notifications" icone={Ic.cloche} titre="Notifications" />
           <Ligne vers="/eleve/profil/mot-de-passe" icone={Ic.cadenas} titre="Modifier mon mot de passe" />
           <Ligne onClick={contacter.administration} icone={Ic.message} titre="Contacter l’administration" />
+          <Ligne vers="/eleve/profil/guide" icone={IcGuide} titre="Guide d’utilisation" />
         </ul>
       </Rubrique>
 
@@ -137,8 +138,11 @@ export function Profil() {
   )
 }
 
+const IcGuide = <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M12 6c-2-1.5-5-2-8-1.5V19c3-.5 6 0 8 1.5 2-1.5 5-2 8-1.5V4.5C17 4 14 4.5 12 6z" /><path d="M12 6v14.5" /></svg>
+
 /* ---------- Sous-pages ---------- */
 
+export { IcGuide }
 export const EnTete = ({ titre, retour = '/eleve/profil' }: { titre: string; retour?: string }) => (
   <>
     <header style={{ display: 'flex', alignItems: 'center', gap: 6 }}>

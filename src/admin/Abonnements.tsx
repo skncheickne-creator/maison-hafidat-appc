@@ -116,7 +116,7 @@ function NouveauPaiement({ eleve }: { eleve?: string }) {
   const d = useAdmin()
   const { eleves, abonnements } = useProfils()
   const [ouvert, setOuvert] = useState(false)
-  const [p, setP] = useState<Omit<Paiement, 'id'>>({ eleve: eleve ?? '', montant: eleve && abonnements[eleve] ? d.formules[abonnements[eleve].formule].tarif : 0, date: aujourdhui(), mode: 'Virement', periode: '', statut: 'recu' })
+  const [p, setP] = useState<Omit<Paiement, 'id'>>({ eleve: eleve ?? '', montant: eleve && abonnements[eleve] ? (d.formules[abonnements[eleve].formule].tarifs?.[abonnements[eleve].periodicite] ?? d.formules[abonnements[eleve].formule].tarif) : 0, date: aujourdhui(), mode: 'Virement', periode: '', statut: 'recu' })
   if (!ouvert) return <button type="button" className="a-btn-contour a-petit" onClick={() => setOuvert(true)}>Enregistrer un paiement</button>
   return (
     <form className="a-carte" style={{ flexBasis: '100%', background: 'var(--beige-clair)', marginTop: 4 }} onSubmit={(e) => {
@@ -213,7 +213,7 @@ function CarteFormule({ nom, config }: { nom: Formule; config: ConfigFormule }) 
         <label className="a-champ">Description<input value={c.description} onChange={(e) => setC({ ...c, description: e.target.value })} /></label>
         <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
           <label className="a-champ">Séances / semaine<input type="number" min={1} max={7} value={c.seances} onChange={(e) => setC({ ...c, seances: Number(e.target.value) || 1 })} /></label>
-          <label className="a-champ">Tarif mensuel (€)<input type="number" min={0} value={c.tarif} onChange={(e) => setC({ ...c, tarif: Number(e.target.value) || 0 })} /></label>
+          <label className="a-champ">Frais d’inscription (€)<input type="number" min={0} value={c.fraisInscription ?? 0} onChange={(e) => setC({ ...c, fraisInscription: Number(e.target.value) || 0 })} /></label>
         </div>
         <fieldset style={{ border: 0, margin: 0, padding: 0 }}>
           <legend className="a-champ" style={{ marginBottom: 6 }}>Périodicités proposées</legend>
@@ -221,9 +221,18 @@ function CarteFormule({ nom, config }: { nom: Formule; config: ConfigFormule }) 
             {PERIODICITES.map((p) => { const on = c.periodicites.includes(p); return <button key={p} type="button" aria-pressed={on} className={'a-filtre' + (on ? ' actif' : '')} onClick={() => setC({ ...c, periodicites: on ? c.periodicites.filter((x) => x !== p) : [...c.periodicites, p] })}>{p}</button> })}
           </div>
         </fieldset>
+        <fieldset style={{ border: 0, margin: 0, padding: 0 }}>
+          <legend className="a-champ" style={{ marginBottom: 6 }}>Tarifs par périodicité (€)</legend>
+          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
+            {PERIODICITES.filter((p) => c.periodicites.includes(p)).map((p) => (
+              <label key={p} className="a-champ" style={{ fontWeight: 400 }}>{p}<input type="number" min={0} value={c.tarifs?.[p] ?? ''} onChange={(e) => { const v = Number(e.target.value) || 0; setC({ ...c, tarifs: { ...c.tarifs, [p]: v }, tarif: p === 'Mensuelle' ? v : c.tarif }) }} /></label>
+            ))}
+          </div>
+        </fieldset>
         <label className="a-champ">Modalités de paiement<textarea rows={2} value={c.modalites} onChange={(e) => setC({ ...c, modalites: e.target.value })} /></label>
       </div>
       <button type="submit" className="a-btn a-petit" style={{ marginTop: 12 }}>{ok ? 'Enregistré' : 'Enregistrer'}</button>
+      <p className="discret" style={{ fontSize: 12, margin: '8px 0 0' }}>S’applique aux nouvelles inscriptions ; les abonnements en cours ne changent pas.</p>
     </form>
   )
 }

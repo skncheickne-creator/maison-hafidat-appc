@@ -13,9 +13,10 @@ import { documentsEleve, useEquipe, TYPES_DOCUMENT } from '../profil/equipe'
 import { useProfils, type Formule } from '../profil/store'
 import { conversationsAdmin } from './conversations'
 import {
-  ETATS_INVITATION, STATUTS_ELEVE, STATUTS_PRESENCE, STATUTS_SUIVI, aujourdhui, ajouterEleve, attribuerBinome, majDossierEleve, nouvelId,
+  ETATS_INVITATION, STATUTS_ELEVE, envoyerInvitation, etapesInscription, STATUTS_PRESENCE, STATUTS_SUIVI, aujourdhui, ajouterEleve, attribuerBinome, majDossierEleve, nouvelId,
   compteActif, useAdmin, type StatutEleve,
 } from './store'
+import { BlocCompte, EtapesInscription } from './Compte'
 import CadreAdmin, { EnTeteAdmin, Filtres, IA, Note, Recherche, Section, Selecteur, Statut, Tableau, Vide, dateFr, euros } from './ui'
 
 const FORMULES: Formule[] = ['Bidaya', 'Thabat', 'Itqan']
@@ -72,7 +73,7 @@ export default function ListeElevesAdmin() {
               x.enseignante ? (enseignantes[x.enseignante]?.prenom ?? x.enseignante) : x.statut === 'ancienne' ? '—' : <span style={{ color: '#8A2A22' }}>Sans enseignante</span>,
               a?.formule ?? '—',
               a ? <span style={{ color: a.statut === 'À jour' ? undefined : a.statut === 'En retard' ? '#8A2A22' : '#6B4A1F' }}>{a.statut}</span> : '—',
-              ETATS_INVITATION[x.invitation.etat],
+              x.statut === 'inscription' ? `Étapes ${etapesInscription(x.id, d).filter((e) => e.fait).length}/6` : x.statut === 'suspendue' ? 'Accès suspendu' : ETATS_INVITATION[x.invitation.etat],
             ],
           }
         })}
@@ -88,14 +89,16 @@ export function NouvelleEleve() {
   const naviguer = useNavigate()
   const { enseignantes } = useEquipe()
   const d = useAdmin()
-  const [f, setF] = useState({ prenom: '', nom: '', email: '', telephone: '', pays: 'France', enseignante: '', formule: 'Thabat' as Formule, periodicite: 'Mensuelle', debut: aujourdhui() })
+  const [f, setF] = useState({ prenom: '', nom: '', email: '', telephone: '', pays: 'France', enseignante: '', formule: 'Thabat' as Formule, periodicite: 'Mensuelle', debut: aujourdhui(), statut: 'inscription' as StatutEleve, invitation: 'plus-tard' as 'maintenant' | 'plus-tard' })
   const [erreur, setErreur] = useState<string | null>(null)
   const set = (k: keyof typeof f) => (e: { target: { value: string } }) => setF({ ...f, [k]: e.target.value })
   const valider = () => {
     if (!f.prenom.trim() || !f.nom.trim()) return setErreur('Indiquez le prénom et le nom.')
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(f.email)) return setErreur('Indiquez une adresse e-mail valide.')
     const id = ajouterEleve({ ...f, prenom: f.prenom.trim(), nom: f.nom.trim(), email: f.email.trim(), enseignante: f.enseignante || null })
-    naviguer(`/admin/eleves/${id}`, { state: { message: 'Élève ajoutée. Son invitation est prête à être envoyée.' } })
+    if (f.statut !== 'inscription') majDossierEleve(id, { statut: f.statut })
+    if (f.invitation === 'maintenant') envoyerInvitation('eleve', id)
+    naviguer(`/admin/eleves/${id}`, { state: { message: f.invitation === 'maintenant' ? 'Dossier créé. L’invitation est en file d’attente : elle partira dès que le service d’e-mails sera configuré.' : 'Dossier créé. Vous pourrez envoyer l’invitation depuis ce dossier.' } })
   }
   return (
     <CadreAdmin actif="eleves">
@@ -105,13 +108,14 @@ export function NouvelleEleve() {
           <div className="a-form">
             <label className="a-champ">Prénom<input value={f.prenom} onChange={set('prenom')} autoComplete="off" /></label>
             <label className="a-champ">Nom<input value={f.nom} onChange={set('nom')} autoComplete="off" /></label>
-            <label className="a-champ">E-mail<input type="email" value={f.email} onChange={set('email')} autoComplete="off" /></label>
+            <label className="a-champ">E-mail (identifiant de connexion)<input type="email" value={f.email} onChange={set('email')} autoComplete="off" /></label>
             <label className="a-champ">Téléphone<input type="tel" value={f.telephone} onChange={set('telephone')} autoComplete="off" /></label>
             <label className="a-champ">Pays de résidence<input value={f.pays} onChange={set('pays')} /></label>
           </div>
         </Section>
         <Section titre="Inscription">
           <div className="a-form">
+            <label className="a-champ">Statut de l’inscription<select value={f.statut} onChange={set('statut')}><option value="inscription">Inscription en cours</option><option value="active">Active</option></select></label>
             <label className="a-champ">Enseignante<select value={f.enseignante} onChange={set('enseignante')}><option value="">À attribuer plus tard</option>{Object.values(enseignantes).map((e) => <option key={e.id} value={e.id}>{e.prenom} {e.nom}</option>)}</select></label>
             <label className="a-champ">Formule<select value={f.formule} onChange={set('formule')}>{FORMULES.map((x) => <option key={x}>{x}</option>)}</select></label>
             <label className="a-champ">Périodicité du paiement<select value={f.periodicite} onChange={set('periodicite')}>{d.formules[f.formule].periodicites.map((x) => <option key={x}>{x}</option>)}</select></label>
@@ -119,6 +123,7 @@ export function NouvelleEleve() {
           </div>
           <p className="discret" style={{ fontSize: 13, margin: '10px 0 0' }}>{f.formule} : {d.formules[f.formule].seances} séance{d.formules[f.formule].seances > 1 ? 's' : ''} par semaine · {euros(d.formules[f.formule].tarif)} par mois.</p>
         </Section>
+        <ChoixInvitation valeur={f.invitation} onChange={(v) => setF({ ...f, invitation: v })} />
         {erreur && <Note ton="alerte">{erreur}</Note>}
         <div style={{ display: 'flex', gap: 10, marginTop: 24 }}>
           <button type="submit" className="a-btn">Créer le dossier</button>
@@ -126,6 +131,22 @@ export function NouvelleEleve() {
         </div>
       </form>
     </CadreAdmin>
+  )
+}
+
+export function ChoixInvitation({ valeur, onChange }: { valeur: 'maintenant' | 'plus-tard'; onChange: (v: 'maintenant' | 'plus-tard') => void }) {
+  return (
+    <Section titre="Invitation">
+      <div style={{ display: 'grid', gap: 8 }}>
+        {([['maintenant', 'Envoyer l’invitation maintenant', 'Un e-mail avec un lien sécurisé pour créer son mot de passe.'], ['plus-tard', 'Envoyer l’invitation plus tard', 'Depuis le dossier, une fois le paiement ou le contrat réglés.']] as const).map(([v, t, sous]) => (
+          <label key={v} style={{ display: 'flex', gap: 10, alignItems: 'flex-start', cursor: 'pointer' }}>
+            <input type="radio" name="invitation" checked={valeur === v} onChange={() => onChange(v)} style={{ width: 18, height: 18, marginTop: 2, accentColor: 'var(--bordeaux)' }} />
+            <span><span style={{ display: 'block', fontSize: 14.5, fontWeight: 700 }}>{t}</span><span className="discret" style={{ fontSize: 13 }}>{sous}</span></span>
+          </label>
+        ))}
+      </div>
+      <p className="discret" style={{ fontSize: 12, margin: '8px 0 0' }}>L’adresse e-mail sert d’identifiant. Tant que le service d’e-mails n’est pas configuré, l’invitation reste en file d’attente.</p>
+    </Section>
   )
 }
 
@@ -168,6 +189,7 @@ export function DossierEleveAdmin() {
         <Link to={`/admin/avertissements/nouveau?type=eleve&id=${id}`} className="a-btn-discret a-petit">{IA.avertissement}Avertissement</Link>
       </div>
       {message && <Note ton="ok">{message}</Note>}
+      {dossier.statut === 'inscription' && <EtapesInscription id={id} />}
 
       <nav className="a-onglets" aria-label="Dossier" style={{ marginTop: 18 }}>
         {([['profil', 'Profil et inscription'], ['pedagogie', 'Pédagogie'], ['documents', 'Documents et relances'], ['notes', 'Notes privées']] as [Onglet, string][]).map(([k, l]) => (
@@ -182,27 +204,18 @@ export function DossierEleveAdmin() {
               <ChampsCoordonnees id={id} />
               <p className="discret" style={{ fontSize: 12, margin: '8px 0 0' }}>Coordonnées visibles uniquement par les comptes autorisés à gérer les élèves.</p>
             </Section>
-            <Section titre="Accès au compte">
-              <dl className="a-dl">
-                <dt>Compte</dt><dd>{ETATS_INVITATION[dossier.invitation.etat]}{dossier.invitation.le ? ` · ${dateFr(dossier.invitation.le)}` : ''}</dd>
-                <dt>Statut</dt><dd>
-                  <select aria-label="Statut de l’élève" value={dossier.statut} onChange={(e) => { majDossierEleve(id, { statut: e.target.value as StatutEleve }, `Statut de ${nom} : ${STATUTS_ELEVE[e.target.value as StatutEleve].nom}`); flash('Statut mis à jour.') }} className="a-select-inline">
-                    {(Object.keys(STATUTS_ELEVE) as StatutEleve[]).map((s) => <option key={s} value={s}>{STATUTS_ELEVE[s].nom}</option>)}
-                  </select>
-                </dd>
-              </dl>
-              <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginTop: 12 }}>
-                {dossier.invitation.etat !== 'acceptee' && <button type="button" className="a-btn-contour a-petit" onClick={() => flash('L’invitation est prête. Son envoi par e-mail se fera dès que le service d’envoi et les comptes serveur seront configurés.')}>{dossier.invitation.etat === 'a-envoyer' ? 'Envoyer l’invitation' : 'Renvoyer l’invitation'}</button>}
-                {dossier.statut === 'suspendue'
-                  ? <button type="button" className="a-btn a-petit" onClick={() => { majDossierEleve(id, { statut: 'active' }, `Accès de ${nom} réactivé`); flash('Accès réactivé.') }}>Réactiver l’accès</button>
-                  : dossier.statut !== 'ancienne' && <button type="button" className="a-btn-discret a-petit" style={{ color: '#8A2A22' }} onClick={() => { majDossierEleve(id, { statut: 'suspendue' }, `Accès de ${nom} suspendu`); flash('Accès suspendu.') }}>Suspendre l’accès</button>}
-              </div>
-            </Section>
+            <BlocCompte type="eleve" id={id} />
           </div>
           <div>
             <Section titre="Inscription et abonnement" action={<Link to={`/admin/abonnements?eleve=${id}`} style={{ fontSize: 13, color: 'var(--bordeaux)' }}>Gérer</Link>}>
               <dl className="a-dl">
+                <dt>Statut de l’inscription</dt><dd>
+                  <select aria-label="Statut de l’inscription" value={dossier.statut} onChange={(e) => { majDossierEleve(id, { statut: e.target.value as StatutEleve }, `Statut de ${nom} : ${STATUTS_ELEVE[e.target.value as StatutEleve].nom}`); flash('Statut mis à jour.') }} className="a-select-inline">
+                    {(Object.keys(STATUTS_ELEVE) as StatutEleve[]).map((s) => <option key={s} value={s}>{STATUTS_ELEVE[s].nom}</option>)}
+                  </select>
+                </dd>
                 <dt>Inscrite le</dt><dd>{dateFr(dossier.inscritLe)}</dd>
+                <dt>Créneaux</dt><dd>{dossier.creneaux || '—'}</dd>
                 <dt>Formule</dt><dd>{a ? `${a.formule} · ${a.seances} séance${a.seances > 1 ? 's' : ''} / semaine` : '—'}</dd>
                 <dt>Paiement</dt><dd>{a ? `${a.periodicite} · ${a.statut}` : '—'}</dd>
                 <dt>Début</dt><dd>{dateFr(dossier.debutAbonnement)}</dd>

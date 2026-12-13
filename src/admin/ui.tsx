@@ -45,11 +45,13 @@ export const ETATS: Record<EtatFonction, { nom: string; fond: string; encre: str
 export interface Rubrique { cle: string; nom: string; lien: string; icone: ReactNode; groupe: string; permission?: Permission | 'fondatrice'; etat: EtatFonction; detail: string }
 export const RUBRIQUES: Rubrique[] = [
   { cle: 'accueil', nom: 'Accueil', lien: '/admin', icone: IA.accueil, groupe: 'Au quotidien', etat: 'demo', detail: 'Actions rapides et éléments à traiter' },
+  { cle: 'guide', nom: 'Guide administratif', lien: '/admin/guide', icone: IA.journal, groupe: 'Au quotidien', etat: 'demo', detail: 'Procédures internes pour les administratrices' },
   { cle: 'messages', nom: 'Messages', lien: '/admin/messages', icone: IA.messages, groupe: 'Au quotidien', etat: 'partiel', detail: 'Messagerie interne, messages collectifs et groupes' },
   { cle: 'eleves', nom: 'Élèves', lien: '/admin/eleves', icone: IA.eleves, groupe: 'Personnes', permission: 'eleves', etat: 'demo', detail: 'Dossiers, inscriptions, attributions et accès' },
   { cle: 'enseignantes', nom: 'Enseignantes', lien: '/admin/enseignantes', icone: IA.enseignantes, groupe: 'Personnes', permission: 'enseignantes', etat: 'demo', detail: 'Dossiers, élèves attribuées et supervision' },
   { cle: 'contacts', nom: 'Contacts', lien: '/admin/contacts', icone: IA.contacts, groupe: 'Personnes', permission: 'eleves', etat: 'demo', detail: 'Annuaire interne des élèves et des enseignantes' },
   { cle: 'pedagogie', nom: 'Suivi pédagogique', lien: '/admin/pedagogie', icone: IA.suivi, groupe: 'Pédagogie', permission: 'pedagogie', etat: 'partiel', detail: 'Suivis, fiches, évaluations et présences' },
+  { cle: 'signalements', nom: 'Signalements', lien: '/admin/signalements', icone: IA.avertissement, groupe: 'Pédagogie', permission: 'pedagogie', etat: 'demo', detail: 'Difficultés signalées par les enseignantes' },
   { cle: 'calendrier', nom: 'Calendrier', lien: '/admin/calendrier', icone: IA.calendrier, groupe: 'Pédagogie', etat: 'demo', detail: 'Vacances, séminaires, réunions et fermetures' },
   { cle: 'abonnements', nom: 'Abonnements et paiements', lien: '/admin/abonnements', icone: IA.abonnements, groupe: 'Gestion', permission: 'paiements', etat: 'demo', detail: 'Formules, échéances, paiements et relances' },
   { cle: 'documents', nom: 'Documents', lien: '/admin/documents', icone: IA.documents, groupe: 'Gestion', permission: 'documents', etat: 'demo', detail: 'Contrats, règlements et documents individuels' },
@@ -58,6 +60,8 @@ export const RUBRIQUES: Rubrique[] = [
   { cle: 'annonces', nom: 'Annonces', lien: '/admin/annonces', icone: IA.annonce, groupe: 'Communication', etat: 'demo', detail: 'Annonces pour l’institut ou certains groupes' },
   { cle: 'automatisations', nom: 'Messages automatiques', lien: '/admin/automatisations', icone: IA.auto, groupe: 'Communication', permission: 'automatisations', etat: 'serveur', detail: 'Rappels, relances et alertes' },
   { cle: 'ressources', nom: 'Ressources', lien: '/admin/contenus', icone: IA.ressources, groupe: 'Contenus', permission: 'ressources', etat: 'partiel', detail: 'Bibliothèque des élèves' },
+  { cle: 'formules', nom: 'Formules et tarifs', lien: '/admin/abonnements?onglet=formules', icone: IA.abonnements, groupe: 'Réglages', permission: 'paiements', etat: 'demo', detail: 'Séances, tarifs et modalités de chaque formule' },
+  { cle: 'import', nom: 'Import depuis Notion', lien: '/admin/import', icone: IA.documents, groupe: 'Réglages', permission: 'fondatrice', etat: 'partiel', detail: 'Reprendre les fiches et les suivis existants' },
   { cle: 'comptes', nom: 'Comptes et autorisations', lien: '/admin/comptes', icone: IA.comptes, groupe: 'Réglages', permission: 'fondatrice', etat: 'serveur', detail: 'Comptes administratifs et droits d’accès' },
   { cle: 'journal', nom: 'Journal des actions', lien: '/admin/journal', icone: IA.journal, groupe: 'Réglages', permission: 'fondatrice', etat: 'demo', detail: 'Historique des actions importantes' },
 ]

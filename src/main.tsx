@@ -29,6 +29,10 @@ import EmailsAdmin, { EditeurEmail } from './admin/Emails'
 import { AnnoncesAdmin, AvertissementsAdmin, NouvelAvertissement, NouvelleAnnonce } from './admin/Annonces'
 import { AutomatisationsAdmin, CalendrierAdmin, ComptesAdmin, EditeurAutomatisation, JournalAdmin } from './admin/Reglages'
 import { conversationsAdmin } from './admin/conversations'
+import { GuideAdmin, MonCompteAdmin, NotificationsAdmin, ProcedureAdmin, SignalementsAdmin } from './admin/Equipe'
+import { PageActivation } from './admin/Compte'
+import ImportNotion from './admin/ImportNotion'
+import { GuideEleve, GuideEnseignante, PageSignaler } from './profil/Guides'
 import { ModifierProfilEnseignante, PageCalendrierEnseignante, PageContratEnseignante, PageMotDePasseEnseignante, PageNotificationsEnseignante, PageReglementEnseignante, ProfilEnseignantePage } from './profil/ProfilEnseignante'
 import { LecteurRessource, Ressources } from './ressources/Bibliotheque'
 import { Contacts, Conversation, ListeMessagerie } from './commun/Messagerie'
@@ -116,6 +120,7 @@ createRoot(document.getElementById('root')!).render(
           <Route path="profil/calendrier" element={<PageCalendrier />} />
           <Route path="profil/notifications" element={<PageNotifications />} />
           <Route path="profil/mot-de-passe" element={<PageMotDePasse />} />
+          <Route path="profil/guide" element={<GuideEleve />} />
           <Route path="notifications" element={<Notifications espace="eleve" categories={categoriesEleve} initiales={notifsEleve} retour="/eleve" />} />
         </Route>
         <Route path="/eleve/suivi" element={<><Demo /><Suivi /></>} />
@@ -132,6 +137,8 @@ createRoot(document.getElementById('root')!).render(
           <Route path="profil/calendrier" element={<PageCalendrierEnseignante />} />
           <Route path="profil/notifications" element={<PageNotificationsEnseignante />} />
           <Route path="profil/mot-de-passe" element={<PageMotDePasseEnseignante />} />
+          <Route path="profil/guide" element={<GuideEnseignante />} />
+          <Route path="profil/signaler" element={<PageSignaler />} />
           <Route path="eleves/maryam" element={<ProgressionEleve />} />
           <Route path="eleves/maryam/fiches" element={<ListeFichesEnseignante />} />
           <Route path="eleves/maryam/fiches/:id" element={<FormulaireFiche />} />
@@ -167,6 +174,13 @@ createRoot(document.getElementById('root')!).render(
         <Route path="/admin/calendrier" element={<CalendrierAdmin />} />
         <Route path="/admin/comptes" element={<ComptesAdmin />} />
         <Route path="/admin/journal" element={<JournalAdmin />} />
+        <Route path="/admin/notifications" element={<NotificationsAdmin />} />
+        <Route path="/admin/mon-compte" element={<MonCompteAdmin />} />
+        <Route path="/admin/signalements" element={<SignalementsAdmin />} />
+        <Route path="/admin/guide" element={<GuideAdmin />} />
+        <Route path="/admin/guide/:id" element={<ProcedureAdmin />} />
+        <Route path="/activer" element={<PageActivation />} />
+        <Route path="/admin/import" element={<ImportNotion />} />
         <Route path="/admin/contenus" element={<ListeContenus />} />
         <Route path="/admin/abonnements" element={<Abonnements />} />
         <Route path="/admin/documents" element={<DocumentsEquipe />} />

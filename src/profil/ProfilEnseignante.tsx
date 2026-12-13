@@ -12,13 +12,14 @@ import { aujourdhuiIso, dateCourte } from '../programme/moteur'
 import { enregistrerFichier, proportionsImage, tailleLisible, useUrl } from '../ressources/fichiers'
 import { useCalendrierPour } from '../admin/store'
 import { documentsPour, majEnseignante, majNotificationsEquipe, useEquipe, type DocumentPro, type ProfilEnseignante, type TypeDocument } from './equipe'
-import { EnTete, Ic, Interrupteur, Ligne, PageCalendrier, PageMotDePasse, Rubrique, boutonContour, boutonRect } from './Profil'
+import { EnTete, Ic, IcGuide, Interrupteur, Ligne, PageCalendrier, PageMotDePasse, Rubrique, boutonContour, boutonRect } from './Profil'
 
 const LecteurPdf = lazy(() => import('../ressources/LecteurPdf'))
 const MOI = 'amina'
 const BASE = '/enseignante/profil'
 const titreRubrique = { fontFamily: 'var(--titre)', fontWeight: 600, fontSize: 22, lineHeight: 1.15, margin: 0, color: 'var(--encre)' } as const
 const t = { width: 21, height: 21, viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', strokeWidth: 1.5, strokeLinecap: 'round' as const, strokeLinejoin: 'round' as const, 'aria-hidden': true }
+const IcSignaler = <svg {...t}><path d="M6 21V4M6 4h11l-2 4 2 4H6" /></svg>
 const IcRegle = <svg {...t}><path d="M6 4h12v16H6z" /><path d="M9 8h6M9 11.5h6M9 15h4" /></svg>
 
 function useContacterDirection() {
@@ -58,6 +59,8 @@ export function ProfilEnseignantePage() {
           <Ligne vers={`${BASE}/notifications`} icone={Ic.cloche} titre="Notifications" />
           <Ligne vers={`${BASE}/mot-de-passe`} icone={Ic.cadenas} titre="Modifier mon mot de passe" />
           <Ligne onClick={contacter} icone={Ic.message} titre="Contacter la direction" />
+          <Ligne vers={`${BASE}/signaler`} icone={IcSignaler} titre="Signaler une difficulté" />
+          <Ligne vers={`${BASE}/guide`} icone={IcGuide} titre="Guide d’utilisation" />
         </ul>
       </Rubrique>
 

@@ -56,8 +56,8 @@ export default function PedagogieAdmin() {
       {vue === 'suivis' && (
         <>
           <Filtres label="Statut" valeur={statut} onChange={(v) => setParams((p) => { const n = new URLSearchParams(p); n.set('statut', v); return n })} options={[
-            ['a-traiter', 'Tous', ouverts.length], ['non-renseigne', 'Non renseignés', ouverts.filter((s) => s.statut === 'non-renseigne').length],
-            ['attente', 'En attente de traitement', ouverts.filter((s) => s.statut === 'attente').length], ['attention', 'Attention requise', ouverts.filter((s) => s.attention).length],
+            ['a-traiter', 'Tous', ouverts.length], ['non-renseigne', 'Non renseignés par les élèves', ouverts.filter((s) => s.statut === 'non-renseigne').length],
+            ['attente', 'À traiter par les enseignantes', ouverts.filter((s) => s.statut === 'attente').length], ['attention', 'Attention requise', ouverts.filter((s) => s.attention).length],
           ]} />
           <ul style={{ listStyle: 'none', margin: '14px 0 0', padding: 0, borderTop: '1px solid var(--sable-fonce)' }}>
             {ouverts.filter((s) => statut === 'a-traiter' || (statut === 'attention' ? s.attention : s.statut === statut)).map((s) => <LigneSuivi key={s.id} s={s} nomEleve={nomE(s.eleve)} nomEns={enseignantes[s.enseignante] ? `${enseignantes[s.enseignante].prenom} ${enseignantes[s.enseignante].nom}` : s.enseignante} />)}
@@ -122,6 +122,7 @@ function LigneSuivi({ s, nomEleve, nomEns }: { s: Suivi; nomEleve: string; nomEn
         <span style={{ flex: '1 1 180px', minWidth: 0 }}>
           <span style={{ display: 'block', fontSize: 15, fontWeight: 700 }}>{nomEleve}{s.attention && <span className="a-badge" style={{ marginLeft: 8, background: '#F2D9D3', color: '#8A2A22' }}>Attention</span>}</span>
           <span className="discret" style={{ display: 'block', fontSize: 13, marginTop: 2 }}>Suivi du {dateFr(s.date)} · {nomEns}{retard > 0 ? ` · depuis ${retard} jour${retard > 1 ? 's' : ''}` : ''}</span>
+          <span style={{ display: 'block', fontSize: 12.5, marginTop: 2, color: s.statut === 'attente' ? '#6B4A1F' : '#8A2A22' }}>{s.statut === 'attente' ? 'Action attendue : l’enseignante' : 'Action attendue : l’élève'}</span>
         </span>
         <Statut fond={st.fond} encre={st.encre}>{st.nom}</Statut>
       </button>

@@ -1,0 +1,38 @@
+# Mise en service des comptes et des invitations
+
+État actuel : **démonstration**. Créer un dossier dans l'administration ne crée aucun compte réel et
+n'envoie aucun e-mail. Les invitations restent « en attente du service e-mail ».
+
+## Fonctionnement prévu
+
+1. L'administration crée le dossier (adresse e-mail = identifiant).
+2. « Envoyer l'invitation » appelle une fonction serveur qui crée le compte dans Supabase Auth
+   (`auth.admin.inviteUserByEmail`) avec le rôle (élève, enseignante, administratrice).
+3. La personne reçoit un e-mail en français avec un lien personnel, à usage unique et limité dans le temps.
+4. Le lien ouvre la page « Crée ton mot de passe » de l'application ; la personne choisit son mot de passe.
+5. Le statut passe à « Compte activé ». Renvoyer l'invitation invalide l'ancien lien.
+6. Suspendre l'accès bloque la connexion (sessions révoquées) sans supprimer les données.
+
+La clé d'administration Supabase (`service_role`) ne doit **jamais** se trouver dans l'application :
+elle reste côté serveur (Cloudflare Worker ou fonction Supabase).
+
+## Ce qu'il reste à mettre en place
+
+| Étape | Qui | Coût |
+|---|---|---|
+| Créer le projet Supabase (base, comptes, stockage privé) | Claude, avec votre accord | Offre gratuite disponible |
+| Tables et règles d'accès (RLS) : élèves, enseignantes, fiches, documents, autorisations administratives | Claude | — |
+| Fonction serveur d'invitation, de suspension et de vérification des autorisations | Claude | — |
+| Choisir un service d'envoi d'e-mails (SMTP) | Vous | Offres gratuites limitées (voir ci-dessous) |
+| Adresse d'expédition sur un domaine à vous (ex. `contact@votre-domaine`) et enregistrements DNS SPF, DKIM, DMARC | Vous (accès au domaine), Claude vous guide | Prix du domaine si vous n'en avez pas |
+| Brancher le SMTP dans Supabase, relever la limite d'envoi, modèles d'e-mails en français | Claude | — |
+| Test complet sur une adresse de test, puis sur une vraie personne | Ensemble | — |
+
+Le service d'e-mails intégré à Supabase n'est fait que pour les essais : il est limité à quelques
+messages par heure et n'est pas prévu pour de vrais utilisateurs. Un service SMTP est donc nécessaire.
+
+Exemples d'offres gratuites (à vérifier au moment du choix) :
+- **Brevo** : 300 e-mails par jour, mention « Sent with Brevo » sur l'offre gratuite.
+- **Resend** : 3 000 e-mails par mois, 100 par jour, un domaine.
+
+Aucun service ne sera souscrit sans votre accord.
