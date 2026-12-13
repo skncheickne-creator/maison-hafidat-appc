@@ -16,7 +16,8 @@ import { PageEvaluation, PageFiche, PagePoints } from './cours/Eleve'
 import { ListeEleves, ProgressionEleve } from './progression/Enseignante'
 import { FormulaireFiche, ListeFichesEnseignante } from './cours/Enseignante'
 import { eleve } from './donnees/demo'
-import { Profil } from './eleve/Autres'
+import { ModifierProfil, PageBinome, PageCalendrier, PageDocuments, PageMotDePasse, PageNotifications, Profil } from './profil/Profil'
+import Abonnements from './admin/Abonnements'
 import { LecteurRessource, Ressources } from './ressources/Bibliotheque'
 import { Contacts, Conversation, ListeMessagerie } from './commun/Messagerie'
 import { annuaireEleve, annuaireEquipe, contactsDeDepart, contactsDeDepartEleve } from './donnees/annuaire'
@@ -98,6 +99,12 @@ createRoot(document.getElementById('root')!).render(
           <Route path="messages" element={<ListeMessagerie espace="eleve" conversations={conversationsEleve} base="/eleve/messages" annuaire={annuaireEleve} contactsDeDepart={contactsDeDepartEleve} lienContacts="/eleve/contacts" />} />
           <Route path="contacts" element={<Contacts espace="eleve" conversations={conversationsEleve} annuaire={annuaireEleve} contactsDeDepart={contactsDeDepartEleve} base="/eleve/messages" />} />
           <Route path="profil" element={<Profil />} />
+          <Route path="profil/modifier" element={<ModifierProfil />} />
+          <Route path="profil/binome" element={<PageBinome />} />
+          <Route path="profil/documents" element={<PageDocuments />} />
+          <Route path="profil/calendrier" element={<PageCalendrier />} />
+          <Route path="profil/notifications" element={<PageNotifications />} />
+          <Route path="profil/mot-de-passe" element={<PageMotDePasse />} />
           <Route path="notifications" element={<Notifications espace="eleve" categories={categoriesEleve} initiales={notifsEleve} retour="/eleve" />} />
         </Route>
         <Route path="/eleve/suivi" element={<><Demo /><Suivi /></>} />
@@ -119,6 +126,7 @@ createRoot(document.getElementById('root')!).render(
         </Route>
         <Route path="/admin" element={<VueEnsemble />} />
         <Route path="/admin/contenus" element={<ListeContenus />} />
+        <Route path="/admin/abonnements" element={<Abonnements />} />
         <Route path="/admin/contenus/:id" element={<FormulaireContenu />} />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>

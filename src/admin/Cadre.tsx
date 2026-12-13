@@ -3,7 +3,7 @@
 import { Link } from 'react-router-dom'
 
 const RUBRIQUES: [string, string | null][] = [
-  ['Vue d’ensemble', '/admin'], ['Personnes', null], ['Pédagogie', null], ['Abonnements', null], ['Contenus', '/admin/contenus'], ['Messages automatiques', null], ['Réglages', null],
+  ['Vue d’ensemble', '/admin'], ['Personnes', null], ['Pédagogie', null], ['Abonnements', '/admin/abonnements'], ['Contenus', '/admin/contenus'], ['Messages automatiques', null], ['Réglages', null],
 ]
 
 export default function CadreAdmin({ actif, children }: { actif: string; children: React.ReactNode }) {

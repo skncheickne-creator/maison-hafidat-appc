@@ -1,0 +1,85 @@
+// Profil de l'élève, abonnement, binôme, documents et calendrier de l'institut.
+// Démonstration : gardé sur l'appareil. En phase 1 : tables Supabase (l'abonnement n'est modifiable que par l'administration,
+// les informations du binôme ne sont lisibles que si l'élève concernée a accepté de les partager).
+
+import { useSyncExternalStore } from 'react'
+
+export type CleAvatar = 'sable' | 'terre' | 'bordeaux' | 'olive'
+export type Champ = 'ville' | 'fuseau' | 'disponibilites' | 'presentation'
+export interface ProfilEleve {
+  id: string; prenom: string; nom: string; enseignante: string; avatar: CleAvatar
+  ville: string; fuseau: string; disponibilites: string; presentation: string
+  partage: Record<Champ, boolean>
+  binome: string | null
+}
+export type Formule = 'Bidaya' | 'Thabat' | 'Itqan'
+export interface Abonnement { formule: Formule; seances: number; periodicite: 'Mensuelle' | 'Trimestrielle' | 'Semestrielle' | 'Annuelle'; renouvellement: string; statut: 'À jour' | 'En attente' | 'En retard' }
+export const SEANCES_PAR_FORMULE: Record<Formule, number> = { Bidaya: 1, Thabat: 2, Itqan: 3 }
+
+interface Donnees { eleves: Record<string, ProfilEleve>; abonnements: Record<string, Abonnement>; notifications: Record<string, boolean> }
+
+const DEMO: Donnees = {
+  eleves: {
+    maryam: { id: 'maryam', prenom: 'Maryam', nom: 'Diallo', enseignante: 'Moualima Amina', avatar: 'sable', ville: 'Paris', fuseau: 'Europe/Paris (UTC+1)',
+      disponibilites: 'Lundi et mercredi soir, dimanche matin', presentation: 'Je mémorise le Juz Tabarak en ce moment et j’aime réviser à voix haute avant le Fajr.',
+      partage: { ville: true, fuseau: true, disponibilites: true, presentation: true }, binome: 'safiya' },
+    safiya: { id: 'safiya', prenom: 'Safiya', nom: 'Benali', enseignante: 'Moualima Amina', avatar: 'terre', ville: 'Lyon', fuseau: 'Europe/Paris (UTC+1)',
+      disponibilites: 'Mardi et jeudi soir, samedi matin', presentation: 'Maman de deux enfants, je reprends la mémorisation avec Al-Mulk. Je suis ravie de réviser ensemble, in shaa Allah.',
+      partage: { ville: true, fuseau: true, disponibilites: true, presentation: true }, binome: 'maryam' },
+    nour: { id: 'nour', prenom: 'Nour', nom: 'Haddad', enseignante: 'Moualima Souad', avatar: 'olive', ville: 'Bruxelles', fuseau: 'Europe/Brussels (UTC+1)', disponibilites: '', presentation: '', partage: { ville: false, fuseau: true, disponibilites: false, presentation: false }, binome: null },
+    khadija: { id: 'khadija', prenom: 'Khadija', nom: 'Sow', enseignante: 'Moualima Nadia', avatar: 'bordeaux', ville: 'Dakar', fuseau: 'Africa/Dakar (UTC+0)', disponibilites: '', presentation: '', partage: { ville: true, fuseau: true, disponibilites: false, presentation: false }, binome: null },
+  },
+  abonnements: {
+    maryam: { formule: 'Thabat', seances: 2, periodicite: 'Trimestrielle', renouvellement: '2027-03-01', statut: 'À jour' },
+    safiya: { formule: 'Thabat', seances: 2, periodicite: 'Mensuelle', renouvellement: '2027-01-05', statut: 'À jour' },
+    nour: { formule: 'Itqan', seances: 3, periodicite: 'Trimestrielle', renouvellement: '2026-12-18', statut: 'À jour' },
+    khadija: { formule: 'Bidaya', seances: 1, periodicite: 'Mensuelle', renouvellement: '2026-12-20', statut: 'En attente' },
+  },
+  notifications: { ressources: true, fiches: true, messages: true, rappels: true, institut: true },
+}
+
+const CLE = 'mh-profils'
+const abonnes = new Set<() => void>()
+let cache: Donnees | null = null
+function lire(): Donnees {
+  if (cache) return cache
+  try { const b = localStorage.getItem(CLE); cache = b ? { ...DEMO, ...JSON.parse(b) } : DEMO } catch { cache = DEMO }
+  return cache!
+}
+function ecrire(d: Donnees) {
+  cache = d
+  try { localStorage.setItem(CLE, JSON.stringify(d)) } catch { /* stockage indisponible */ }
+  abonnes.forEach((f) => f())
+}
+export const useProfils = () => useSyncExternalStore((f) => { abonnes.add(f); return () => abonnes.delete(f) }, lire, lire)
+
+export const majProfil = (id: string, m: Partial<ProfilEleve>) => { const d = lire(); ecrire({ ...d, eleves: { ...d.eleves, [id]: { ...d.eleves[id], ...m } } }) }
+export const majAbonnement = (id: string, a: Abonnement) => { const d = lire(); ecrire({ ...d, abonnements: { ...d.abonnements, [id]: a } }) }
+export const majNotifications = (n: Record<string, boolean>) => { const d = lire(); ecrire({ ...d, notifications: n }) }
+
+/** Ce qu'une élève voit de son binôme : uniquement les champs que celui-ci a choisi de partager. */
+export function vueBinome(p: ProfilEleve) {
+  return { id: p.id, prenom: p.prenom, avatar: p.avatar, ...(Object.fromEntries((['ville', 'fuseau', 'disponibilites', 'presentation'] as Champ[]).filter((c) => p.partage[c] && p[c]).map((c) => [c, p[c]])) as Partial<Record<Champ, string>>) }
+}
+
+export const DOCUMENTS = [
+  { id: 'contrat', titre: 'Contrat d’engagement pédagogique', detail: 'Signé le 1er septembre 2026', fichier: '/documents/demo/contrat-engagement.pdf', nom: 'contrat-engagement.pdf', taille: 28219 },
+  { id: 'charte', titre: 'Charte de l’élève', detail: 'Version de septembre 2026', fichier: '/documents/demo/charte-engagement.pdf', nom: 'charte-engagement.pdf', taille: 21442 },
+]
+
+export type TypeEvenement = 'vacances' | 'seminaire' | 'evaluation' | 'evenement'
+export const TYPES_EVENEMENT: Record<TypeEvenement, { nom: string; couleur: string }> = {
+  vacances: { nom: 'Vacances', couleur: '#5E6B3A' }, seminaire: { nom: 'Séminaire', couleur: '#3F5A6B' },
+  evaluation: { nom: 'Évaluations', couleur: '#6E2633' }, evenement: { nom: 'Événement', couleur: '#A3803F' },
+}
+export const CALENDRIER: { debut: string; fin?: string; type: TypeEvenement; titre: string; detail?: string }[] = [
+  { debut: '2026-12-19', fin: '2027-01-03', type: 'vacances', titre: 'Vacances d’hiver', detail: 'Pas de cours ; le suivi quotidien continue.' },
+  { debut: '2027-01-10', type: 'seminaire', titre: 'Séminaire « Les bases du tajwid »', detail: 'En ligne, de 10 h à 12 h.' },
+  { debut: '2027-01-25', fin: '2027-01-30', type: 'evaluation', titre: 'Bilans de juz', detail: 'Chaque élève est évaluée par son enseignante.' },
+  { debut: '2027-02-06', type: 'evenement', titre: 'Cercle des élèves', detail: 'Rencontre en ligne ouverte à toutes.' },
+  { debut: '2027-02-15', type: 'evenement', titre: 'Aménagement des cours pendant le Ramadan', detail: 'Dates et horaires communiqués par l’institut.' },
+  { debut: '2027-04-12', fin: '2027-04-18', type: 'vacances', titre: 'Vacances de printemps' },
+  { debut: '2027-05-22', type: 'seminaire', titre: 'Séminaire « Méthodes de révision »', detail: 'En ligne, de 10 h à 12 h.' },
+  { debut: '2027-06-14', fin: '2027-06-19', type: 'evaluation', titre: 'Évaluations de fin d’année' },
+  { debut: '2027-06-26', type: 'evenement', titre: 'Cérémonie de fin d’année' },
+]
