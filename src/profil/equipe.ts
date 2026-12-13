@@ -4,10 +4,10 @@
 
 import { useSyncExternalStore } from 'react'
 import { CALENDRIER, type TypeEvenement } from './store'
-import type { CleAvatar } from './store'
+import { avatarsEnseignante, type CleAvatarEnseignante } from '../commun/AvatarFemme'
 
 export interface ProfilEnseignante {
-  id: string; prenom: string; nom: string; fonction: string; avatar: CleAvatar; photo?: string
+  id: string; prenom: string; nom: string; fonction: string; avatar: CleAvatarEnseignante; photo?: string
   telephone: string; ville: string; presentation: string
 }
 export type TypeDocument = 'contrat' | 'reglement' | 'document'
@@ -18,10 +18,10 @@ interface Donnees { enseignantes: Record<string, ProfilEnseignante>; documents: 
 
 const DEMO: Donnees = {
   enseignantes: {
-    amina: { id: 'amina', prenom: 'Amina', nom: 'Kane', fonction: 'Enseignante de Coran et de tajwid', avatar: 'terre', telephone: '+33 6 12 34 56 78', ville: 'Paris', presentation: 'J’accompagne les élèves dans la mémorisation et le tajwid depuis huit ans.' },
-    souad: { id: 'souad', prenom: 'Souad', nom: 'Belkacem', fonction: 'Enseignante de Coran', avatar: 'terre', telephone: '', ville: 'Lyon', presentation: '' },
-    nadia: { id: 'nadia', prenom: 'Nadia', nom: 'Traoré', fonction: 'Enseignante de tajwid', avatar: 'olive', telephone: '', ville: 'Dakar', presentation: '' },
-    hafsa: { id: 'hafsa', prenom: 'Hafsa', nom: 'Mansour', fonction: 'Enseignante de Coran', avatar: 'sable', telephone: '', ville: 'Bruxelles', presentation: '' },
+    amina: { id: 'amina', prenom: 'Amina', nom: 'Kane', fonction: 'Enseignante de Coran et de tajwid', avatar: 'nuit', telephone: '+33 6 12 34 56 78', ville: 'Paris', presentation: 'J’accompagne les élèves dans la mémorisation et le tajwid depuis huit ans.' },
+    souad: { id: 'souad', prenom: 'Souad', nom: 'Belkacem', fonction: 'Enseignante de Coran', avatar: 'prune', telephone: '', ville: 'Lyon', presentation: '' },
+    nadia: { id: 'nadia', prenom: 'Nadia', nom: 'Traoré', fonction: 'Enseignante de tajwid', avatar: 'cedre', telephone: '', ville: 'Dakar', presentation: '' },
+    hafsa: { id: 'hafsa', prenom: 'Hafsa', nom: 'Mansour', fonction: 'Enseignante de Coran', avatar: 'ivoire', telephone: '', ville: 'Bruxelles', presentation: '' },
   },
   documents: [
     { id: 'contrat-amina', titre: 'Contrat de collaboration 2026-2027', type: 'contrat', destinataire: 'amina', ref: '/documents/demo/contrat-travail-amina.pdf', nom: 'contrat-travail-amina.pdf', taille: 28333, majLe: '2026-09-01' },
@@ -36,6 +36,9 @@ let cache: Donnees | null = null
 function lire(): Donnees {
   if (cache) return cache
   try { const b = localStorage.getItem(CLE); cache = b ? { ...DEMO, ...JSON.parse(b) } : DEMO } catch { cache = DEMO }
+  // Anciennes données : avatars d'élève remplacés par les avatars des enseignantes.
+  const enseignantes = Object.fromEntries(Object.entries(cache!.enseignantes).map(([k, e]) => [k, e.avatar in avatarsEnseignante ? e : { ...e, avatar: DEMO.enseignantes[k]?.avatar ?? 'nuit' }]))
+  cache = { ...cache!, enseignantes }
   return cache!
 }
 function ecrire(d: Donnees) {

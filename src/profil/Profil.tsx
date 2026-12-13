@@ -120,7 +120,6 @@ export function Profil() {
       <Rubrique titre="Mes paramètres">
         <ul style={{ listStyle: 'none', margin: 0, padding: 0 }}>
           <Ligne vers="/eleve/profil/notifications" icone={Ic.cloche} titre="Notifications" />
-          <Ligne vers="/eleve/profil/modifier?section=avatar" icone={Ic.avatar} titre="Choisir mon avatar" />
           <Ligne vers="/eleve/profil/mot-de-passe" icone={Ic.cadenas} titre="Modifier mon mot de passe" />
           <Ligne onClick={contacter.administration} icone={Ic.message} titre="Contacter l’administration" />
         </ul>

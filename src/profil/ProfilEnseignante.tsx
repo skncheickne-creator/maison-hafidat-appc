@@ -3,7 +3,7 @@
 
 import { lazy, Suspense, useEffect, useRef, useState } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
-import AvatarFemme, { avatars } from '../commun/AvatarFemme'
+import AvatarFemme, { avatarsEnseignante, type CleAvatarEnseignante } from '../commun/AvatarFemme'
 import AvatarPerso from '../commun/AvatarPerso'
 import { useMessagerie } from '../commun/messagerieStore'
 import { annuaireEquipe, contactsDeDepart } from '../donnees/annuaire'
@@ -12,7 +12,6 @@ import { aujourdhuiIso, dateCourte } from '../programme/moteur'
 import { enregistrerFichier, proportionsImage, tailleLisible, useUrl } from '../ressources/fichiers'
 import { CALENDRIER_EQUIPE, documentsPour, majEnseignante, majNotificationsEquipe, useEquipe, type DocumentPro, type ProfilEnseignante, type TypeDocument } from './equipe'
 import { EnTete, Ic, Interrupteur, Ligne, PageCalendrier, PageMotDePasse, Rubrique, boutonContour, boutonRect, champ } from './Profil'
-import type { CleAvatar } from './store'
 
 const LecteurPdf = lazy(() => import('../ressources/LecteurPdf'))
 const MOI = 'amina'
@@ -57,7 +56,6 @@ export function ProfilEnseignantePage() {
         <ul style={{ listStyle: 'none', margin: 0, padding: 0 }}>
           <Ligne vers={`${BASE}/notifications`} icone={Ic.cloche} titre="Notifications" />
           <Ligne vers={`${BASE}/modifier`} icone={IcCrayon} titre="Modifier mon profil" />
-          <Ligne vers={`${BASE}/modifier?section=avatar`} icone={Ic.avatar} titre="Choisir mon avatar" />
           <Ligne vers={`${BASE}/mot-de-passe`} icone={Ic.cadenas} titre="Modifier mon mot de passe" />
           <Ligne onClick={contacter} icone={Ic.message} titre="Contacter la direction" />
         </ul>
@@ -99,12 +97,12 @@ export function ModifierProfilEnseignante() {
         </div>
         {erreur && <p role="alert" style={{ margin: '8px 0 0', fontSize: 13, color: '#B3261E' }}>{erreur}</p>}
         <div role="radiogroup" aria-label="Avatar illustré" style={{ marginTop: 16, display: 'flex', gap: 16 }}>
-          {(Object.keys(avatars) as CleAvatar[]).map((k) => {
+          {(Object.keys(avatarsEnseignante) as CleAvatarEnseignante[]).map((k) => {
             const actif = !p.photo && p.avatar === k
             return (
               <button key={k} type="button" role="radio" aria-checked={actif} aria-label={`Avatar ${k}`} onClick={() => setP({ ...p, avatar: k, photo: undefined })}
                 style={{ border: 0, background: 'none', padding: 3, borderRadius: '50%', boxShadow: actif ? '0 0 0 2px var(--bordeaux)' : 'none' }}>
-                <AvatarFemme style={avatars[k]} taille={56} label="" />
+                <AvatarFemme style={avatarsEnseignante[k]} taille={56} label="" />
               </button>
             )
           })}
