@@ -67,10 +67,11 @@ export const DOCUMENTS = [
   { id: 'charte', titre: 'Charte de l’élève', detail: 'Version de septembre 2026', fichier: '/documents/demo/charte-engagement.pdf', nom: 'charte-engagement.pdf', taille: 21442 },
 ]
 
-export type TypeEvenement = 'vacances' | 'seminaire' | 'evaluation' | 'evenement'
+export type TypeEvenement = 'vacances' | 'seminaire' | 'evaluation' | 'evenement' | 'reunion'
 export const TYPES_EVENEMENT: Record<TypeEvenement, { nom: string; couleur: string }> = {
   vacances: { nom: 'Vacances', couleur: '#5E6B3A' }, seminaire: { nom: 'Séminaire', couleur: '#3F5A6B' },
   evaluation: { nom: 'Évaluations', couleur: '#6E2633' }, evenement: { nom: 'Événement', couleur: '#A3803F' },
+  reunion: { nom: 'Réunion', couleur: '#7A4E6B' },
 }
 export const CALENDRIER: { debut: string; fin?: string; type: TypeEvenement; titre: string; detail?: string }[] = [
   { debut: '2026-12-19', fin: '2027-01-03', type: 'vacances', titre: 'Vacances d’hiver', detail: 'Pas de cours ; le suivi quotidien continue.' },

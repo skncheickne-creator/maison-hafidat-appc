@@ -5,7 +5,7 @@ import { registerSW } from 'virtual:pwa-register'
 import './styles.css'
 import Barre from './commun/Barre'
 import Connexion from './commun/Connexion'
-import { Bulle, Calendrier, Etagere, Groupe, Livre, Maison, Personne, Points, Soleil } from './commun/Icones'
+import { Bulle, Calendrier, Etagere, Groupe, Livre, Maison, Personne, Soleil } from './commun/Icones'
 import Accueil from './eleve/Accueil'
 import Suivi from './eleve/Suivi'
 import MonCoran from './eleve/MonCoran'
@@ -18,6 +18,8 @@ import { FormulaireFiche, ListeFichesEnseignante } from './cours/Enseignante'
 import { eleve } from './donnees/demo'
 import { ModifierProfil, PageBinome, PageCalendrier, PageDocuments, PageMotDePasse, PageNotifications, Profil } from './profil/Profil'
 import Abonnements from './admin/Abonnements'
+import DocumentsEquipe from './admin/Documents'
+import { ModifierProfilEnseignante, PageCalendrierEnseignante, PageContratEnseignante, PageMotDePasseEnseignante, PageNotificationsEnseignante, PageReglementEnseignante, ProfilEnseignantePage } from './profil/ProfilEnseignante'
 import { LecteurRessource, Ressources } from './ressources/Bibliotheque'
 import { Contacts, Conversation, ListeMessagerie } from './commun/Messagerie'
 import { annuaireEleve, annuaireEquipe, contactsDeDepart, contactsDeDepartEleve } from './donnees/annuaire'
@@ -68,7 +70,7 @@ function EspaceEnseignante() {
         { vers: '/enseignante/eleves', libelle: 'Élèves', icone: <Groupe /> },
         { vers: '/enseignante/planning', libelle: 'Planning', icone: <Calendrier /> },
         { vers: '/enseignante/messages', libelle: 'Messages', icone: <Bulle /> },
-        { vers: '/', libelle: 'Quitter', icone: <Points /> }
+        { vers: '/enseignante/profil', libelle: 'Profil', icone: <Personne /> }
       ]} />
     </>
   )
@@ -114,6 +116,13 @@ createRoot(document.getElementById('root')!).render(
         <Route path="/enseignante" element={<EspaceEnseignante />}>
           <Route index element={<Aujourdhui />} />
           <Route path="eleves" element={<ListeEleves />} />
+          <Route path="profil" element={<ProfilEnseignantePage />} />
+          <Route path="profil/modifier" element={<ModifierProfilEnseignante />} />
+          <Route path="profil/contrat" element={<PageContratEnseignante />} />
+          <Route path="profil/reglement" element={<PageReglementEnseignante />} />
+          <Route path="profil/calendrier" element={<PageCalendrierEnseignante />} />
+          <Route path="profil/notifications" element={<PageNotificationsEnseignante />} />
+          <Route path="profil/mot-de-passe" element={<PageMotDePasseEnseignante />} />
           <Route path="eleves/maryam" element={<ProgressionEleve />} />
           <Route path="eleves/maryam/fiches" element={<ListeFichesEnseignante />} />
           <Route path="eleves/maryam/fiches/:id" element={<FormulaireFiche />} />
@@ -127,6 +136,7 @@ createRoot(document.getElementById('root')!).render(
         <Route path="/admin" element={<VueEnsemble />} />
         <Route path="/admin/contenus" element={<ListeContenus />} />
         <Route path="/admin/abonnements" element={<Abonnements />} />
+        <Route path="/admin/documents" element={<DocumentsEquipe />} />
         <Route path="/admin/contenus/:id" element={<FormulaireContenu />} />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>

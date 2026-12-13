@@ -14,14 +14,14 @@ import { CALENDRIER, DOCUMENTS, TYPES_EVENEMENT, majNotifications, majProfil, us
 const LecteurPdf = lazy(() => import('../ressources/LecteurPdf'))
 const MOI = 'maryam'
 const FOND_DOUX = '#F6E3C8'
-const boutonRect = { display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 8, height: 44, padding: '0 18px', borderRadius: 8, border: 0, background: 'var(--bordeaux)', color: 'var(--beige)', fontSize: 14, fontWeight: 700, textDecoration: 'none' } as const
-const boutonContour = { ...boutonRect, background: 'transparent', color: 'var(--bordeaux)', border: '1px solid var(--bordeaux)' } as const
-const titreRubrique = { fontFamily: 'var(--titre)', fontWeight: 600, fontSize: 22, lineHeight: 1.15, margin: 0, color: 'var(--encre)' } as const
-const libelle = { margin: 0, fontSize: 12.5, color: 'var(--discret)' } as const
+export const boutonRect = { display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 8, height: 44, padding: '0 18px', borderRadius: 8, border: 0, background: 'var(--bordeaux)', color: 'var(--beige)', fontSize: 14, fontWeight: 700, textDecoration: 'none' } as const
+export const boutonContour = { ...boutonRect, background: 'transparent', color: 'var(--bordeaux)', border: '1px solid var(--bordeaux)' } as const
+export const titreRubrique = { fontFamily: 'var(--titre)', fontWeight: 600, fontSize: 22, lineHeight: 1.15, margin: 0, color: 'var(--encre)' } as const
+export const libelle = { margin: 0, fontSize: 12.5, color: 'var(--discret)' } as const
 
 /* ---------- Icônes fines ---------- */
 const t = { width: 21, height: 21, viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', strokeWidth: 1.5, strokeLinecap: 'round' as const, strokeLinejoin: 'round' as const, 'aria-hidden': true }
-const Ic = {
+export const Ic = {
   contrat: <svg {...t}><path d="M7 3h7l4 4v14H7z" /><path d="M14 3v4h4M10 12h5M10 15.5h5" /></svg>,
   calendrier: <svg {...t}><rect x="4" y="5.5" width="16" height="15" rx="2" /><path d="M8 3.5v4M16 3.5v4M4 10h16" /></svg>,
   cloche: <svg {...t}><path d="M6 16.5V11a6 6 0 0 1 12 0v5.5l1.5 2h-15z" /><path d="M10 20.5a2 2 0 0 0 4 0" /></svg>,
@@ -31,7 +31,7 @@ const Ic = {
   fleche: <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M9 5l7 7-7 7" /></svg>,
 }
 
-function Ligne({ vers, onClick, icone, titre, detail }: { vers?: string; onClick?: () => void; icone: React.ReactNode; titre: string; detail?: React.ReactNode }) {
+export function Ligne({ vers, onClick, icone, titre, detail }: { vers?: string; onClick?: () => void; icone: React.ReactNode; titre: string; detail?: React.ReactNode }) {
   const contenu = (
     <>
       <span style={{ width: 36, height: 36, display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--bordeaux)', flexShrink: 0 }}>{icone}</span>
@@ -46,7 +46,7 @@ function Ligne({ vers, onClick, icone, titre, detail }: { vers?: string; onClick
   return <li style={{ borderBottom: '1px solid var(--sable)' }}>{vers ? <Link to={vers} style={style}>{contenu}</Link> : <button type="button" onClick={onClick} style={style}>{contenu}</button>}</li>
 }
 
-const Rubrique = ({ titre, children }: { titre: string; children: React.ReactNode }) => (
+export const Rubrique = ({ titre, children }: { titre: string; children: React.ReactNode }) => (
   <section style={{ marginTop: 36 }}>
     <h2 style={titreRubrique}>{titre}</h2>
     <div style={{ marginTop: 10 }}>{children}</div>
@@ -134,7 +134,7 @@ export function Profil() {
 
 /* ---------- Sous-pages ---------- */
 
-const EnTete = ({ titre, retour = '/eleve/profil' }: { titre: string; retour?: string }) => (
+export const EnTete = ({ titre, retour = '/eleve/profil' }: { titre: string; retour?: string }) => (
   <>
     <header style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
       <Link to={retour} aria-label="Retour" style={{ width: 44, height: 44, display: 'flex', alignItems: 'center', justifyContent: 'center', marginLeft: -12, color: 'var(--encre)' }}><Retour /></Link>
@@ -144,7 +144,7 @@ const EnTete = ({ titre, retour = '/eleve/profil' }: { titre: string; retour?: s
   </>
 )
 
-function Interrupteur({ actif, onChange, libelle: l }: { actif: boolean; onChange: (v: boolean) => void; libelle: string }) {
+export function Interrupteur({ actif, onChange, libelle: l }: { actif: boolean; onChange: (v: boolean) => void; libelle: string }) {
   return (
     <button type="button" role="switch" aria-checked={actif} aria-label={l} onClick={() => onChange(!actif)} style={{ border: 0, background: 'none', padding: 4, flexShrink: 0 }}>
       <span aria-hidden="true" style={{ display: 'block', width: 42, height: 24, borderRadius: 12, background: actif ? 'var(--bordeaux)' : '#E2CDB0', position: 'relative', transition: 'background 200ms' }}>
@@ -154,8 +154,8 @@ function Interrupteur({ actif, onChange, libelle: l }: { actif: boolean; onChang
   )
 }
 
-const champ = { width: '100%', borderRadius: 8, border: '1px solid var(--sable-fonce)', background: 'var(--beige-clair)', padding: '11px 12px', font: '16px/1.45 var(--texte)', color: 'var(--encre)' } as const
-const FUSEAUX = ['Europe/Paris (UTC+1)', 'Europe/Brussels (UTC+1)', 'Europe/London (UTC+0)', 'Africa/Dakar (UTC+0)', 'Africa/Casablanca (UTC+1)', 'Africa/Algiers (UTC+1)', 'America/Montreal (UTC−5)', 'Asia/Dubai (UTC+4)']
+export const champ = { width: '100%', borderRadius: 8, border: '1px solid var(--sable-fonce)', background: 'var(--beige-clair)', padding: '11px 12px', font: '16px/1.45 var(--texte)', color: 'var(--encre)' } as const
+export const FUSEAUX = ['Europe/Paris (UTC+1)', 'Europe/Brussels (UTC+1)', 'Europe/London (UTC+0)', 'Africa/Dakar (UTC+0)', 'Africa/Casablanca (UTC+1)', 'Africa/Algiers (UTC+1)', 'America/Montreal (UTC−5)', 'Asia/Dubai (UTC+4)']
 
 export function ModifierProfil() {
   const { eleves } = useProfils()
@@ -278,28 +278,28 @@ export function PageDocuments() {
   )
 }
 
-export function PageCalendrier() {
+export function PageCalendrier({ evenements = CALENDRIER, types = TYPES_EVENEMENT, retour = '/eleve/profil', intro = 'Vacances, séminaires, évaluations et grands rendez-vous de l’année.' }: { evenements?: typeof CALENDRIER; types?: Record<string, { nom: string; couleur: string }>; retour?: string; intro?: string } = {}) {
   const auj = aujourdhuiIso()
-  const mois = [...new Set(CALENDRIER.map((e) => e.debut.slice(0, 7)))]
-  const periode = (e: (typeof CALENDRIER)[number]) => {
+  const mois = [...new Set(evenements.map((e) => e.debut.slice(0, 7)))]
+  const periode = (e: (typeof evenements)[number]) => {
     const a = new Date(e.debut + 'T12:00'), b = e.fin ? new Date(e.fin + 'T12:00') : null
     if (!b) return { haut: String(a.getDate()), bas: MOIS[a.getMonth()].slice(0, 4) + '.' }
     return { haut: `${a.getDate()}–${b.getDate()}`, bas: a.getMonth() === b.getMonth() ? MOIS[a.getMonth()].slice(0, 4) + '.' : `${MOIS[a.getMonth()].slice(0, 3)}.–${MOIS[b.getMonth()].slice(0, 3)}.` }
   }
   return (
     <div className="ecran">
-      <EnTete titre="Calendrier de l’institut" />
-      <p className="discret" style={{ margin: '6px 0 0', fontSize: 13.5 }}>Vacances, séminaires, évaluations et grands rendez-vous de l’année.</p>
+      <EnTete titre="Calendrier de l’institut" retour={retour} />
+      <p className="discret" style={{ margin: '6px 0 0', fontSize: 13.5 }}>{intro}</p>
       {mois.map((m) => {
         const d = new Date(m + '-01T12:00')
         return (
           <section key={m} style={{ marginTop: 28 }}>
             <h2 style={{ ...titreRubrique, fontSize: 20 }}>{MOIS[d.getMonth()].charAt(0).toUpperCase() + MOIS[d.getMonth()].slice(1)} {d.getFullYear()}</h2>
             <ul style={{ listStyle: 'none', margin: '8px 0 0', padding: 0 }}>
-              {CALENDRIER.filter((e) => e.debut.startsWith(m)).map((e) => {
+              {evenements.filter((e) => e.debut.startsWith(m)).map((e) => {
                 const passe = (e.fin ?? e.debut) < auj
                 const p = periode(e)
-                const ty = TYPES_EVENEMENT[e.type]
+                const ty = types[e.type]
                 return (
                   <li key={e.debut + e.titre} style={{ display: 'flex', gap: 14, padding: '12px 0', borderBottom: '1px solid var(--sable)', opacity: passe ? 0.5 : 1 }}>
                     <span style={{ width: 54, flexShrink: 0, textAlign: 'center' }}>
@@ -346,7 +346,7 @@ export function PageNotifications() {
   )
 }
 
-export function PageMotDePasse() {
+export function PageMotDePasse({ retour = '/eleve/profil' }: { retour?: string } = {}) {
   const [a, setA] = useState(''), [n, setN] = useState(''), [c, setC] = useState('')
   const [msg, setMsg] = useState<{ ok: boolean; texte: string } | null>(null)
   const valider = () => {
@@ -358,7 +358,7 @@ export function PageMotDePasse() {
   }
   return (
     <div className="ecran">
-      <EnTete titre="Mot de passe" />
+      <EnTete titre="Mot de passe" retour={retour} />
       <form onSubmit={(e) => { e.preventDefault(); valider() }} style={{ marginTop: 20, display: 'flex', flexDirection: 'column', gap: 14 }}>
         <label className="champ">Mot de passe actuel<input type="password" autoComplete="current-password" value={a} onChange={(e) => setA(e.target.value)} /></label>
         <label className="champ">Nouveau mot de passe<input type="password" autoComplete="new-password" value={n} onChange={(e) => setN(e.target.value)} /></label>
