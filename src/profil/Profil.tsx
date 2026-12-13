@@ -13,9 +13,10 @@ import { enregistrerFichier, supprimerFichier, tailleLisible, useUrl } from '../
 import { useCalendrierPour } from '../admin/store'
 import { documentsEleve, useEquipe } from './equipe'
 import { CALENDRIER, TYPES_EVENEMENT, majNotifications, majProfil, useProfils, vueBinome, VISIBILITES, type Champ, type CleAvatar, type ProfilEleve, type Visibilite } from './store'
+import { moiId } from '../auth/session'
 
 const LecteurPdf = lazy(() => import('../ressources/LecteurPdf'))
-const MOI = 'maryam'
+const moiDossier = () => moiId('maryam')
 const FOND_DOUX = '#F6E3C8'
 export const boutonRect = { display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 8, height: 44, padding: '0 18px', borderRadius: 8, border: 0, background: 'var(--bordeaux)', color: 'var(--beige)', fontSize: 14, fontWeight: 700, textDecoration: 'none' } as const
 export const boutonContour = { ...boutonRect, background: 'transparent', color: 'var(--bordeaux)', border: '1px solid var(--bordeaux)' } as const
@@ -70,13 +71,13 @@ function useContacter() {
 export function Profil() {
   const { eleves, abonnements } = useProfils()
   const [params] = useSearchParams()
-  const moi = eleves[MOI]
-  const ab = abonnements[MOI]
+  const moi = eleves[moiDossier()]
+  const ab = abonnements[moiDossier()]
   const binome = params.get('binome') === 'aucun' || !moi.binome ? null : eleves[moi.binome]
   const contacter = useContacter()
   const calendrier = useCalendrierPour('eleves')
   const { documents } = useEquipe()
-  const nbDocs = documentsEleve(documents, MOI).length
+  const nbDocs = documentsEleve(documents, moiDossier()).length
   const prochain = calendrier.find((e) => (e.fin ?? e.debut) >= aujourdhuiIso())
   const statutCouleur = ab?.statut === 'À jour' ? '#4F5E2E' : ab?.statut === 'En attente' ? '#8A5A3C' : '#B3261E'
 
@@ -190,7 +191,7 @@ export function ModifierProfil() {
   const { eleves } = useProfils()
   const [params] = useSearchParams()
   const naviguer = useNavigate()
-  const moi = eleves[MOI]
+  const moi = eleves[moiDossier()]
   const [p, setP] = useState<ProfilEleve>(moi)
   const [photo, setPhoto] = useState<string | undefined>(moi.photo) // photo disponible, même si un avatar est choisi
   const [erreur, setErreur] = useState<string | null>(null)
@@ -212,7 +213,7 @@ export function ModifierProfil() {
     const garder = p.photo
     // Fichiers qui ne servent plus : ancienne photo remplacée ou supprimée, essais non retenus.
     ;[moi.photo, ...importees.current].forEach((r) => { if (r && r !== garder) supprimerFichier(r) })
-    majProfil(MOI, { avatar: p.avatar, photo: garder, ville: p.ville, fuseau: p.fuseau, disponibilites: p.disponibilites, presentation: p.presentation, visibilite: p.visibilite })
+    majProfil(moiDossier(), { avatar: p.avatar, photo: garder, ville: p.ville, fuseau: p.fuseau, disponibilites: p.disponibilites, presentation: p.presentation, visibilite: p.visibilite })
     naviguer('/eleve/profil')
   }
   const rond = (actif: boolean) => ({ border: 0, background: 'none', padding: 3, borderRadius: '50%', boxShadow: actif ? '0 0 0 2px var(--bordeaux)' : 'none', transition: 'box-shadow 160ms' }) as const
@@ -282,7 +283,7 @@ export function ModifierProfil() {
 export function PageBinome() {
   const { eleves } = useProfils()
   const contacter = useContacter()
-  const id = eleves[MOI].binome
+  const id = eleves[moiDossier()].binome
   const b = id ? vueBinome(eleves[id]) : null
   if (!b) return <div className="ecran"><EnTete titre="Mon binôme" /><p className="discret" style={{ marginTop: 16, fontFamily: 'var(--titre)', fontStyle: 'italic', fontSize: 19 }}>Aucun binôme attribué.</p></div>
   const infos: [string, string | undefined][] = [['Lieu de résidence', b.ville], ['Fuseau horaire', b.fuseau], ['Disponibilités', b.disponibilites]]
@@ -319,7 +320,7 @@ function LienTelechargement({ ref_, nom, style, children }: { ref_: string; nom:
 export function PageDocuments() {
   const [ouvert, setOuvert] = useState<string | null>(null)
   const { documents } = useEquipe()
-  const docs = documentsEleve(documents, MOI).map((d) => ({ id: d.id, titre: d.titre, detail: `Mis à jour le ${dateCourte(d.majLe)} ${d.majLe.slice(0, 4)}`, fichier: d.ref, nom: d.nom, taille: d.taille ?? 0 }))
+  const docs = documentsEleve(documents, moiDossier()).map((d) => ({ id: d.id, titre: d.titre, detail: `Mis à jour le ${dateCourte(d.majLe)} ${d.majLe.slice(0, 4)}`, fichier: d.ref, nom: d.nom, taille: d.taille ?? 0 }))
   return (
     <div className="ecran">
       <EnTete titre="Contrat et engagement" />

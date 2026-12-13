@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { Retour } from '../commun/Icones'
+import { cleLocale, MODE_REEL } from '../auth/local'
 import { semaine, type Etat } from '../donnees/demo'
 import { aujourdhuiIso } from '../programme/moteur'
 import { categorieDe, tachesDu } from '../programme/store'
@@ -9,7 +10,7 @@ type Choix = 'fait' | 'partiel' | 'non-fait'
 type SuiviDuJour = { revision: Choix | null; apprentissage: Choix | null; commentaire: string; taches?: Record<string, Choix> }
 
 // Démonstration : le suivi est gardé sur l’appareil. En phase 1, il sera enregistré dans Supabase.
-const cle = () => 'suivi-' + new Date().toISOString().slice(0, 10)
+const cle = () => cleLocale('suivi-' + new Date().toISOString().slice(0, 10))
 export function lireSuivi(): SuiviDuJour | null {
   try { const s = localStorage.getItem(cle()); return s ? JSON.parse(s) : null } catch { return null }
 }
@@ -97,6 +98,7 @@ export default function Suivi() {
         </div>
       </header>
 
+      {!MODE_REEL && <>
       <div style={{ marginTop: 16, display: 'grid', gridTemplateColumns: 'repeat(7, minmax(0, 1fr))', gap: 4, textAlign: 'center' }}>
         {semaine.map((j) => (
           <div key={j.num} style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 6 }} title={libelles[j.etat]}>
@@ -109,13 +111,14 @@ export default function Suivi() {
       <p className="discret" style={{ margin: '10px 0 0', fontSize: 11, display: 'flex', flexWrap: 'wrap', gap: '4px 12px' }}>
         <span>● fait</span><span style={{ color: 'var(--rose)' }}>● en partie</span><span>○ non fait</span><span>◌ non renseigné</span><span>— repos</span>
       </p>
+      </>}
 
       <div style={{ marginTop: 20, display: 'flex', flexDirection: 'column', gap: 18 }}>
         {duJour.length > 0
           ? duJour.map((t) => { const c = categorieDe(t.cat); return ligneTache(t.id, t.cat, c.nom, c.couleur, [t.titre, t.detail].filter(Boolean).join(' · ')) })
           : <>
-            {ligne('revision', 'Révision', '#6E2633', 'Al-Mulk · p. 562–564')}
-            {ligne('apprentissage', 'Apprentissage', '#8A5A3C', 'Al-Qalam · v. 1–15')}
+            {ligne('revision', 'Révision', '#6E2633', MODE_REEL ? '' : 'Al-Mulk · p. 562–564')}
+            {ligne('apprentissage', 'Apprentissage', '#8A5A3C', MODE_REEL ? '' : 'Al-Qalam · v. 1–15')}
           </>}
       </div>
 

@@ -56,3 +56,13 @@ Aucun service ne sera souscrit sans votre accord.
 - Base : `supabase/migrations/001_comptes.sql` (table `comptes`, règles RLS, `activer_mon_compte`, `id_utilisateur`).
 - Le premier compte administrateur est créé à la main (invitation depuis le tableau de bord, puis une ligne dans `comptes`).
 - Le contenu des espaces (dossiers, suivis, messages…) reste pour l'instant enregistré sur l'appareil : migration à venir.
+
+## Étape A : profils et dossiers partagés (branché)
+
+- Table `enregistrements` (`supabase/migrations/002_donnees.sql`) : profils des élèves, abonnements, profils des enseignantes,
+  dossiers administratifs. Règles : l'élève lit les siens, l'enseignante ceux de ses élèves, l'administration tout ;
+  les dossiers administratifs (notes internes) restent réservés à l'administration.
+- `src/donnees/synchro.ts` charge ces fiches à l'ouverture d'un espace puis envoie chaque modification.
+- En service réel, aucune donnée fictive n'est affichée ; les données sur l'appareil sont rangées par personne.
+- Restent sur l'appareil jusqu'aux étapes suivantes : programme, suivis, fiches de cours, progression, messagerie,
+  documents, ressources, calendrier, paiements, e-mails.

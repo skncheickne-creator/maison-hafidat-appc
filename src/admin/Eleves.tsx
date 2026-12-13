@@ -16,7 +16,8 @@ import {
   ETATS_INVITATION, STATUTS_ELEVE, envoyerInvitation, etapesInscription, STATUTS_PRESENCE, STATUTS_SUIVI, aujourdhui, ajouterEleve, attribuerBinome, majDossierEleve, nouvelId,
   compteActif, useAdmin, type StatutEleve,
 } from './store'
-import { BlocCompte, EtapesInscription } from './Compte'
+import { BlocCompte, EtapesInscription, inviterPourDe } from './Compte'
+import { MODE_REEL } from '../auth/local'
 import CadreAdmin, { EnTeteAdmin, Filtres, IA, Note, Recherche, Section, Selecteur, Statut, Tableau, Vide, dateFr, euros } from './ui'
 
 const FORMULES: Formule[] = ['Bidaya', 'Thabat', 'Itqan']
@@ -92,13 +93,19 @@ export function NouvelleEleve() {
   const [f, setF] = useState({ prenom: '', nom: '', email: '', telephone: '', pays: 'France', enseignante: '', formule: 'Thabat' as Formule, periodicite: 'Mensuelle', debut: aujourdhui(), statut: 'inscription' as StatutEleve, invitation: 'plus-tard' as 'maintenant' | 'plus-tard' })
   const [erreur, setErreur] = useState<string | null>(null)
   const set = (k: keyof typeof f) => (e: { target: { value: string } }) => setF({ ...f, [k]: e.target.value })
-  const valider = () => {
+  const valider = async () => {
     if (!f.prenom.trim() || !f.nom.trim()) return setErreur('Indiquez le prénom et le nom.')
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(f.email)) return setErreur('Indiquez une adresse e-mail valide.')
     const id = ajouterEleve({ ...f, prenom: f.prenom.trim(), nom: f.nom.trim(), email: f.email.trim(), enseignante: f.enseignante || null })
     if (f.statut !== 'inscription') majDossierEleve(id, { statut: f.statut })
-    if (f.invitation === 'maintenant') envoyerInvitation('eleve', id)
-    naviguer(`/admin/eleves/${id}`, { state: { message: f.invitation === 'maintenant' ? 'Dossier créé. L’invitation est en file d’attente : elle partira dès que le service d’e-mails sera configuré.' : 'Dossier créé. Vous pourrez envoyer l’invitation depuis ce dossier.' } })
+    let message = 'Dossier créé. Vous pourrez envoyer l’invitation depuis ce dossier.'
+    if (f.invitation === 'maintenant') {
+      if (MODE_REEL) {
+        const r = await inviterPourDe('eleve', id, f.email.trim(), f.prenom.trim(), f.nom.trim())
+        message = r.ok ? `Dossier créé. ${r.message ?? 'Invitation envoyée.'}` : `Dossier créé, mais l’invitation n’est pas partie : ${r.message ?? 'erreur inconnue'} Renvoyez-la depuis ce dossier.`
+      } else { envoyerInvitation('eleve', id); message = 'Dossier créé. L’invitation est en file d’attente : elle partira dès que le service d’e-mails sera configuré.' }
+    }
+    naviguer(`/admin/eleves/${id}`, { state: { message } })
   }
   return (
     <CadreAdmin actif="eleves">
@@ -145,7 +152,7 @@ export function ChoixInvitation({ valeur, onChange }: { valeur: 'maintenant' | '
           </label>
         ))}
       </div>
-      <p className="discret" style={{ fontSize: 12, margin: '8px 0 0' }}>L’adresse e-mail sert d’identifiant. Tant que le service d’e-mails n’est pas configuré, l’invitation reste en file d’attente.</p>
+      <p className="discret" style={{ fontSize: 12, margin: '8px 0 0' }}>L’adresse e-mail sert d’identifiant. {MODE_REEL ? 'L’invitation part par e-mail : la personne crée elle-même son mot de passe.' : 'Tant que le service d’e-mails n’est pas configuré, l’invitation reste en file d’attente.'}</p>
     </Section>
   )
 }

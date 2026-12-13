@@ -7,7 +7,8 @@ import { ajouterEnseignante, documentsPour, majEnseignante, useEquipe, TYPES_DOC
 import { useProfils } from '../profil/store'
 import { envoyerInvitation, STATUTS_PRESENCE, STATUTS_SUIVI, aujourdhui, compteActif, majDossierEleve, majDossierEnseignante, maj, nouvelId, useAdmin } from './store'
 import { ChoixInvitation, NotesPrivees, useEcrire } from './Eleves'
-import { BlocCompte } from './Compte'
+import { BlocCompte, inviterPourDe } from './Compte'
+import { MODE_REEL } from '../auth/local'
 import CadreAdmin, { EnTeteAdmin, Filtres, IA, Note, Recherche, Section, Statut, Tableau, dateFr } from './ui'
 
 const ACTIVE = { fond: '#E1E7D3', encre: '#3F4A26' }, SUSPENDUE = { fond: '#F2D9D3', encre: '#8A2A22' }
@@ -58,8 +59,17 @@ export function NouvelleEnseignante() {
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(f.email)) return setErreur('Indiquez une adresse e-mail valide.')
     const id = ajouterEnseignante({ prenom: f.prenom.trim(), nom: f.nom.trim(), fonction: f.fonction, telephone: f.telephone, ville: f.ville })
     maj((d) => ({ enseignantes: { ...d.enseignantes, [id]: { id, email: f.email.trim(), statut: 'active', arriveeLe: aujourdhui(), invitation: { etat: 'a-envoyer' }, notes: [], jours: f.jours } } }), `Enseignante ajoutée : ${f.prenom} ${f.nom}`)
-    if (invitation === 'maintenant') envoyerInvitation('enseignante', id)
-    naviguer(`/admin/enseignantes/${id}`, { state: { message: invitation === 'maintenant' ? 'Dossier créé. L’invitation est en file d’attente : elle partira dès que le service d’e-mails sera configuré.' : 'Dossier créé. Vous pourrez envoyer l’invitation depuis ce dossier.' } })
+    const envoyerPuisOuvrir = async () => {
+      let message = 'Dossier créé. Vous pourrez envoyer l’invitation depuis ce dossier.'
+      if (invitation === 'maintenant') {
+        if (MODE_REEL) {
+          const r = await inviterPourDe('enseignante', id, f.email.trim(), f.prenom.trim(), f.nom.trim())
+          message = r.ok ? `Dossier créé. ${r.message ?? 'Invitation envoyée.'}` : `Dossier créé, mais l’invitation n’est pas partie : ${r.message ?? 'erreur inconnue'} Renvoyez-la depuis ce dossier.`
+        } else { envoyerInvitation('enseignante', id); message = 'Dossier créé. L’invitation est en file d’attente : elle partira dès que le service d’e-mails sera configuré.' }
+      }
+      naviguer(`/admin/enseignantes/${id}`, { state: { message } })
+    }
+    void envoyerPuisOuvrir()
   }
   return (
     <CadreAdmin actif="enseignantes">

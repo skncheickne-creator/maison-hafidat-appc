@@ -3,6 +3,7 @@
 // Démonstration : gardé sur l'appareil ; en phase 1, table Supabase partagée par l'élève et son enseignante.
 
 import { useSyncExternalStore } from 'react'
+import { cleLocale, demoOu } from '../auth/local'
 import { aujourdhuiIso } from '../programme/moteur'
 import type { EtatSourate, Memorisation } from './calcul'
 import { SOURATES } from '../donnees/mushaf'
@@ -32,12 +33,13 @@ const DEMO: Progression = {
 
 function lire(): Progression {
   if (cache) return cache
-  try { const b = localStorage.getItem(CLE); cache = b ? JSON.parse(b) : DEMO } catch { cache = DEMO }
+  const initial = demoOu<Progression>(DEMO, { memo: {}, objectifs: { mois: { texte: '' }, longTerme: { texte: '' } } } as unknown as Progression)
+  try { const b = localStorage.getItem(cleLocale(CLE)); cache = b ? JSON.parse(b) : initial } catch { cache = initial }
   return cache!
 }
 function ecrire(p: Progression) {
   cache = p
-  try { localStorage.setItem(CLE, JSON.stringify(p)) } catch { /* stockage indisponible */ }
+  try { localStorage.setItem(cleLocale(CLE), JSON.stringify(p)) } catch { /* stockage indisponible */ }
   abonnes.forEach((f) => f())
 }
 

@@ -1,13 +1,14 @@
 import { useState } from 'react'
 import type { Conversation, Message } from '../donnees/messagerie'
 import type { Contact } from '../donnees/annuaire'
+import { cleLocale } from '../auth/local'
 
 // État de la messagerie gardé sur l’appareil pour la démonstration :
 // contacts ajoutés, discussions créées et messages envoyés. En phase 3, tout sera en base.
 type Etat = { contacts: string[] | null; creees: Conversation[]; envois: Record<string, Message[]> }
 
 export function useMessagerie(espace: string, base: Conversation[], contactsDeDepart: string[] = []) {
-  const cle = 'messagerie-' + espace
+  const cle = cleLocale('messagerie-' + espace)
   const [etat, setEtat] = useState<Etat>(() => {
     try { return { contacts: null, creees: [], envois: {}, ...JSON.parse(localStorage.getItem(cle) ?? '{}') } }
     catch { return { contacts: null, creees: [], envois: {} } }

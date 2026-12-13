@@ -5,7 +5,7 @@ import { Link, useParams } from 'react-router-dom'
 import { Retour } from '../commun/Icones'
 import { dateCourte } from '../programme/moteur'
 import { tailleLisible, useUrl } from './fichiers'
-import { ELEVE_CONNECTEE, LIBELLES_TYPE, triees, useBibliotheque, visiblePour, type Fichier, type Ressource } from './store'
+import { eleveConnectee, LIBELLES_TYPE, triees, useBibliotheque, visiblePour, type Fichier, type Ressource } from './store'
 
 const LecteurPdf = lazy(() => import('./LecteurPdf'))
 
@@ -25,7 +25,7 @@ const estNouvelle = (r: Ressource) => Date.now() - new Date(r.publieLe).getTime(
 
 export function Ressources() {
   const { ressources, categories } = useBibliotheque()
-  const visibles = useMemo(() => triees(ressources.filter((r) => visiblePour(r, ELEVE_CONNECTEE))), [ressources])
+  const visibles = useMemo(() => triees(ressources.filter((r) => visiblePour(r, eleveConnectee()))), [ressources])
   const [q, setQ] = useState('')
   const [cat, setCat] = useState<string | null>(null)
   const cats = categories.filter((c) => visibles.some((r) => r.categorie === c))
@@ -152,7 +152,7 @@ function Telecharger({ f }: { f: Fichier }) {
 export function LecteurRessource() {
   const { id } = useParams()
   const { ressources } = useBibliotheque()
-  const r = ressources.find((x) => x.id === id && visiblePour(x, ELEVE_CONNECTEE))
+  const r = ressources.find((x) => x.id === id && visiblePour(x, eleveConnectee()))
   const couv = useUrl(r?.couverture.ref)
   if (!r) return (
     <div className="ecran">

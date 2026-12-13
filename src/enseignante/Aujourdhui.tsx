@@ -8,6 +8,10 @@ import { avatars } from '../commun/AvatarFemme'
 import { versets } from '../donnees/demo'
 import { useNotifications } from '../commun/Notifications'
 import { categoriesEnseignante, notifsEnseignante } from '../donnees/notifications'
+import { MODE_REEL } from '../auth/local'
+import { moiId } from '../auth/session'
+import { useEquipe } from '../profil/equipe'
+import AvatarPerso from '../commun/AvatarPerso'
 
 const jourLong = () => {
   const s = new Date().toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' })
@@ -24,15 +28,15 @@ const diapos: Diapo[] = [
     reference: 'Rapporté par Al-Bukhari · n°\u00a05027',
     etiquette: 'Le hadith du jour'
   },
-  { type: 'info', titre: 'Rendez-vous de l’équipe', texte: 'Jeudi 10 h · tajweed et réunion Maison Hafidat' },
+  ...(MODE_REEL ? [] : [{ type: 'info' as const, titre: 'Rendez-vous de l’équipe', texte: 'Jeudi 10 h · tajweed et réunion Maison Hafidat' }]),
   ...versets.map((v) => ({ type: 'texte-sacre' as const, ...v })),
-  { type: 'info', titre: 'Support Maison Hafidat', texte: 'Lundi 17 h · une heure pour vos questions' }
+  ...(MODE_REEL ? [] : [{ type: 'info' as const, titre: 'Support Maison Hafidat', texte: 'Lundi 17 h · une heure pour vos questions' }]),
 ]
 
 // Planning fictif : cours d’aujourd’hui et des jours suivants (dates relatives à aujourd’hui).
 const jour = (decalage: number) => { const d = new Date(); d.setDate(d.getDate() + decalage); return d }
 const prochainLundi = (() => { const d = new Date(); d.setDate(d.getDate() + ((8 - d.getDay()) % 7 || 7)); return d })()
-const planning: Cours[] = [
+const planning: Cours[] = MODE_REEL ? [] : [
   { id: 'c1', date: jour(0), heure: '10:00', dureeMin: 60, eleve: 'Khadija', detail: 'Révision · Juz ‘Amma', statut: 'prevu', meet: 'https://meet.google.com/' },
   { id: 'c2', date: jour(0), heure: '14:30', dureeMin: 60, eleve: 'Imane', detail: 'Reporté au lundi', statut: 'reporte' },
   { id: 'c3', date: jour(0), heure: '18:00', dureeMin: 60, eleve: 'Nour', detail: 'Apprentissage · Al-Insân', statut: 'prevu', meet: 'https://meet.google.com/' },
@@ -41,7 +45,7 @@ const planning: Cours[] = [
 ]
 const coursDuJour = planning.filter((c) => c.date.toDateString() === new Date().toDateString())
 
-const alertesInitiales = [
+const alertesInitiales = MODE_REEL ? [] : [
   { id: 'e-s1', eleve: 'Maryam', date: '9 décembre' },
   { id: 'e-s2', eleve: 'Safiya', date: '10 décembre' }
 ]
@@ -57,6 +61,7 @@ const AvatarMoualima = () => (
 
 export default function Aujourdhui() {
   const { notifs, archivees, marquer, archiver, supprimer } = useNotifications('enseignante', notifsEnseignante)
+  const moi = useEquipe().enseignantes[moiId('amina')]
   const nonLuesDe = (c: string) => notifs.filter((x) => x.categorie === c && !x.lue).length
   // Un suivi reste « à traiter » tant qu’il n’est pas marqué « Suivi effectué » (même archivé) ; supprimé, il disparaît.
   const alertes = alertesInitiales.filter((a) => [...notifs, ...archivees].some((x) => x.id === a.id && !x.lue))
@@ -64,9 +69,9 @@ export default function Aujourdhui() {
   return (
     <div className="ecran">
       <header style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-        <AvatarMoualima />
+        {MODE_REEL && moi ? <AvatarPerso p={moi} taille={46} /> : <AvatarMoualima />}
         <div style={{ flex: 1 }}>
-          <p style={{ margin: 0, fontFamily: 'var(--titre)', fontSize: 25, fontWeight: 600, lineHeight: 1.1 }}>As salam aleyki Amina</p>
+          <p style={{ margin: 0, fontFamily: 'var(--titre)', fontSize: 25, fontWeight: 600, lineHeight: 1.1 }}>As salam aleyki {MODE_REEL ? moi?.prenom ?? '' : 'Amina'}</p>
           <p className="discret" style={{ margin: '2px 0 0', fontSize: 12 }}>{jourLong()}</p>
         </div>
         <ClocheNotifs notifs={notifs} categories={categoriesEnseignante} marquer={marquer} archiver={archiver} supprimer={supprimer} lienTout="/enseignante/notifications" />
@@ -82,7 +87,7 @@ export default function Aujourdhui() {
 
       <CoursDuJour cours={planning} lienPlanning="/enseignante/planning" />
 
-      <AAccompagner lienTout="/enseignante/eleves" eleves={[
+      <AAccompagner lienTout="/enseignante/eleves" eleves={MODE_REEL ? [] : [
         { id: 'maryam', prenom: 'Maryam', raison: '2 suivis non renseignés cette semaine', avatar: avatars.sable },
         { id: 'safiya', prenom: 'Safiya', raison: 'Révisions partielles depuis 3 jours', avatar: avatars.terre }
       ]} />

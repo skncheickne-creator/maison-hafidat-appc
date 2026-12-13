@@ -5,9 +5,15 @@ import Carrousel, { photos, type Diapo } from '../commun/Carrousel'
 import { useNotifications } from '../commun/Notifications'
 import { categoriesEleve, notifsEleve } from '../donnees/notifications'
 import { eleve, versets } from '../donnees/demo'
+import { MODE_REEL } from '../auth/local'
+import { moiId } from '../auth/session'
+import { useProfils } from '../profil/store'
+import { tachesDu } from '../programme/store'
+import { aujourdhuiIso } from '../programme/moteur'
+import AvatarPerso from '../commun/AvatarPerso'
 import { MesDevoirs, MesPoints, MonDernierCours } from '../cours/Eleve'
 import { Couverture } from '../ressources/Bibliotheque'
-import { ELEVE_CONNECTEE, triees, useBibliotheque, visiblePour } from '../ressources/store'
+import { eleveConnectee, triees, useBibliotheque, visiblePour } from '../ressources/store'
 import { lireSuivi } from './Suivi'
 
 const jourLong = () => {
@@ -17,22 +23,30 @@ const jourLong = () => {
 
 const diapos: Diapo[] = [
   ...versets.map((v) => ({ type: 'texte-sacre' as const, ...v })),
-  { type: 'info', titre: 'Objectif de décembre', texte: 'Terminer Al-Qalam et consolider Al-Mulk' },
-  { type: 'info', titre: 'Annonce de l’institut', texte: 'Cercle de tajwid jeudi à 10 h, ouvert à toutes les élèves' }
+  ...(MODE_REEL ? [] : [
+    { type: 'info' as const, titre: 'Objectif de décembre', texte: 'Terminer Al-Qalam et consolider Al-Mulk' },
+    { type: 'info' as const, titre: 'Annonce de l’institut', texte: 'Cercle de tajwid jeudi à 10 h, ouvert à toutes les élèves' },
+  ]),
 ]
 
 export default function Accueil() {
   const { ressources: bibliotheque } = useBibliotheque()
-  const nouvellesRessources = triees(bibliotheque.filter((r) => visiblePour(r, ELEVE_CONNECTEE))).slice(0, 4)
+  const nouvellesRessources = triees(bibliotheque.filter((r) => visiblePour(r, eleveConnectee()))).slice(0, 4)
   const suivi = lireSuivi()
   const { notifs, marquer, archiver, supprimer } = useNotifications('eleve', notifsEleve)
+  const moi = useProfils().eleves[moiId('maryam')]
+  const prenom = MODE_REEL ? moi?.prenom ?? '' : eleve.prenom
+  const duJour = tachesDu(aujourdhuiIso())
+  const resume = MODE_REEL
+    ? (duJour.length ? duJour.map((t) => [t.titre, t.detail].filter(Boolean).join(' ')).join(' · ') : 'Aucune tâche prévue aujourd’hui dans ton programme.')
+    : 'Révision : Al-Mulk, pages 562 à 564 · Apprentissage : Al-Qalam 1 à 15'
 
   return (
     <div className="ecran accueil">
       <header style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-        <Avatar />
+        {MODE_REEL && moi ? <AvatarPerso p={moi} taille={46} /> : <Avatar />}
         <div style={{ flex: 1 }}>
-          <p style={{ margin: 0, fontFamily: 'var(--titre)', fontSize: 25, fontWeight: 600, lineHeight: 1.1 }}>As salam aleyki {eleve.prenom}</p>
+          <p style={{ margin: 0, fontFamily: 'var(--titre)', fontSize: 25, fontWeight: 600, lineHeight: 1.1 }}>As salam aleyki {prenom}</p>
           <p style={{ margin: '2px 0 0', fontSize: 12 }} className="discret">{jourLong()}</p>
         </div>
         <ClocheNotifs notifs={notifs} categories={categoriesEleve} marquer={marquer} archiver={archiver} supprimer={supprimer} lienTout="/eleve/notifications" />
@@ -53,10 +67,10 @@ export default function Accueil() {
             </span>
           ))}
         </div>
-        <p style={{ margin: '12px 0 0', fontSize: 12.5, color: '#F0DCC2' }}>Révision : Al-Mulk, pages 562 à 564 · Apprentissage : Al-Qalam 1 à 15</p>
+        <p style={{ margin: '12px 0 0', fontSize: 12.5, color: '#F0DCC2' }}>{resume}</p>
       </Link>
 
-      <section className="section suite" aria-label="Prochain cours" style={{ display: 'flex', alignItems: 'center', gap: 14, padding: '13px 18px', borderRadius: 14, background: '#E9D7BD' }}>
+      {!MODE_REEL && <section className="section suite" aria-label="Prochain cours" style={{ display: 'flex', alignItems: 'center', gap: 14, padding: '13px 18px', borderRadius: 14, background: '#E9D7BD' }}>
         <div style={{ width: 46, textAlign: 'center', borderRight: '1px solid rgba(110,38,51,0.18)', paddingRight: 12, flexShrink: 0 }}>
           <p style={{ margin: 0, fontSize: 11, textTransform: 'uppercase', letterSpacing: '0.1em', color: 'var(--encre-douce)' }}>Lun.</p>
           <p style={{ margin: 0, fontFamily: 'var(--titre)', fontSize: 30, fontWeight: 600, lineHeight: 1, color: 'var(--bordeaux)' }}>14</p>
@@ -71,7 +85,7 @@ export default function Accueil() {
           <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><rect x="3" y="6" width="12.5" height="12" rx="2.5" /><path d="M15.5 10.5 21 7.5v9l-5.5-3" /></svg>
           Rejoindre
         </a>
-      </section>
+      </section>}
 
       <MesDevoirs />
 

@@ -7,8 +7,10 @@ import AvatarFemme, { avatars } from '../commun/AvatarFemme'
 import { Retour } from '../commun/Icones'
 import { dateCourte, dateLongue, MOIS } from '../programme/moteur'
 import { CATS_TRAVAIL, useCoursEleve, type CatTravail, type Element } from './store'
+import { moiId } from '../auth/session'
 
-export const ELEVE = 'maryam'
+/** Élève connectée (dossier). */
+export const eleveMoi = () => moiId('maryam')
 const FOND_DOUX = '#F6E3C8'
 const sousTitre = { margin: 0, fontSize: 11, letterSpacing: '0.14em', textTransform: 'uppercase' as const, fontWeight: 700, color: 'var(--discret)' }
 const boutonRect = { display: 'flex', alignItems: 'center', justifyContent: 'center', width: '100%', height: 46, borderRadius: 8, background: 'var(--bordeaux)', color: 'var(--beige)', fontSize: 14, fontWeight: 700, textDecoration: 'none' } as const
@@ -36,7 +38,7 @@ function ParCategorie({ elements, compact = false }: { elements: Element[]; comp
 /* ---------- Accueil ---------- */
 
 export function MesDevoirs() {
-  const { derniere } = useCoursEleve(ELEVE)
+  const { derniere } = useCoursEleve(eleveMoi())
   return (
     <section className="section" aria-label="Mes devoirs" style={{ padding: '18px 20px 20px', borderRadius: 14, background: FOND_DOUX }}>
       <h2 className="titre-rubrique">Mes devoirs</h2>
@@ -50,7 +52,7 @@ export function MesDevoirs() {
 }
 
 export function MonDernierCours() {
-  const { derniere } = useCoursEleve(ELEVE)
+  const { derniere } = useCoursEleve(eleveMoi())
   if (!derniere) return null
   return (
     <section className="section" aria-label="Mon dernier cours">
@@ -72,7 +74,7 @@ export function MonDernierCours() {
 }
 
 export function MesPoints() {
-  const { points } = useCoursEleve(ELEVE)
+  const { points } = useCoursEleve(eleveMoi())
   return (
     <section className="section" aria-label="Mes points à retravailler">
       <div className="entete-rubrique">
@@ -102,7 +104,7 @@ export function MesPoints() {
 export function OngletCours() {
   const [params, setParams] = useSearchParams()
   const espace = params.get('espace') === 'evaluations' ? 'evaluations' : 'fiches'
-  const { fiches, points, evaluations } = useCoursEleve(ELEVE)
+  const { fiches, points, evaluations } = useCoursEleve(eleveMoi())
   const onglet = (k: 'fiches' | 'evaluations', l: string) => (
     <button type="button" role="tab" aria-selected={espace === k} onClick={() => { const p = new URLSearchParams(params); p.set('espace', k); setParams(p, { replace: true }) }}
       style={{ flex: 1, height: 44, border: 0, background: 'none', borderBottom: `2px solid ${espace === k ? 'var(--bordeaux)' : 'var(--sable)'}`, color: espace === k ? 'var(--bordeaux)' : 'var(--discret)', fontWeight: espace === k ? 700 : 400, fontSize: 15 }}>{l}</button>
@@ -201,7 +203,7 @@ const Bloc = ({ titre, children }: { titre: string; children: React.ReactNode })
 
 export function PageFiche() {
   const { id } = useParams()
-  const { fiches } = useCoursEleve(ELEVE)
+  const { fiches } = useCoursEleve(eleveMoi())
   const i = fiches.findIndex((f) => f.id === id)
   const f = fiches[i]
   if (!f) return <div className="ecran"><EnTete retour="/eleve/coran?onglet=cours" etiquette="Fiche de suivi" /><p style={{ fontFamily: 'var(--titre)', fontStyle: 'italic', fontSize: 19 }}>Cette fiche n’est pas disponible.</p></div>
@@ -240,7 +242,7 @@ export function PageFiche() {
 
 export function PageEvaluation() {
   const { id } = useParams()
-  const { evaluations } = useCoursEleve(ELEVE)
+  const { evaluations } = useCoursEleve(eleveMoi())
   const e = evaluations.find((x) => x.id === id)
   if (!e) return <div className="ecran"><EnTete retour="/eleve/coran?onglet=cours&espace=evaluations" etiquette="Évaluation" /><p style={{ fontFamily: 'var(--titre)', fontStyle: 'italic', fontSize: 19 }}>Cette évaluation n’est pas disponible.</p></div>
   return (
@@ -265,7 +267,7 @@ export function PageEvaluation() {
 }
 
 export function PagePoints() {
-  const { points, pointsAcquis } = useCoursEleve(ELEVE)
+  const { points, pointsAcquis } = useCoursEleve(eleveMoi())
   return (
     <div className="ecran">
       <EnTete retour="/eleve" etiquette="Mon Coran" />

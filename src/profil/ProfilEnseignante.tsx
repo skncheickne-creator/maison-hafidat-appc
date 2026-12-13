@@ -13,9 +13,10 @@ import { enregistrerFichier, proportionsImage, tailleLisible, useUrl } from '../
 import { useCalendrierPour } from '../admin/store'
 import { documentsPour, majEnseignante, majNotificationsEquipe, useEquipe, type DocumentPro, type ProfilEnseignante, type TypeDocument } from './equipe'
 import { EnTete, Ic, IcGuide, Interrupteur, Ligne, PageCalendrier, PageMotDePasse, Rubrique, boutonContour, boutonRect } from './Profil'
+import { moiId } from '../auth/session'
 
 const LecteurPdf = lazy(() => import('../ressources/LecteurPdf'))
-const MOI = 'amina'
+const moiDossier = () => moiId('amina')
 const BASE = '/enseignante/profil'
 const titreRubrique = { fontFamily: 'var(--titre)', fontWeight: 600, fontSize: 22, lineHeight: 1.15, margin: 0, color: 'var(--encre)' } as const
 const t = { width: 21, height: 21, viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', strokeWidth: 1.5, strokeLinecap: 'round' as const, strokeLinejoin: 'round' as const, 'aria-hidden': true }
@@ -30,9 +31,9 @@ function useContacterDirection() {
 
 export function ProfilEnseignantePage() {
   const { enseignantes, documents } = useEquipe()
-  const moi = enseignantes[MOI]
+  const moi = enseignantes[moiDossier()]
   const contacter = useContacterDirection()
-  const contrats = documentsPour(documents, MOI).filter((d) => ['contrat', 'document', 'individuel', 'commun'].includes(d.type)).length
+  const contrats = documentsPour(documents, moiDossier()).filter((d) => ['contrat', 'document', 'individuel', 'commun'].includes(d.type)).length
   const calendrier = useCalendrierPour('enseignantes')
   const prochain = calendrier.find((e) => (e.fin ?? e.debut) >= aujourdhuiIso())
   return (
@@ -73,7 +74,7 @@ export function ModifierProfilEnseignante() {
   const { enseignantes } = useEquipe()
   const [params] = useSearchParams()
   const naviguer = useNavigate()
-  const [p, setP] = useState<ProfilEnseignante>(enseignantes[MOI])
+  const [p, setP] = useState<ProfilEnseignante>(enseignantes[moiDossier()])
   const [erreur, setErreur] = useState<string | null>(null)
   const fichier = useRef<HTMLInputElement>(null)
   useEffect(() => { if (params.get('section') === 'avatar') document.getElementById('avatar')?.scrollIntoView({ block: 'start' }) }, [params])
@@ -114,7 +115,7 @@ export function ModifierProfilEnseignante() {
 
 
       <button type="button" style={{ ...boutonRect, width: '100%', height: 48, marginTop: 28 }}
-        onClick={() => { majEnseignante(MOI, { avatar: p.avatar, photo: p.photo }); naviguer(BASE) }}>Enregistrer</button>
+        onClick={() => { majEnseignante(moiDossier(), { avatar: p.avatar, photo: p.photo }); naviguer(BASE) }}>Enregistrer</button>
     </div>
   )
 }
@@ -150,7 +151,7 @@ function DocumentLigne({ d, ouvert, basculer }: { d: DocumentPro; ouvert: boolea
 
 function PageDocumentsPro({ titre, intro, types }: { titre: string; intro: string; types: TypeDocument[] }) {
   const { documents } = useEquipe()
-  const docs = documentsPour(documents, MOI).filter((d) => types.includes(d.type))
+  const docs = documentsPour(documents, moiDossier()).filter((d) => types.includes(d.type))
   return (
     <div className="ecran">
       <EnTete titre={titre} retour={BASE} />

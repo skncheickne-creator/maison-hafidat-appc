@@ -41,8 +41,12 @@ Deno.serve(async (req) => {
     if (corps.action === 'inviter') {
       const role = String(corps.role ?? '')
       if (!ROLES.includes(role)) return repondre(400, { erreur: 'role' })
-      if (existant?.statut === 'actif') return repondre(409, { erreur: 'deja-actif' })
       const fiche = { email, role, prenom: corps.prenom ?? null, nom: corps.nom ?? null, dossier: corps.dossier ?? null, invite_par: auth.user.id }
+      // Compte déjà activé : pas de nouvel e-mail, on le relie simplement à cette fiche.
+      if (existant?.statut === 'actif') {
+        await serveur.from('comptes').update({ role, prenom: fiche.prenom, nom: fiche.nom, dossier: fiche.dossier }).eq('id', existant.id)
+        return repondre(200, { ok: true, message: 'Ce compte était déjà activé : il est maintenant relié à cette fiche. La personne peut se connecter.' })
+      }
 
       const { data, error } = await serveur.auth.admin.inviteUserByEmail(email, {
         redirectTo: `${APPLICATION}/nouveau-mot-de-passe`,

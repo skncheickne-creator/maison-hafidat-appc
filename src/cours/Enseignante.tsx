@@ -4,12 +4,21 @@
 import { useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { Retour } from '../commun/Icones'
-import { eleve } from '../donnees/demo'
+import { useProfils } from '../profil/store'
+import { useEquipe } from '../profil/equipe'
+import { moiId } from '../auth/session'
+import { MODE_REEL } from '../auth/local'
 import { aujourdhuiIso, dateCourte, dateLongue } from '../programme/moteur'
 import { CATS_TRAVAIL, enregistrerFiche, enregistrerPoints, nouvelIdCours, useCoursEnseignante, type CatTravail, type Element, type Fiche, type Point } from './store'
 
-const ID_ELEVE = 'maryam'
-const BASE = '/enseignante/eleves/maryam/fiches'
+/** Élève ouverte (paramètre de l'adresse) et nom de l'enseignante connectée. */
+function useEleveOuverte() {
+  const { eleve: id = '' } = useParams()
+  const { eleves } = useProfils()
+  const { enseignantes } = useEquipe()
+  const moi = enseignantes[moiId('amina')]
+  return { ID_ELEVE: id, BASE: `/enseignante/eleves/${id}/fiches`, eleve: { prenom: eleves[id]?.prenom ?? '' }, auteur: moi ? `Moualima ${moi.prenom}` : 'Moualima' }
+}
 const sousTitre = { margin: 0, fontSize: 11, letterSpacing: '0.14em', textTransform: 'uppercase' as const, fontWeight: 700, color: 'var(--discret)' }
 const champ = { width: '100%', borderRadius: 8, border: '1px solid var(--sable-fonce)', background: 'var(--beige-clair)', padding: '10px 12px', font: '16px/1.45 var(--texte)', color: 'var(--encre)' } as const
 const lienDiscret = { border: 0, background: 'none', padding: '8px 0', color: 'var(--bordeaux)', fontSize: 14, fontWeight: 700, textAlign: 'left' as const }
@@ -23,12 +32,13 @@ const EnTete = ({ retour, etiquette }: { retour: string; etiquette: string }) =>
 )
 
 export function ListeFichesEnseignante() {
+  const { ID_ELEVE, BASE, eleve } = useEleveOuverte()
   const { fiches } = useCoursEnseignante(ID_ELEVE)
   return (
     <div className="ecran">
       <EnTete retour="/enseignante/eleves" etiquette="Mes élèves" />
       <h1 className="titre-page">Fiches de {eleve.prenom}</h1>
-      <p className="discret" style={{ margin: '6px 0 0', fontSize: 13.5 }}>Chaque fiche enregistrée apparaît aussitôt chez {eleve.prenom}, sans votre note privée.</p>
+      <p className="discret" style={{ margin: '6px 0 0', fontSize: 13.5 }}>{MODE_REEL ? `Pour l’instant, les fiches restent enregistrées sur cet appareil. Leur partage avec ${eleve.prenom} arrive à la prochaine mise à jour.` : `Chaque fiche enregistrée apparaît aussitôt chez ${eleve.prenom}, sans votre note privée.`}</p>
       <Link to={`${BASE}/nouvelle`} className="bouton" style={{ marginTop: 18, height: 46, borderRadius: 8, width: '100%' }}>Remplir une nouvelle fiche</Link>
       <ul style={{ listStyle: 'none', margin: '14px 0 0', padding: 0 }}>
         {fiches.map((f) => (
@@ -71,12 +81,13 @@ function ListeElements({ titre, elements, onChange, ajout }: { titre: string; el
 
 export function FormulaireFiche() {
   const { id } = useParams()
+  const { ID_ELEVE, BASE, eleve, auteur } = useEleveOuverte()
   const naviguer = useNavigate()
   const { fiches, points: pointsActuels } = useCoursEnseignante(ID_ELEVE)
   const existante = fiches.find((f) => f.id === id)
   const nouvelle = !existante
   const [f, setF] = useState<Fiche>(existante ?? {
-    id: nouvelIdCours('f'), eleve: ID_ELEVE, enseignante: 'Moualima Amina', date: aujourdhuiIso(), travail: '', appreciation: '', devoirs: [], recitation: { passage: '', niveau: 'Bien' },
+    id: nouvelIdCours('f'), eleve: ID_ELEVE, enseignante: auteur, date: aujourdhuiIso(), travail: '', appreciation: '', devoirs: [], recitation: { passage: '', niveau: 'Bien' },
   })
   const [points, setPoints] = useState<Point[]>(pointsActuels)
   const [nouveauxPoints, setNouveauxPoints] = useState<Element[]>([])

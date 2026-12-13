@@ -4,6 +4,7 @@ import { useState } from 'react'
 import { CATEGORIES_SIGNALEMENT, envoyerSignalement, useAdmin, type Signalement } from '../admin/store'
 import { EnTete, boutonRect, champ } from './Profil'
 import { useProfils } from './store'
+import { moiId } from '../auth/session'
 
 type Rubrique = { titre: string; points: string[] }
 
@@ -97,7 +98,7 @@ export const GuideEnseignante = () => <Guide rubriques={GUIDE_ENSEIGNANTE} intro
 
 /* ---------- Signaler une difficulté (enseignante) ---------- */
 
-const MOI = 'amina'
+const moiDossier = () => moiId('amina')
 const STATUTS: Record<Signalement['statut'], { nom: string; couleur: string }> = { nouveau: { nom: 'Envoyé', couleur: '#6E2633' }, 'en-cours': { nom: 'Pris en charge', couleur: '#8A5A3C' }, resolu: { nom: 'Résolu', couleur: '#4F5E2E' } }
 
 export function PageSignaler() {
@@ -105,8 +106,8 @@ export function PageSignaler() {
   const { eleves } = useProfils()
   const [f, setF] = useState({ eleve: '', categorie: CATEGORIES_SIGNALEMENT[0], urgence: 'importante' as Signalement['urgence'], description: '' })
   const [envoye, setEnvoye] = useState(false)
-  const mesEleves = Object.values(d.eleves).filter((e) => e.enseignante === MOI && e.statut !== 'ancienne' && eleves[e.id])
-  const mesSignalements = d.signalements.filter((s) => s.enseignante === MOI).sort((a, b) => b.date.localeCompare(a.date))
+  const mesEleves = Object.values(d.eleves).filter((e) => e.enseignante === moiDossier() && e.statut !== 'ancienne' && eleves[e.id])
+  const mesSignalements = d.signalements.filter((s) => s.enseignante === moiDossier()).sort((a, b) => b.date.localeCompare(a.date))
   const libelle = { display: 'block', fontSize: 14, fontWeight: 700, marginBottom: 6 } as const
   return (
     <div className="ecran">
@@ -118,7 +119,7 @@ export function PageSignaler() {
           <button type="button" onClick={() => { setEnvoye(false); setF({ ...f, description: '', eleve: '' }) }} style={{ marginTop: 10, border: 0, background: 'none', padding: 0, color: 'var(--bordeaux)', font: '14px var(--texte)', textDecoration: 'underline', cursor: 'pointer' }}>Faire un autre signalement</button>
         </div>
       ) : (
-        <form onSubmit={(e) => { e.preventDefault(); if (!f.description.trim()) return; envoyerSignalement({ enseignante: MOI, eleve: f.eleve || undefined, categorie: f.categorie, urgence: f.urgence, description: f.description.trim() }); setEnvoye(true) }} style={{ marginTop: 20, display: 'grid', gap: 16 }}>
+        <form onSubmit={(e) => { e.preventDefault(); if (!f.description.trim()) return; envoyerSignalement({ enseignante: moiDossier(), eleve: f.eleve || undefined, categorie: f.categorie, urgence: f.urgence, description: f.description.trim() }); setEnvoye(true) }} style={{ marginTop: 20, display: 'grid', gap: 16 }}>
           <label><span style={libelle}>Élève concernée</span>
             <select value={f.eleve} onChange={(e) => setF({ ...f, eleve: e.target.value })} style={champ}><option value="">Aucune élève en particulier</option>{mesEleves.map((e) => <option key={e.id} value={e.id}>{eleves[e.id].prenom} {eleves[e.id].nom}</option>)}</select>
           </label>

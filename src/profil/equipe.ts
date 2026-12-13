@@ -3,6 +3,7 @@
 // n'est lisible que par l'enseignante concernée et la direction (règles d'accès RLS).
 
 import { useSyncExternalStore } from 'react'
+import { cleLocale, demoOu } from '../auth/local'
 import { CALENDRIER, type TypeEvenement } from './store'
 import { avatarsEnseignante, type CleAvatarEnseignante } from '../commun/AvatarFemme'
 
@@ -36,12 +37,13 @@ const DEMO: Donnees = {
   notifications: { messages: true, suivis: true, cours: true, equipe: true, institut: true },
 }
 
+const INITIAL = () => demoOu<Donnees>(DEMO, { enseignantes: {}, documents: [], notifications: DEMO.notifications, v2: true })
 const CLE = 'mh-equipe'
 const abonnes = new Set<() => void>()
 let cache: Donnees | null = null
 function lire(): Donnees {
   if (cache) return cache
-  try { const b = localStorage.getItem(CLE); cache = b ? { ...DEMO, ...JSON.parse(b) } : DEMO } catch { cache = DEMO }
+  try { const b = localStorage.getItem(cleLocale(CLE)); cache = b ? { ...INITIAL(), ...JSON.parse(b) } : INITIAL() } catch { cache = INITIAL() }
   // Documents des élèves ajoutés après coup aux données déjà enregistrées sur l'appareil.
   if (!cache!.v2) cache = { ...cache!, v2: true, documents: [...cache!.documents, ...DEMO.documents.filter((x) => !cache!.documents.some((y) => y.id === x.id))] }
   // Anciennes données : avatars d'élève remplacés par les avatars des enseignantes.
@@ -51,9 +53,11 @@ function lire(): Donnees {
 }
 function ecrire(d: Donnees) {
   cache = d
-  try { localStorage.setItem(CLE, JSON.stringify(d)) } catch { /* stockage indisponible */ }
+  try { localStorage.setItem(cleLocale(CLE), JSON.stringify(d)) } catch { /* stockage indisponible */ }
   abonnes.forEach((f) => f())
 }
+export const injecterEquipe = (m: Partial<Donnees>) => ecrire({ ...lire(), ...m })
+export const ecouterEquipe = (f: () => void) => { abonnes.add(f); return () => { abonnes.delete(f) } }
 export const lireEquipe = () => lire()
 export const useEquipe = () => useSyncExternalStore((f) => { abonnes.add(f); return () => abonnes.delete(f) }, lire, lire)
 export const majEnseignante = (id: string, m: Partial<ProfilEnseignante>) => { const d = lire(); ecrire({ ...d, enseignantes: { ...d.enseignantes, [id]: { ...d.enseignantes[id], ...m } } }) }

@@ -1,4 +1,5 @@
 import type { Categorie, Notif } from '../commun/Notifications'
+import { demoOu } from '../auth/local'
 
 // Notifications fictives de démonstration.
 
@@ -9,7 +10,7 @@ export const categoriesEnseignante: Categorie[] = [
   { cle: 'institut', nom: 'Institut', couleur: '#5E6B3A' }
 ]
 
-export const notifsEnseignante: Notif[] = [
+const notifsEnseignante_DEMO: Notif[] = [
   { id: 'e-s1', categorie: 'suivis', titre: 'Maryam n’a pas renseigné son suivi quotidien du 9 décembre.', ilYaMin: 2170, lien: '/enseignante/messages/maryam', action: 'Écrire à Maryam', libelleLu: 'Suivi effectué' },
   { id: 'e-s2', categorie: 'suivis', titre: 'Safiya n’a pas renseigné son suivi quotidien du 10 décembre.', ilYaMin: 730, lien: '/enseignante/messages/safiya', action: 'Écrire à Safiya', libelleLu: 'Suivi effectué' },
   { id: 'e-c1', categorie: 'cours', titre: 'Cours avec Khadija à 10 h 00', detail: 'Révision · Juz ‘Amma', ilYaMin: 790, lien: '/enseignante/planning', action: 'Voir le planning' },
@@ -31,10 +32,14 @@ export const categoriesEleve: Categorie[] = [
   { cle: 'institut', nom: 'Institut', couleur: '#5E6B3A' }
 ]
 
-export const notifsEleve: Notif[] = [
+const notifsEleve_DEMO: Notif[] = [
   { id: 'l-r1', categorie: 'rappels', titre: 'As salam aleyki Maryam, as-tu bien renseigné tes révisions aujourd’hui ?', ilYaMin: 190, lien: '/eleve/suivi', action: 'Renseigner mon suivi' },
   { id: 'l-d1', categorie: 'devoirs', titre: 'Nouveaux devoirs pour lundi', detail: 'Réciter Al-Qalam, versets 1 à 15', ilYaMin: 1600, lien: '/eleve', action: 'Voir' },
   { id: 'l-d2', categorie: 'devoirs', titre: 'Ton prochain cours : lundi 14 à 18 h 00', ilYaMin: 1620, lien: '/eleve', action: 'Voir' },
   { id: 'l-m1', categorie: 'messages', titre: 'Moualima Amina t’a répondu', ilYaMin: 120, lien: '/eleve/messages/amina', action: 'Lire' },
   { id: 'l-i1', categorie: 'institut', titre: 'Nouvelle ressource : Garder une intention pure', ilYaMin: 2600, lien: '/eleve/ressources', action: 'Ouvrir', lue: true }
 ]
+
+// En service réel, aucune donnée fictive.
+export const notifsEnseignante = demoOu(notifsEnseignante_DEMO, [])
+export const notifsEleve = demoOu(notifsEleve_DEMO, [])

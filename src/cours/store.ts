@@ -3,6 +3,7 @@
 // colonne que les règles d'accès (RLS) ne laissent jamais lire par l'élève.
 
 import { useSyncExternalStore } from 'react'
+import { cleLocale, demoOu } from '../auth/local'
 import { ajouterNotifPubliee } from '../ressources/store'
 
 export type CatTravail = 'revision' | 'apprentissage' | 'tajwid' | 'prononciation' | 'tilawah' | 'methode'
@@ -83,12 +84,13 @@ const abonnes = new Set<() => void>()
 let cache: Donnees | null = null
 function lire(): Donnees {
   if (cache) return cache
-  try { const b = localStorage.getItem(CLE); cache = b ? JSON.parse(b) : DEMO } catch { cache = DEMO }
+  const initial = demoOu(DEMO, { fiches: [], points: [], evaluations: [] } as typeof DEMO)
+  try { const b = localStorage.getItem(cleLocale(CLE)); cache = b ? JSON.parse(b) : initial } catch { cache = initial }
   return cache!
 }
 function ecrire(d: Donnees) {
   cache = d
-  try { localStorage.setItem(CLE, JSON.stringify(d)) } catch { /* stockage indisponible */ }
+  try { localStorage.setItem(cleLocale(CLE), JSON.stringify(d)) } catch { /* stockage indisponible */ }
   abonnes.forEach((f) => f())
 }
 const useDonnees = () => useSyncExternalStore((f) => { abonnes.add(f); return () => abonnes.delete(f) }, lire, lire)

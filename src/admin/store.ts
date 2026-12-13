@@ -3,6 +3,8 @@
 // d'accès de la base : le masquage des boutons ici n'est qu'un confort d'affichage.
 
 import { authConfiguree } from '../auth/client'
+import { cleLocale, MODE_REEL } from '../auth/local'
+import { lireSession } from '../auth/session'
 import { useSyncExternalStore } from 'react'
 import { CALENDRIER, majAbonnement, majProfil, lireProfils, type Formule, type TypeEvenement } from '../profil/store'
 import { lireEquipe } from '../profil/equipe'
@@ -223,6 +225,21 @@ const DEMO: Donnees = {
   ],
 }
 
+/* ---------- Service réel : on garde les réglages (formules, modèles, guide, automatisations), sans aucune donnée fictive ---------- */
+
+const VIDE = (): Donnees => {
+  const c = lireSession().compte
+  return {
+    ...DEMO,
+    eleves: {}, enseignantes: {}, paiements: [], relances: [], suivis: [], presences: [], emails: [], annonces: [],
+    avertissements: [], signalements: [], notifications: [], journal: [], calendrier: [],
+    automatisations: DEMO.automatisations.map((a) => ({ ...a, historique: [] })),
+    comptes: [{ id: 'fondatrice', prenom: c?.prenom && c.prenom !== 'Administration' ? c.prenom : '', nom: c?.nom ?? '', email: c?.email ?? '', role: 'fondatrice', permissions: TOUTES_PERMISSIONS, statut: 'active', creeLe: (c?.active_le ?? '').slice(0, 10), avatar: 'ivoire' }],
+    session: 'fondatrice',
+  }
+}
+const INITIAL = () => (MODE_REEL ? VIDE() : DEMO)
+
 /* ---------- Stockage ---------- */
 
 const CLE = 'mh-admin'
@@ -231,22 +248,26 @@ let cache: Donnees | null = null
 function lire(): Donnees {
   if (cache) return cache
   try {
-    const b = localStorage.getItem(CLE)
+    const b = localStorage.getItem(cleLocale(CLE))
     const s = b ? JSON.parse(b) : {}
-    cache = { ...DEMO, ...s, eleves: { ...DEMO.eleves, ...s.eleves }, enseignantes: { ...DEMO.enseignantes, ...s.enseignantes } }
+    const base = INITIAL()
+    cache = { ...base, ...s, eleves: { ...base.eleves, ...s.eleves }, enseignantes: { ...base.enseignantes, ...s.enseignantes } }
     // Données enregistrées avant l'ajout des tarifs par périodicité, des créneaux et du prénom de la fondatrice.
     const c = cache!
     c.formules = Object.fromEntries(Object.entries(c.formules).map(([k, f]) => [k, { ...DEMO.formules[k as Formule], ...f, tarifs: f.tarifs ?? DEMO.formules[k as Formule].tarifs }])) as Donnees['formules']
     c.comptes = c.comptes.map((x) => (x.id === 'fondatrice' && x.prenom === 'Fondatrice' ? { ...x, prenom: '', avatar: x.avatar ?? 'ivoire' } : x))
     c.eleves = Object.fromEntries(Object.entries(c.eleves).map(([k, e]) => [k, e.creneaux === undefined && DEMO.eleves[k]?.creneaux ? { ...e, creneaux: DEMO.eleves[k].creneaux } : e]))
-  } catch { cache = DEMO }
+  } catch { cache = INITIAL() }
   return cache!
 }
 function ecrire(d: Donnees) {
   cache = d
-  try { localStorage.setItem(CLE, JSON.stringify(d)) } catch { /* stockage indisponible */ }
+  try { localStorage.setItem(cleLocale(CLE), JSON.stringify(d)) } catch { /* stockage indisponible */ }
   abonnes.forEach((f) => f())
 }
+/** Synchronisation : remplace des collections par la version du serveur (sans les renvoyer au serveur). */
+export const injecterAdmin = (m: Partial<Donnees>) => ecrire({ ...lire(), ...m })
+export const ecouterAdmin = (f: () => void) => { abonnes.add(f); return () => { abonnes.delete(f) } }
 export const useAdmin = () => useSyncExternalStore((f) => { abonnes.add(f); return () => abonnes.delete(f) }, lire, lire)
 export const lireAdmin = lire
 

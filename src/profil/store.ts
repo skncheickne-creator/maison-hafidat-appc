@@ -3,6 +3,7 @@
 // les informations du binôme ne sont lisibles que si l'élève concernée a accepté de les partager).
 
 import { useSyncExternalStore } from 'react'
+import { cleLocale, demoOu } from '../auth/local'
 
 export type CleAvatar = 'sable' | 'terre' | 'bordeaux' | 'olive'
 export type Champ = 'ville' | 'fuseau' | 'disponibilites' | 'presentation'
@@ -12,6 +13,8 @@ export const VISIBILITES: Record<Visibilite, string> = { prive: 'Privée', binom
 export const PRIVE: Record<Champ, Visibilite> = { presentation: 'prive', ville: 'prive', fuseau: 'prive', disponibilites: 'prive' }
 export interface ProfilEleve {
   id: string; prenom: string; nom: string; enseignante: string; avatar: CleAvatar; photo?: string
+  /** Dossier de l'enseignante attribuée (renseigné par le serveur). */
+  enseignanteId?: string
   ville: string; fuseau: string; disponibilites: string; presentation: string
   visibilite: Record<Champ, Visibilite>
   binome: string | null
@@ -55,15 +58,17 @@ const DEMO: Donnees = {
   notifications: { ressources: true, fiches: true, messages: true, rappels: true, institut: true },
 }
 
+const INITIAL = () => demoOu<Donnees>(DEMO, { eleves: {}, abonnements: {}, notifications: DEMO.notifications })
 const CLE = 'mh-profils'
 const abonnes = new Set<() => void>()
 let cache: Donnees | null = null
 function lire(): Donnees {
   if (cache) return cache
   try {
-    const b = localStorage.getItem(CLE); const s = b ? JSON.parse(b) : {}
-    cache = { ...DEMO, ...s, eleves: { ...DEMO.eleves, ...s.eleves }, abonnements: { ...DEMO.abonnements, ...s.abonnements } }
-  } catch { cache = DEMO }
+    const b = localStorage.getItem(cleLocale(CLE)); const s = b ? JSON.parse(b) : {}
+    const base = INITIAL()
+    cache = { ...base, ...s, eleves: { ...base.eleves, ...s.eleves }, abonnements: { ...base.abonnements, ...s.abonnements } }
+  } catch { cache = INITIAL() }
   // Anciennes données (partage oui/non) : on repart des réglages privés par défaut.
   const eleves = Object.fromEntries(Object.entries(cache!.eleves).map(([k, e]) => [k, e.visibilite ? e : { ...e, visibilite: DEMO.eleves[k]?.visibilite ?? { ...PRIVE } }]))
   cache = { ...cache!, eleves }
@@ -71,9 +76,11 @@ function lire(): Donnees {
 }
 function ecrire(d: Donnees) {
   cache = d
-  try { localStorage.setItem(CLE, JSON.stringify(d)) } catch { /* stockage indisponible */ }
+  try { localStorage.setItem(cleLocale(CLE), JSON.stringify(d)) } catch { /* stockage indisponible */ }
   abonnes.forEach((f) => f())
 }
+export const injecterProfils = (m: Partial<Donnees>) => ecrire({ ...lire(), ...m })
+export const ecouterProfils = (f: () => void) => { abonnes.add(f); return () => { abonnes.delete(f) } }
 export const lireProfils = () => lire()
 export const useProfils = () => useSyncExternalStore((f) => { abonnes.add(f); return () => abonnes.delete(f) }, lire, lire)
 

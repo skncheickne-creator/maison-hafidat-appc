@@ -17,9 +17,12 @@ import EditeurManuel from './programme/EditeurManuel'
 import Assistant from './programme/Assistant'
 import { PageJuz, PageSourate } from './progression/Pages'
 import { PageEvaluation, PageFiche, PagePoints } from './cours/Eleve'
-import { ListeEleves, ProgressionEleve } from './progression/Enseignante'
+import { JuzEleve, ListeEleves, ProgressionEleve, SourateEleve } from './progression/Enseignante'
 import { FormulaireFiche, ListeFichesEnseignante } from './cours/Enseignante'
 import { eleve } from './donnees/demo'
+import { MODE_REEL } from './auth/local'
+import { lireSession } from './auth/session'
+import { lireProfils } from './profil/store'
 import { ModifierProfil, PageBinome, PageCalendrier, PageDocuments, PageMotDePasse, PageNotifications, Profil } from './profil/Profil'
 import Abonnements from './admin/Abonnements'
 import AccueilAdmin from './admin/Accueil'
@@ -58,7 +61,7 @@ registerSW({
   }
 })
 
-const Demo = () => <span className="demo">Démo</span>
+const Demo = () => (MODE_REEL ? null : <span className="demo">Démo</span>)
 
 function EspaceEleve() {
   return (
@@ -98,6 +101,11 @@ const Bientot = ({ phase }: { phase: number }) => (
   </div>
 )
 
+/** Prénom de l'élève connectée (auteur de ses propres mises à jour de progression). */
+const moiPrenom = () => (MODE_REEL ? lireProfils().eleves[lireSession().compte?.dossier ?? '']?.prenom ?? '' : eleve.prenom)
+const JuzMoi = () => <PageJuz base="/eleve/coran" retour="/eleve/coran?onglet=progression" auteur={moiPrenom()} />
+const SourateMoi = () => <PageSourate base="/eleve/coran" retour="/eleve/coran?onglet=progression&vue=sourate" auteur={moiPrenom()} />
+
 redirigerLienRecu()
 ecouterInstallation()
 createRoot(document.getElementById('root')!).render(
@@ -114,8 +122,8 @@ createRoot(document.getElementById('root')!).render(
           <Route path="coran/fiches/:id" element={<PageFiche />} />
           <Route path="coran/evaluations/:id" element={<PageEvaluation />} />
           <Route path="coran/points" element={<PagePoints />} />
-          <Route path="coran/juz/:n" element={<PageJuz base="/eleve/coran" retour="/eleve/coran?onglet=progression" auteur={eleve.prenom} />} />
-          <Route path="coran/sourate/:n" element={<PageSourate base="/eleve/coran" retour="/eleve/coran?onglet=progression&vue=sourate" auteur={eleve.prenom} />} />
+          <Route path="coran/juz/:n" element={<JuzMoi />} />
+          <Route path="coran/sourate/:n" element={<SourateMoi />} />
           <Route path="ressources" element={<Ressources />} />
           <Route path="ressources/:id" element={<LecteurRessource />} />
           <Route path="messages" element={<ListeMessagerie espace="eleve" conversations={conversationsEleve} base="/eleve/messages" annuaire={annuaireEleve} contactsDeDepart={contactsDeDepartEleve} lienContacts="/eleve/contacts" />} />
@@ -137,6 +145,11 @@ createRoot(document.getElementById('root')!).render(
         <Route path="/enseignante" element={<EspaceEnseignante />}>
           <Route index element={<Aujourdhui />} />
           <Route path="eleves" element={<ListeEleves />} />
+          <Route path="eleves/:eleve" element={<ProgressionEleve />} />
+          <Route path="eleves/:eleve/fiches" element={<ListeFichesEnseignante />} />
+          <Route path="eleves/:eleve/fiches/:id" element={<FormulaireFiche />} />
+          <Route path="eleves/:eleve/juz/:n" element={<JuzEleve />} />
+          <Route path="eleves/:eleve/sourate/:n" element={<SourateEleve />} />
           <Route path="profil" element={<ProfilEnseignantePage />} />
           <Route path="profil/modifier" element={<ModifierProfilEnseignante />} />
           <Route path="profil/contrat" element={<PageContratEnseignante />} />
@@ -146,11 +159,6 @@ createRoot(document.getElementById('root')!).render(
           <Route path="profil/mot-de-passe" element={<PageMotDePasseEnseignante />} />
           <Route path="profil/guide" element={<GuideEnseignante />} />
           <Route path="profil/signaler" element={<PageSignaler />} />
-          <Route path="eleves/maryam" element={<ProgressionEleve />} />
-          <Route path="eleves/maryam/fiches" element={<ListeFichesEnseignante />} />
-          <Route path="eleves/maryam/fiches/:id" element={<FormulaireFiche />} />
-          <Route path="eleves/maryam/juz/:n" element={<PageJuz base="/enseignante/eleves/maryam" retour="/enseignante/eleves/maryam" auteur="Moualima Amina" />} />
-          <Route path="eleves/maryam/sourate/:n" element={<PageSourate base="/enseignante/eleves/maryam" retour="/enseignante/eleves/maryam?vue=sourate" auteur="Moualima Amina" />} />
           <Route path="planning" element={<Bientot phase={3} />} />
           <Route path="messages" element={<ListeMessagerie espace="enseignante" conversations={conversationsEnseignante} onglets={[{ cle: 'enseignantes', nom: 'Enseignantes' }, { cle: 'eleves', nom: 'Élèves' }]} base="/enseignante/messages" annuaire={annuaireEquipe} contactsDeDepart={contactsDeDepart} lienContacts="/enseignante/contacts" />} />
           <Route path="contacts" element={<Contacts espace="enseignante" conversations={conversationsEnseignante} annuaire={annuaireEquipe} contactsDeDepart={contactsDeDepart} base="/enseignante/messages" />} />

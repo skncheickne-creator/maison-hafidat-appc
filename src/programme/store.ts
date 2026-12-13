@@ -2,6 +2,7 @@
 // En phase 1, il sera enregistré dans Supabase, avec les mêmes champs.
 
 import { useSyncExternalStore } from 'react'
+import { cleLocale, MODE_REEL } from '../auth/local'
 import { programme as programmeDemo } from '../donnees/demo'
 import { CATEGORIES_BASE, ajouterJours, aujourdhuiIso, lundiDe, nouvelId, type Categorie, type Consigne, type Parametres, type Tache } from './moteur'
 
@@ -41,18 +42,23 @@ function programmeDeDemo(): ProgrammeEleve {
   }
 }
 
+/** En service réel, l'élève commence sans programme : elle le crée avec l'assistant ou à la main. */
+const initial = (): ProgrammeEleve => (MODE_REEL
+  ? { parametres: { debut: aujourdhuiIso(), fin: ajouterJours(aujourdhuiIso(), 13), repos: [], allege: [] }, consignes: [], categories: CATEGORIES_BASE, taches: [], maj: aujourdhuiIso(), source: 'manuel' } as unknown as ProgrammeEleve
+  : programmeDeDemo())
+
 function lire(): ProgrammeEleve {
   if (cache) return cache
   try {
-    const brut = localStorage.getItem(CLE)
-    cache = brut ? (JSON.parse(brut) as ProgrammeEleve) : programmeDeDemo()
-  } catch { cache = programmeDeDemo() }
+    const brut = localStorage.getItem(cleLocale(CLE))
+    cache = brut ? (JSON.parse(brut) as ProgrammeEleve) : initial()
+  } catch { cache = initial() }
   return cache
 }
 
 export function enregistrerProgramme(p: Omit<ProgrammeEleve, 'maj'>) {
   cache = { ...p, maj: aujourdhuiIso() }
-  try { localStorage.setItem(CLE, JSON.stringify(cache)) } catch { /* stockage indisponible */ }
+  try { localStorage.setItem(cleLocale(CLE), JSON.stringify(cache)) } catch { /* stockage indisponible */ }
   abonnes.forEach((f) => f())
 }
 

@@ -67,6 +67,7 @@ function BlocCompteReel({ type, id }: { type: 'eleve' | 'enseignante'; id: strin
       </dl>
       <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginTop: 12 }}>
         {(!reel || reel.statut === 'invite') && <button type="button" className="a-btn-contour a-petit" disabled={occupe} onClick={inviter}>{occupe ? 'Envoi…' : reel ? 'Renvoyer l’invitation' : 'Envoyer l’invitation'}</button>}
+        {reel && reel.statut !== 'invite' && reel.dossier !== id && <button type="button" className="a-btn-contour a-petit" disabled={occupe} onClick={inviter}>Relier le compte à cette fiche</button>}
         {reel && (reel.statut === 'suspendu'
           ? <button type="button" className="a-btn a-petit" disabled={occupe} onClick={() => statut('reactiver')}>Réactiver l’accès</button>
           : <button type="button" className="a-btn-discret a-petit" disabled={occupe} style={{ color: '#8A2A22' }} onClick={() => statut('suspendre')}>Suspendre l’accès</button>)}

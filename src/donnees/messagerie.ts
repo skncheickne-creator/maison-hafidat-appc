@@ -1,3 +1,4 @@
+import { demoOu } from '../auth/local'
 // Conversations fictives de démonstration.
 
 export type Message = { de: 'moi' | 'autre'; texte: string; heure: string; vocal?: string }
@@ -11,7 +12,7 @@ export type Conversation = {
   messages: Message[]
 }
 
-export const conversationsEnseignante: Conversation[] = [
+const conversationsEnseignante_DEMO: Conversation[] = [
   {
     id: 'souad', groupe: 'enseignantes', nom: 'Moualima Souad', initiales: 'S', apercu: 'Concernant le prochain séminaire…', nonLus: 1,
     messages: [
@@ -56,7 +57,7 @@ export const conversationsEnseignante: Conversation[] = [
   }
 ]
 
-export const conversationsEleve: Conversation[] = [
+const conversationsEleve_DEMO: Conversation[] = [
   {
     id: 'amina', groupe: 'enseignantes', nom: 'Moualima Amina', initiales: 'A', apercu: 'Répète ce passage trois fois de suite…', nonLus: 1,
     messages: [
@@ -70,3 +71,7 @@ export const conversationsEleve: Conversation[] = [
     messages: [{ de: 'autre', texte: 'Cercle de tajwid jeudi à 10 h, ouvert à toutes les élèves.', heure: 'Mardi' }]
   }
 ]
+
+// En service réel, aucune donnée fictive.
+export const conversationsEnseignante = demoOu(conversationsEnseignante_DEMO, [])
+export const conversationsEleve = demoOu(conversationsEleve_DEMO, [])

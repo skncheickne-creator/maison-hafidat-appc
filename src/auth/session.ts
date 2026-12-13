@@ -8,9 +8,9 @@ import { authConfiguree, supabase } from './client'
 export type Role = 'eleve' | 'enseignante' | 'admin'
 export type StatutCompte = 'invite' | 'actif' | 'suspendu'
 export interface Compte { id: string; email: string; role: Role; prenom: string | null; nom: string | null; dossier: string | null; statut: StatutCompte; invite_le: string | null; active_le: string | null }
-interface Etat { pret: boolean; session: Session | null; compte: Compte | null }
+interface Etat { pret: boolean; session: Session | null; compte: Compte | null; donneesPretes: boolean }
 
-let etat: Etat = { pret: !authConfiguree, session: null, compte: null }
+let etat: Etat = { pret: !authConfiguree, session: null, compte: null, donneesPretes: !authConfiguree }
 const abonnes = new Set<() => void>()
 const publier = (e: Partial<Etat>) => { etat = { ...etat, ...e }; abonnes.forEach((f) => f()) }
 let demarre = false
@@ -34,6 +34,14 @@ function demarrer() {
     setTimeout(async () => { const compte = await lireCompte(session.user.id); if (g === generation) publier({ pret: true, session, compte }) }, 0)
   })
 }
+
+/** Lecture directe (hors composant) de la session en cours. */
+export const lireSession = () => etat
+/** Signale que les données partagées ont été chargées depuis Supabase (voir donnees/synchro.ts). */
+export const marquerDonneesPretes = () => publier({ donneesPretes: true })
+
+/** Dossier de la personne connectée (ex. « salma-idrissi »). En démonstration : la personne fictive indiquée. */
+export const moiId = (demo: string) => (authConfiguree ? etat.compte?.dossier ?? '' : demo)
 
 export function useSession(): Etat {
   demarrer()
@@ -67,9 +75,11 @@ export async function seConnecter(email: string, motDePasse: string): Promise<Re
 
 export async function seDeconnecter() {
   generation++
+  const avait = !!etat.session
   publier({ pret: true, session: null, compte: null })
   if (authConfiguree) await supabase().auth.signOut()
-  publier({ session: null, compte: null })
+  // Rechargement complet : aucune donnée de la personne précédente ne reste en mémoire sur l'appareil.
+  if (avait) window.location.replace('/')
 }
 
 /* ---------- Administration : comptes réels ---------- */

@@ -2,7 +2,9 @@
 // Démonstration : gardées sur l'appareil ; en phase 1, table Supabase avec droits par élève (RLS).
 
 import { useSyncExternalStore } from 'react'
+import { cleLocale, demoOu } from '../auth/local'
 import { supprimerFichier } from './fichiers'
+import { moiId } from '../auth/session'
 
 export type TypeContenu = 'pdf' | 'carrousel' | 'video' | 'audio'
 export interface Fichier { ref: string; nom: string; type: string; taille?: number; ratio?: number }
@@ -23,7 +25,7 @@ export const ELEVES = [
   { id: 'maryam', prenom: 'Maryam' }, { id: 'safiya', prenom: 'Safiya' }, { id: 'nour', prenom: 'Nour' }, { id: 'khadija', prenom: 'Khadija' },
   { id: 'imane', prenom: 'Imane' }, { id: 'hawa', prenom: 'Hawa' }, { id: 'lina', prenom: 'Lina' },
 ]
-export const ELEVE_CONNECTEE = 'maryam'
+export const eleveConnectee = () => moiId('maryam')
 export const LIBELLES_TYPE: Record<TypeContenu, string> = { pdf: 'PDF', carrousel: 'Carrousel', video: 'Vidéo', audio: 'Audio' }
 
 const D = '/ressources/demo/'
@@ -47,12 +49,13 @@ const abonnes = new Set<() => void>()
 let cache: Bibliotheque | null = null
 function lire(): Bibliotheque {
   if (cache) return cache
-  try { const b = localStorage.getItem(CLE); cache = b ? JSON.parse(b) : DEMO } catch { cache = DEMO }
+  const initial = demoOu(DEMO, { ressources: [], categories: DEMO.categories } as typeof DEMO)
+  try { const b = localStorage.getItem(cleLocale(CLE)); cache = b ? JSON.parse(b) : initial } catch { cache = initial }
   return cache!
 }
 function ecrire(b: Bibliotheque) {
   cache = b
-  try { localStorage.setItem(CLE, JSON.stringify(b)) } catch { /* stockage indisponible */ }
+  try { localStorage.setItem(cleLocale(CLE), JSON.stringify(b)) } catch { /* stockage indisponible */ }
   abonnes.forEach((f) => f())
 }
 export const useBibliotheque = () => useSyncExternalStore((f) => { abonnes.add(f); return () => abonnes.delete(f) }, lire, lire)
