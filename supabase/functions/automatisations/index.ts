@@ -5,6 +5,7 @@
 //   rappel_soir  20 h : rappel aux élèves qui n'ont pas renseigné leur suivi (jamais un jour de repos)
 //   alertes       9 h : élèves sans suivi depuis 2 jours ou plus (repos exclus) → notification à l'enseignante,
 //                       et récapitulatif par e-mail à l'administration si la clé Brevo est configurée (facultatif)
+//   envoyer-emails   : e-mails écrits dans l'administration (un par destinataire, prénom remplacé, pièces jointes)
 //   evenement        : nouveau suivi → enseignante ; mot de l'enseignante ou fiche → élève ; message → autres membres ;
 //                      notification → écran
 //
@@ -204,6 +205,48 @@ async function alertes() {
   return { alertes: aRelancer.length }
 }
 
+/* ---------- E-mails écrits dans l'administration ---------- */
+
+type Destinataire = { email: string; nom?: string; variables?: Record<string, string> }
+const echapper = (t: string) => t.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]!))
+
+async function envoyerEmails(corps: { destinataires: Destinataire[]; objet: string; html: string; pieces?: { nom: string; ref: string }[] }) {
+  const cle = Deno.env.get('BREVO_API_KEY')
+  if (!cle) return { statut: 503, corps: { erreur: 'cle-brevo' } }
+  const destinataires = (corps.destinataires ?? []).filter((d) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(d.email ?? '')).slice(0, 300)
+  if (!destinataires.length || !corps.objet?.trim()) return { statut: 400, corps: { erreur: 'vide' } }
+  // Pièces jointes : lues dans le stockage privé (10 Mo au total au maximum).
+  const pieces: { name: string; content: string }[] = []
+  let total = 0
+  for (const p of corps.pieces ?? []) {
+    if (!p.ref?.startsWith('sb:')) continue
+    const { data } = await serveur.storage.from('fichiers').download(p.ref.slice(3))
+    if (!data) continue
+    const octets = new Uint8Array(await data.arrayBuffer())
+    total += octets.length
+    if (total > 10 * 1024 * 1024) return { statut: 400, corps: { erreur: 'pieces-trop-lourdes' } }
+    let bin = ''; for (let i = 0; i < octets.length; i += 0x8000) bin += String.fromCharCode(...octets.subarray(i, i + 0x8000))
+    pieces.push({ name: p.nom, content: btoa(bin) })
+  }
+  const remplacer = (t: string, v: Record<string, string> = {}, html = false) =>
+    t.replace(/\{(prenom|nom|enseignante|formule|date)\}/g, (_, k) => { const x = k === 'date' ? new Date().toLocaleDateString('fr-FR', { timeZone: 'UTC' }) : v[k] ?? ''; return html ? echapper(x) : x })
+  let envoyes = 0; const echecs: string[] = []
+  for (const d of destinataires) {
+    const rep = await fetch('https://api.brevo.com/v3/smtp/email', {
+      method: 'POST', headers: { 'api-key': cle, 'Content-Type': 'application/json', accept: 'application/json' },
+      body: JSON.stringify({
+        sender: { name: 'Maison Hafidat', email: 'contact@maisonhafidat.com' }, replyTo: { email: 'contact@maisonhafidat.com', name: 'Maison Hafidat' },
+        to: [{ email: d.email, ...(d.nom ? { name: d.nom } : {}) }],
+        subject: remplacer(corps.objet, d.variables),
+        htmlContent: `<div style="font-family:Georgia,serif;font-size:16px;line-height:1.6;color:#2b1d17">${remplacer(corps.html, d.variables, true)}</div><p style="font-family:Georgia,serif;font-size:13px;color:#7a6a5e;margin-top:28px">Maison Hafidat · <a href="${APPLICATION}" style="color:#6e2633">app.maisonhafidat.com</a></p>`,
+        ...(pieces.length ? { attachment: pieces } : {}),
+      }),
+    }).catch(() => null)
+    if (rep?.ok) envoyes++; else echecs.push(d.email)
+  }
+  return { statut: 200, corps: { envoyes, echecs } }
+}
+
 /* ---------- Point d'entrée ---------- */
 
 const ORIGINES = [APPLICATION, 'http://localhost:5173', 'http://localhost:4173']
@@ -230,6 +273,12 @@ Deno.serve(async (req) => {
     const { data: auth } = await serveur.auth.getUser((req.headers.get('Authorization') ?? '').replace(/^Bearer\s+/i, ''))
     if (!auth?.user) return repondre(401, { erreur: 'non-connecte' })
     if (corps.action === 'cle-publique') return repondre(200, { cle: (await clesVapid()).publique })
+    if (corps.action === 'envoyer-emails') {
+      const { data: moi } = await serveur.from('comptes').select('role, statut').eq('id', auth.user.id).maybeSingle()
+      if (moi?.role !== 'admin' || moi.statut === 'suspendu') return repondre(403, { erreur: 'reserve-admin' })
+      const r = await envoyerEmails(corps)
+      return repondre(r.statut, r.corps)
+    }
     if (corps.action === 'essai') {
       const n = await pousser([auth.user.id], { id: 'essai', titre: 'Maison Hafidat', detail: 'Les notifications sont bien activées sur cet appareil.', lien: '/' })
       return repondre(200, { envoyes: n })

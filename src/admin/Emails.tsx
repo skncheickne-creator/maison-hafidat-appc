@@ -10,9 +10,11 @@ import ChoixCible from './Cible'
 import { destinatairesDe, libelleCible, maj, maintenant, nouvelId, useAdmin, type Cible, type Email, type PieceJointe } from './store'
 import CadreAdmin, { BadgeEtat, EnTeteAdmin, IA, Note, Section, Tableau, dateHeureFr } from './ui'
 import { MODE_REEL } from '../auth/local'
+import { envoyerEmails } from './envoiEmail'
 
 /** Le service d'envoi n'est pas encore configuré : aucun e-mail ne part. */
-export const SERVICE_EMAIL_CONFIGURE = false
+/** Service réel : l'envoi passe par la fonction serveur (clé Brevo dans Supabase). */
+export const SERVICE_EMAIL_CONFIGURE = MODE_REEL
 export const VARIABLES = [['{prenom}', 'Prénom'], ['{nom}', 'Nom'], ['{enseignante}', 'Enseignante'], ['{formule}', 'Formule'], ['{date}', 'Date du jour']] as const
 
 type Onglet = 'brouillon' | 'programme' | 'envoye' | 'modeles'
@@ -70,6 +72,7 @@ export function EditeurEmail() {
   const [verif, setVerif] = useState(false)
   const [programmer, setProgrammer] = useState(!!existant?.programmeLe)
   const [message, setMessage] = useState<string | null>(null)
+  const [envoi, setEnvoi] = useState<{ cours: boolean; erreur?: string }>({ cours: false })
   const editeur = useRef<HTMLDivElement>(null)
   const fichier = useRef<HTMLInputElement>(null)
   useEffect(() => { if (editeur.current) editeur.current.innerHTML = e.corps }, []) // eslint-disable-line react-hooks/exhaustive-deps
@@ -89,6 +92,17 @@ export function EditeurEmail() {
     const ajout: PieceJointe[] = []
     for (const f of Array.from(fs)) { if (f.size > 10 * 1024 * 1024) { setMessage(`« ${f.name} » dépasse 10 Mo.`); continue } ajout.push({ nom: f.name, taille: f.size, ref: await enregistrerFichier(f, 'admin') }) }
     setE((x) => ({ ...x, pieces: [...x.pieces, ...ajout] }))
+  }
+  const envoyer = async () => {
+    setEnvoi({ cours: true })
+    const variables = (prenom = '', nom = '', enseignante = '', formule = '') => ({ prenom, nom, enseignante, formule })
+    const liste = [
+      ...dest.eleves.map((i) => ({ email: d.eleves[i]?.email ?? '', nom: `${eleves[i]?.prenom ?? ''} ${eleves[i]?.nom ?? ''}`.trim(), variables: variables(eleves[i]?.prenom, eleves[i]?.nom, eleves[i]?.enseignante, abonnements[i]?.formule) })),
+      ...dest.enseignantes.map((i) => ({ email: d.enseignantes[i]?.email ?? '', nom: `${enseignantes[i]?.prenom ?? ''} ${enseignantes[i]?.nom ?? ''}`.trim(), variables: variables(enseignantes[i]?.prenom, enseignantes[i]?.nom) })),
+    ]
+    const r = await envoyerEmails(liste, e.objet, e.corps, e.pieces.filter((p) => p.ref).map((p) => ({ nom: p.nom, ref: p.ref! })))
+    if (r.ok) { enregistrer('envoye', r.message); setEnvoi({ cours: false }); setVerif(false) }
+    else setEnvoi({ cours: false, erreur: r.message })
   }
   const btnOutil = { width: 36, height: 34, border: 0, background: 'none', borderRadius: 4, cursor: 'pointer', color: 'var(--encre)', font: '15px var(--texte)' } as const
 
@@ -126,7 +140,7 @@ export function EditeurEmail() {
             </div>
           </div>
           <div>
-            <label style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 14 }}><input type="checkbox" checked={programmer} onChange={(x) => setProgrammer(x.target.checked)} style={{ width: 18, height: 18, accentColor: 'var(--bordeaux)' }} />Programmer l’envoi</label>
+            {!MODE_REEL && <label style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 14 }}><input type="checkbox" checked={programmer} onChange={(x) => setProgrammer(x.target.checked)} style={{ width: 18, height: 18, accentColor: 'var(--bordeaux)' }} />Programmer l’envoi</label>}
             {programmer && <label className="a-champ" style={{ marginTop: 8, maxWidth: 280 }}>Date et heure d’envoi<input type="datetime-local" value={e.programmeLe ?? ''} onChange={(x) => setE({ ...e, programmeLe: x.target.value })} /></label>}
           </div>
         </div>
@@ -153,10 +167,11 @@ export function EditeurEmail() {
               <p className="etiquette" style={{ marginTop: 14 }}>Aperçu pour {exemple.prenom}</p>
               <div className="a-editeur" style={{ background: '#fff', borderRadius: 6, border: '1px solid var(--sable)' }} dangerouslySetInnerHTML={{ __html: personnaliser(e.corps) }} />
               <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, alignItems: 'center', marginTop: 14 }}>
-                <button type="button" className="a-btn" disabled={!SERVICE_EMAIL_CONFIGURE}>Envoyer à {nb} destinataire{nb > 1 ? 's' : ''}</button>
-                <BadgeEtat etat="service" />
+                <button type="button" className="a-btn" disabled={!SERVICE_EMAIL_CONFIGURE || envoi.cours} onClick={() => void envoyer()}>{envoi.cours ? 'Envoi…' : `Envoyer à ${nb} destinataire${nb > 1 ? 's' : ''}`}</button>
+                {!MODE_REEL && <BadgeEtat etat="service" />}
               </div>
-              <p className="discret" style={{ fontSize: 12.5, margin: '8px 0 0' }}>{MODE_REEL ? 'L’envoi d’e-mails depuis l’application n’est pas encore activé : il demande une clé API Brevo enregistrée dans Supabase. En attendant, le message est enregistré ici.' : 'L’envoi sera possible dès que le service d’e-mails aura été configuré et testé.'}</p>
+              {envoi.erreur && <Note ton="alerte">{envoi.erreur}</Note>}
+              <p className="discret" style={{ fontSize: 12.5, margin: '8px 0 0' }}>{MODE_REEL ? 'Envoyé depuis contact@maisonhafidat.com, un e-mail par personne. Les pièces jointes sont limitées à 10 Mo au total.' : 'L’envoi sera possible dès que le service d’e-mails aura été configuré et testé.'}</p>
             </div>
           </Section>
         )}

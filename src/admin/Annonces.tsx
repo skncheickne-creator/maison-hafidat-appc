@@ -10,6 +10,7 @@ import { conversationsAdmin } from './conversations'
 import { aujourdhui, compteActif, libelleCible, maj, nouvelId, publierAnnonce, useAdmin, type Annonce, type Avertissement, type Cible } from './store'
 import CadreAdmin, { EnTeteAdmin, Filtres, IA, Note, Section, Statut, Tableau, dateFr } from './ui'
 import { MODE_REEL } from '../auth/local'
+import { envoyerEmails } from './envoiEmail'
 
 /* ---------- Annonces ---------- */
 
@@ -95,9 +96,20 @@ export function NouvelAvertissement() {
     ? Object.values(d.eleves).filter((x) => x.statut !== 'ancienne' && eleves[x.id]).map((x) => [x.id, `${eleves[x.id].prenom} ${eleves[x.id].nom}`])
     : Object.values(enseignantes).map((e) => [e.id, `${e.prenom} ${e.nom}`])
   const prenom = w.personne.type === 'eleve' ? eleves[w.personne.id]?.prenom : enseignantes[w.personne.id]?.prenom
-  const envoyer = () => {
+  const [envoiEmail, setEnvoiEmail] = useState<{ cours: boolean; erreur?: string }>({ cours: false })
+  const envoyer = async () => {
     if (!w.personne.id || !w.motif.trim() || !w.message.trim()) return
-    const fin = { ...w, etat: w.canal === 'email' ? 'en-attente-service' as const : 'envoye' as const }
+    let etatEmail: 'envoye' | 'en-attente-service' = 'en-attente-service'
+    if (w.canal === 'email' && MODE_REEL) {
+      // Envoi réel par Brevo ; en cas d'échec, l'avertissement n'est pas enregistré et le message d'erreur s'affiche.
+      const email = w.personne.type === 'eleve' ? d.eleves[w.personne.id]?.email : d.enseignantes[w.personne.id]?.email
+      setEnvoiEmail({ cours: true })
+      const html = `<p>${w.message.replace(/[&<>]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]!)).replace(/\n/g, '<br>')}</p>`
+      const r = await envoyerEmails([{ email: email ?? '', nom: prenom }], `Maison Hafidat · ${w.motif}`, html)
+      if (!r.ok) return setEnvoiEmail({ cours: false, erreur: r.message })
+      etatEmail = 'envoye'
+    }
+    const fin = { ...w, etat: w.canal === 'email' ? etatEmail : 'envoye' as const }
     if (w.canal === 'messagerie') {
       const groupe = w.personne.type === 'eleve' ? 'eleves' : 'enseignantes'
       const base = conversations.find((c) => c.id === w.personne.id) ?? { id: w.personne.id, groupe, nom: w.personne.type === 'eleve' ? `${eleves[w.personne.id]?.prenom} ${eleves[w.personne.id]?.nom}` : `Moualima ${prenom}`, initiales: (prenom ?? '?').slice(0, 1), apercu: '', messages: [] }
@@ -109,7 +121,7 @@ export function NouvelAvertissement() {
   return (
     <CadreAdmin actif="avertissements">
       <EnTeteAdmin titre="Nouvel avertissement" surtitre="Avertissements" retour="/admin/avertissements" />
-      <form onSubmit={(e) => { e.preventDefault(); envoyer() }} style={{ maxWidth: 760, display: 'grid', gap: 14 }}>
+      <form onSubmit={(e) => { e.preventDefault(); void envoyer() }} style={{ maxWidth: 760, display: 'grid', gap: 14 }}>
         <div className="a-form">
           <label className="a-champ">Concerne<select value={w.personne.type} onChange={(e) => setW({ ...w, personne: { type: e.target.value as 'eleve' | 'enseignante', id: '' } })}><option value="eleve">Une élève</option><option value="enseignante">Une enseignante</option></select></label>
           <label className="a-champ">{w.personne.type === 'eleve' ? 'Élève' : 'Enseignante'}<select value={w.personne.id} onChange={(e) => setW({ ...w, personne: { ...w.personne, id: e.target.value } })}><option value="">Choisir…</option>{personnes.map(([id, n]) => <option key={id} value={id}>{n}</option>)}</select></label>
@@ -122,13 +134,14 @@ export function NouvelAvertissement() {
           <div style={{ display: 'flex', gap: 6 }}>
             {([['messagerie', 'Messagerie interne'], ['email', 'E-mail']] as const).map(([k, l]) => <button key={k} type="button" aria-pressed={w.canal === k} className={'a-filtre' + (w.canal === k ? ' actif' : '')} onClick={() => setW({ ...w, canal: k })}>{l}</button>)}
           </div>
-          {w.canal === 'email' && <p className="discret" style={{ fontSize: 12.5, margin: '6px 0 0' }}>L’avertissement sera enregistré et partira dès que le service d’e-mails sera configuré.</p>}
+          {w.canal === 'email' && <p className="discret" style={{ fontSize: 12.5, margin: '6px 0 0' }}>{MODE_REEL ? 'L’e-mail part de contact@maisonhafidat.com vers l’adresse de son dossier.' : 'L’avertissement sera enregistré et partira dès que le service d’e-mails sera configuré.'}</p>}
         </fieldset>
         <Section titre="Note interne" style={{ marginTop: 4 }}>
           <label className="a-champ"><span className="sr">Note interne</span><textarea rows={2} value={w.noteInterne} onChange={(e) => setW({ ...w, noteInterne: e.target.value })} placeholder="Jamais visible par la personne concernée" /></label>
         </Section>
         <div style={{ display: 'flex', gap: 10 }}>
-          <button type="submit" className="a-btn" disabled={!w.personne.id || !w.motif.trim() || !w.message.trim()}>{w.canal === 'email' ? 'Enregistrer' : 'Envoyer'}</button>
+          {envoiEmail.erreur && <Note ton="alerte">{envoiEmail.erreur}</Note>}
+          <button type="submit" className="a-btn" disabled={!w.personne.id || !w.motif.trim() || !w.message.trim() || envoiEmail.cours}>{envoiEmail.cours ? 'Envoi…' : w.canal === 'email' && !MODE_REEL ? 'Enregistrer' : 'Envoyer'}</button>
           <Link to="/admin/avertissements" className="a-btn-discret">Annuler</Link>
         </div>
       </form>
