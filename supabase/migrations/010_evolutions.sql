@@ -158,3 +158,45 @@ end $$;
 
 select cron.unschedule(jobid) from cron.job where jobname = 'mh-rappel-cours';
 select cron.schedule('mh-rappel-cours', '*/30 * * * *', $$select public.appeler_automatisations('rappel_cours')$$);
+
+/* ---------- Messagerie : pièces jointes (photos, audios, messages vocaux, documents) ---------- */
+-- Dossier conversation/<conversation>/ : seules les membres de la conversation lisent et déposent des fichiers.
+-- Cette règle passe AVANT celle de l'administration : la direction n'ouvre que les pièces de ses propres conversations.
+create or replace function public.membre_conversation(dossier text) returns boolean
+language plpgsql stable security definer set search_path = '' as $$
+declare conv text := replace(replace(dossier, '__', '|'), '~', ':'); moi text := public.ma_partie();
+begin
+  if moi is null or conv = '' then return false; end if;
+  if conv like 'groupe-%' then
+    return exists (select 1 from public.enregistrements m where m.collection = 'message' and m.donnees->>'conv' = conv and m.donnees->'membres' ? moi);
+  end if;
+  -- Conversation à deux : « a|b ». On peut y déposer un fichier si l'on en fait partie et qu'on a le droit d'y écrire.
+  return moi = any(string_to_array(conv, '|'))
+    and public.peut_ecrire_message(jsonb_build_object('conv', conv, 'de', moi, 'membres', to_jsonb(string_to_array(conv, '|'))));
+end $$;
+revoke execute on function public.membre_conversation(text) from public, anon;
+grant execute on function public.membre_conversation(text) to authenticated;
+
+create or replace function public.peut_lire_fichier(chemin text) returns boolean
+language plpgsql stable security definer set search_path = '' as $$
+declare d1 text := split_part(chemin, '/', 1); d2 text := split_part(chemin, '/', 2);
+        moi text := public.mon_dossier(); role text := public.mon_role();
+begin
+  if d1 = 'conversation' then return public.membre_conversation(d2); end if;
+  if public.est_admin() then return true; end if;
+  if moi is null then return false; end if;
+  return d1 = 'institut' or d1 = 'photo-enseignante'
+    or (d1 = 'equipe' and role = 'enseignante')
+    or (d1 = 'eleve' and role = 'eleve' and d2 = moi)
+    or (d1 = 'enseignante' and role = 'enseignante' and d2 = moi)
+    or (d1 = 'photo-eleve' and ((role = 'eleve' and d2 = moi) or (role = 'enseignante' and public.enseignante_de(d2) = moi)));
+end $$;
+create or replace function public.peut_ecrire_fichier(chemin text) returns boolean
+language plpgsql stable security definer set search_path = '' as $$
+declare d1 text := split_part(chemin, '/', 1); d2 text := split_part(chemin, '/', 2);
+begin
+  if d1 = 'conversation' then return public.membre_conversation(d2); end if;
+  if public.est_admin() then return true; end if;
+  return (d1 = 'photo-eleve' and public.mon_role() = 'eleve' and d2 = public.mon_dossier())
+      or (d1 = 'photo-enseignante' and public.mon_role() = 'enseignante' and d2 = public.mon_dossier());
+end $$;

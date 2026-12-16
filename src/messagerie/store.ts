@@ -6,6 +6,7 @@
 import { useSyncExternalStore } from 'react'
 import { cleLocale } from '../auth/local'
 import { lireSession } from '../auth/session'
+import type { PieceMessage } from '../donnees/messagerie'
 
 export interface MessageServeur {
   id: string
@@ -15,6 +16,7 @@ export interface MessageServeur {
   texte: string
   envoyeLe: string    // ISO
   nomGroupe?: string
+  pieces?: PieceMessage[]
 }
 
 const CLE = 'mh-messages'
@@ -39,10 +41,15 @@ export function maPartie(): string {
 }
 export const cleConversation = (a: string, b: string) => [a, b].sort().join('|')
 
-export function envoyerMessage(conv: string, membres: string[], texte: string, nomGroupe?: string) {
+export function envoyerMessage(conv: string, membres: string[], texte: string, nomGroupe?: string, pieces?: PieceMessage[]) {
   const id = `m-${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`
-  ecrire({ ...lire(), [id]: { id, conv, membres, de: maPartie(), texte, envoyeLe: new Date().toISOString(), ...(nomGroupe ? { nomGroupe } : {}) } })
+  ecrire({ ...lire(), [id]: { id, conv, membres, de: maPartie(), texte, envoyeLe: new Date().toISOString(), ...(nomGroupe ? { nomGroupe } : {}), ...(pieces?.length ? { pieces } : {}) } })
 }
+
+/** Dossier de stockage des pièces jointes d'une conversation (seuls ses membres peuvent les ouvrir). */
+export const dossierConversation = (conv: string) => `conversation/${conv.replace(/:/g, '~').replace(/\|/g, '__')}`
+/** Aperçu d'un message dans la liste des conversations. */
+export const apercuMessage = (texte: string, pieces?: PieceMessage[]) => texte || (!pieces?.length ? '' : pieces[0].vocal ? 'Message vocal' : pieces[0].type.startsWith('image/') ? 'Photo' : pieces[0].type.startsWith('audio/') ? 'Audio' : pieces[0].type === 'application/pdf' ? 'Document PDF' : 'Pièce jointe')
 
 /* ---------- Messages lus (gardé sur l'appareil) ---------- */
 

@@ -3,6 +3,7 @@
 import type { CSSProperties, ReactNode } from 'react'
 import { Link, NavLink } from 'react-router-dom'
 import { compteActif, maj, peut, useAdmin, type Permission } from './store'
+import { useGroupePedagogique } from '../messagerie/groupePedagogique'
 
 /* ---------- Icônes fines ---------- */
 
@@ -96,6 +97,7 @@ export const Statut = ({ fond, encre, children }: { fond: string; encre: string;
 
 /** `actif` : clé de la rubrique (les anciennes pages passent encore leur nom affiché). */
 export default function CadreAdmin({ actif, children }: { actif: string; children: ReactNode }) {
+  useGroupePedagogique()
   const d = useAdmin()
   const compte = compteActif(d)
   const rub = parCle(actif) ?? RUBRIQUES.find((r) => r.nom === actif || (actif === 'Contenus' && r.cle === 'ressources') || (actif === 'Abonnements' && r.cle === 'abonnements'))

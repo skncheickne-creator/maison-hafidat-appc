@@ -1,7 +1,9 @@
 import { demoOu } from '../auth/local'
 // Conversations fictives de démonstration.
 
-export type Message = { de: 'moi' | 'autre'; texte: string; heure: string; vocal?: string }
+/** Pièce jointe d'un message : photo, audio, message vocal, PDF ou autre document (stockage privé de la conversation). */
+export type PieceMessage = { ref: string; nom: string; type: string; taille: number; duree?: number; vocal?: boolean }
+export type Message = { de: 'moi' | 'autre'; texte: string; heure: string; vocal?: string; pieces?: PieceMessage[]; auteur?: string }
 export type Conversation = {
   id: string
   groupe: string // onglet de la liste (ex. « enseignantes », « eleves »)

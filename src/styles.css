@@ -319,3 +319,6 @@ p a svg { width: 17px; height: 17px; }
   .pl-case { min-height: 52px; padding: 4px; }
   .pl-compte { display: none; }
 }
+@keyframes mh-pulse { 0%, 100% { opacity: 1; } 50% { opacity: .25; } }
+.mh-pulse { animation: mh-pulse 1.1s ease-in-out infinite; }
+@media (prefers-reduced-motion: reduce) { .mh-pulse { animation: none; } }
