@@ -20,6 +20,7 @@ import { alternatifActif, useAlternatifs } from '../programme/alternatifs'
 import EncartSondages from '../sondages/Encart'
 import { ProchainCours } from '../planning/Eleve'
 import EmbarquementNotifs from '../notifs/Embarquement'
+import { EncartDevoirs } from '../devoirs/Pages'
 
 const jourLong = () => {
   const s = new Date().toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' })
@@ -86,6 +87,7 @@ export default function Accueil() {
       <ProchainCours />
       </div>
       <div className="col-laterale">
+      <EncartDevoirs />
       <MesDevoirs />
 
 

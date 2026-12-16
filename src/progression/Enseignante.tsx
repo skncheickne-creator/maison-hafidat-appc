@@ -36,6 +36,7 @@ export function ListeEleves() {
             </Link>
             <Link to={`/enseignante/eleves/${e.id}/suivis`} style={{ height: 36, padding: '0 12px', display: 'inline-flex', alignItems: 'center', border: '1px solid var(--bordeaux)', borderRadius: 7, color: 'var(--bordeaux)', fontSize: 13, fontWeight: 700, textDecoration: 'none' }}>Suivis</Link>
             <Link to={`/enseignante/eleves/${e.id}/fiches`} style={{ height: 36, padding: '0 12px', display: 'inline-flex', alignItems: 'center', border: '1px solid var(--bordeaux)', borderRadius: 7, color: 'var(--bordeaux)', fontSize: 13, fontWeight: 700, textDecoration: 'none' }}>Fiches de suivi</Link>
+            <Link to={`/enseignante/eleves/${e.id}/devoirs`} style={{ height: 36, padding: '0 12px', display: 'inline-flex', alignItems: 'center', border: '1px solid var(--bordeaux)', borderRadius: 7, color: 'var(--bordeaux)', fontSize: 13, fontWeight: 700, textDecoration: 'none' }}>Devoirs</Link>
           </li>
         ))}
       </ul>
@@ -58,6 +59,7 @@ export function ProgressionEleve() {
       <p style={{ display: 'flex', gap: 18, flexWrap: 'wrap', margin: '10px 0 0' }}>
         <Link to={`/enseignante/eleves/${eleve}/suivis`} style={{ fontSize: 13.5, color: 'var(--bordeaux)', fontWeight: 700 }}>Suivis quotidiens ›</Link>
         <Link to={`/enseignante/eleves/${eleve}/fiches`} style={{ fontSize: 13.5, color: 'var(--bordeaux)', fontWeight: 700 }}>Fiches de suivi ›</Link>
+        <Link to={`/enseignante/eleves/${eleve}/devoirs`} style={{ fontSize: 13.5, color: 'var(--bordeaux)', fontWeight: 700 }}>Devoirs ›</Link>
       </p>
       <Tracker base={`/enseignante/eleves/${eleve}`} />
     </div>

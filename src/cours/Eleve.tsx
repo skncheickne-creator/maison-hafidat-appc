@@ -41,8 +41,8 @@ function ParCategorie({ elements, compact = false }: { elements: Element[]; comp
 export function MesDevoirs() {
   const { derniere } = useCoursEleve(eleveMoi())
   return (
-    <section className="section" aria-label="Mes devoirs" style={{ padding: '18px 20px 20px', borderRadius: 14, background: FOND_DOUX }}>
-      <h2 className="titre-rubrique">Mes devoirs</h2>
+    <section className="section" aria-label="Pour mon prochain cours" style={{ padding: '18px 20px 20px', borderRadius: 14, background: FOND_DOUX }}>
+      <h2 className="titre-rubrique">Pour mon prochain cours</h2>
       {derniere?.prochainCours && <p className="discret" style={{ margin: '3px 0 0', fontSize: 12.5 }}>Pour le {dateLongue(derniere.prochainCours.slice(0, 10)).toLowerCase()} · {heure(derniere.prochainCours)}</p>}
       <div style={{ marginTop: 14 }}>
         {derniere?.devoirs.length ? <ParCategorie elements={derniere.devoirs} compact />

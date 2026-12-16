@@ -62,6 +62,7 @@ import { FormulaireContenu, ListeContenus } from './admin/Contenus'
 import Notifications from './commun/Notifications'
 import { categoriesEleve, categoriesEnseignante, notifsEleve, notifsEnseignante } from './donnees/notifications'
 import { installerRetourIntelligent, MemoireDefilement } from './commun/navigation'
+import { DetailDevoirEnseignante, DevoirEleve, DevoirsEnseignante, FormulaireDevoir, MesDevoirsPage } from './devoirs/Pages'
 
 // Mises à jour : vérifie souvent si une nouvelle version est en ligne et l’applique aussitôt,
 // pour que l’application installée sur le téléphone ne reste pas sur une ancienne version.
@@ -146,6 +147,8 @@ createRoot(document.getElementById('root')!).render(
         <Route path="/eleve" element={<EspaceEleve />}>
           <Route index element={<Accueil />} />
           <Route path="coran" element={<MonCoran />} />
+          <Route path="devoirs" element={<MesDevoirsPage />} />
+          <Route path="devoirs/:id" element={<DevoirEleve />} />
           <Route path="coran/programme/manuel" element={<EditeurManuel />} />
           <Route path="coran/fiches/:id" element={<PageFiche />} />
           <Route path="coran/evaluations/:id" element={<PageEvaluation />} />
@@ -179,6 +182,10 @@ createRoot(document.getElementById('root')!).render(
           <Route path="eleves/:eleve/fiches" element={<ListeFichesEnseignante />} />
           <Route path="eleves/:eleve/suivis" element={<SuivisEleve />} />
           <Route path="eleves/:eleve/fiches/:id" element={<FormulaireFiche />} />
+          <Route path="eleves/:eleve/devoirs" element={<DevoirsEnseignante />} />
+          <Route path="eleves/:eleve/devoirs/nouveau" element={<FormulaireDevoir />} />
+          <Route path="eleves/:eleve/devoirs/:id" element={<DetailDevoirEnseignante />} />
+          <Route path="eleves/:eleve/devoirs/:id/modifier" element={<FormulaireDevoir />} />
           <Route path="eleves/:eleve/juz/:n" element={<JuzEleve />} />
           <Route path="eleves/:eleve/sourate/:n" element={<SourateEleve />} />
           <Route path="profil" element={<ProfilEnseignantePage />} />

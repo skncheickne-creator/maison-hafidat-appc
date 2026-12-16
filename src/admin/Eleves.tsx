@@ -23,6 +23,7 @@ import CadreAdmin, { EnTeteAdmin, Filtres, IA, Note, Recherche, Section, Selecte
 import ChampTelephone from './Telephone'
 import { useBrouillon } from '../commun/navigation'
 import { historiqueCours, libelleCours, usePlanning } from '../planning/store'
+import { DevoirsLecture } from '../devoirs/Pages'
 
 
 /** Ouvre (ou crée) la conversation de l'administration avec une personne. */
@@ -377,6 +378,7 @@ function PedagogieEleve({ id }: { id: string }) {
         <Section titre="Points à retravailler">
           {points.filter((x) => !x.acquisLe).length ? <ul className="liste">{points.filter((x) => !x.acquisLe).map((x) => <li key={x.id}><span className="a-badge" style={{ background: '#F3E4CC', color: CATS_TRAVAIL[x.cat].couleur, marginRight: 8 }}>{CATS_TRAVAIL[x.cat].nom}</span>{x.texte}</li>)}</ul> : <Vide>Aucun point en cours.</Vide>}
         </Section>
+        <Section titre="Devoirs"><DevoirsLecture eleve={id} /></Section>
         <Section titre="Évaluations et résultats" action={<button type="button" className="a-btn-discret a-petit" onClick={() => setEval(evalEdit ? null : { id: nouvelId('ev'), eleve: id, titre: '', type: 'Bilan de juz', date: aujourdhui(), note: 0, sur: 20, appreciation: '', corrections: [], enseignante: titreEnseignante(d.eleves[id]?.enseignante ?? '') })}>{evalEdit ? 'Fermer' : 'Publier un résultat'}</button>}>
           {evalEdit && (
             <form onSubmit={(x) => { x.preventDefault(); if (!evalEdit.titre.trim()) return; enregistrerEvaluation({ ...evalEdit, titre: evalEdit.titre.trim() }); maj(() => ({}), `Résultat publié : ${evalEdit.titre.trim()} (${nomEleve(id)})`); setEval(null) }} style={{ display: 'grid', gap: 10, marginBottom: 14, padding: 12, borderRadius: 8, background: '#EFE3D3' }}>

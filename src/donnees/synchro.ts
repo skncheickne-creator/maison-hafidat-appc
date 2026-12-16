@@ -21,6 +21,7 @@ import { ecouterMessages, injecterMessages, lireMessages, type MessageServeur } 
 import type { DocumentPro } from '../profil/equipe'
 import { ecouterCampagnes, injecterCampagnes, lireCampagnes, type Campagne, type Envoi } from '../notifs/campagnes'
 import { ecouterReglagesRelances, injecterReglagesRelances, lireReglagesRelances, type ReglagesRelances } from '../admin/relancesAuto'
+import { ecouterDevoirs, injecterDevoirs, lireDevoirs, type Devoir, type Rendu } from '../devoirs/store'
 import { ecouterReglements, injecterReglements, lireReglements, type Reglement } from '../reglements/store'
 import { ecouterRemuneration, injecterRemuneration, lireRemuneration, type Modalites, type Releve, type ReleveEnseignante } from '../remuneration/store'
 import { ecouterFormations, injecterFormations, lireFormations, type Formation } from '../formations/store'
@@ -268,6 +269,27 @@ LIAISONS.push({
   injecter: (l) => { const r = l.find((x) => x.cle === 'relances-paiement'); if (r) injecterReglagesRelances(r.donnees as ReglagesRelances) },
   ecouter: ecouterReglagesRelances,
 })
+
+/* ---------- Devoirs ---------- */
+
+LIAISONS.push(
+  {
+    // L'enseignante de l'élève les crée, les modifie et les corrige ; l'élève les lit ; l'administration les consulte.
+    collection: 'devoir', roles: ['admin', 'eleve', 'enseignante'], cree: true,
+    ecrit: (role, _c, _m, eleve) => role === 'enseignante' && eleve !== null,
+    extraire: () => Object.fromEntries(Object.values(lireDevoirs().devoirs).map((x) => [x.id, { eleve: x.eleve, enseignante: null, donnees: x }])),
+    injecter: (l) => injecterDevoirs({ devoirs: Object.fromEntries(l.map((x) => [x.cle, x.donnees as Devoir])) }),
+    ecouter: ecouterDevoirs,
+  },
+  {
+    // L'élève rend son devoir (effectué, réponse) ; son enseignante et l'administration le lisent.
+    collection: 'devoir_rendu', roles: ['admin', 'eleve', 'enseignante'], cree: true,
+    ecrit: (role, _c, moi, eleve) => role === 'eleve' && eleve === moi,
+    extraire: () => Object.fromEntries(Object.values(lireDevoirs().rendus).map((r) => [r.devoir, { eleve: r.eleve, enseignante: null, donnees: r }])),
+    injecter: (l) => injecterDevoirs({ rendus: Object.fromEntries(l.map((x) => [x.cle, x.donnees as Rendu])) }),
+    ecouter: ecouterDevoirs,
+  },
+)
 
 /* ---------- Règlements intérieurs ---------- */
 

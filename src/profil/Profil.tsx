@@ -146,11 +146,11 @@ const IcGuide = <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stro
 /* ---------- Sous-pages ---------- */
 
 export { IcGuide }
-export const EnTete = ({ titre, retour = '/eleve/profil' }: { titre: string; retour?: string }) => (
+export const EnTete = ({ titre, retour = '/eleve/profil', rubrique }: { titre: string; retour?: string; rubrique?: string }) => (
   <>
     <header style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
       <Link to={retour} aria-label="Retour" style={{ width: 44, height: 44, display: 'flex', alignItems: 'center', justifyContent: 'center', marginLeft: -12, color: 'var(--encre)' }}><Retour /></Link>
-      <p className="discret" style={{ margin: 0, fontSize: 13 }}>Profil</p>
+      <p className="discret" style={{ margin: 0, fontSize: 13 }}>{rubrique ?? (retour.includes('/profil') ? 'Profil' : 'Retour')}</p>
     </header>
     <h1 className="titre-page" style={{ fontSize: 30 }}>{titre}</h1>
   </>
