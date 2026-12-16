@@ -17,6 +17,7 @@ import { Couverture } from '../ressources/Bibliotheque'
 import { eleveConnectee, triees, useBibliotheque, visiblePour } from '../ressources/store'
 import { lireSuivi } from './Suivi'
 import { alternatifActif, useAlternatifs } from '../programme/alternatifs'
+import EncartSondages from '../sondages/Encart'
 
 const jourLong = () => {
   const s = new Date().toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' })
@@ -76,6 +77,7 @@ export default function Accueil() {
         <p style={{ margin: '12px 0 0', fontSize: 12.5, color: '#F0DCC2' }}>{repos ? `Jour de repos : aucun suivi n’est attendu.${reprise ? ` Reprise ${dateLongue(reprise).toLowerCase()}.` : ''}` : resume}</p>
       </Link>
 
+      <EncartSondages />
       {!MODE_REEL && <section className="section suite" aria-label="Prochain cours" style={{ display: 'flex', alignItems: 'center', gap: 14, padding: '13px 18px', borderRadius: 14, background: '#E9D7BD' }}>
         <div style={{ width: 46, textAlign: 'center', borderRight: '1px solid rgba(110,38,51,0.18)', paddingRight: 12, flexShrink: 0 }}>
           <p style={{ margin: 0, fontSize: 11, textTransform: 'uppercase', letterSpacing: '0.1em', color: 'var(--encre-douce)' }}>Lun.</p>

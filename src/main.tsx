@@ -40,6 +40,7 @@ import { conversationsAdmin } from './admin/conversations'
 import { GuideAdmin, MonCompteAdmin, NotificationsAdmin, ParametresAdmin, ProcedureAdmin, SignalementsAdmin } from './admin/Equipe'
 import ImportNotion from './admin/ImportNotion'
 import NotifTest from './admin/NotifTest'
+import SondagesAdmin, { SondageAdmin } from './admin/Sondages'
 import { GuideEleve, GuideEnseignante, PageSignaler } from './profil/Guides'
 import { ModifierProfilEnseignante, PageCalendrierEnseignante, PageContratEnseignante, PageMotDePasseEnseignante, PageNotificationsEnseignante, PageReglementEnseignante, ProfilEnseignantePage } from './profil/ProfilEnseignante'
 import { LecteurRessource, Ressources } from './ressources/Bibliotheque'
@@ -187,6 +188,8 @@ createRoot(document.getElementById('root')!).render(
         <Route path="/admin/emails/nouveau" element={<EditeurEmail />} />
         <Route path="/admin/emails/:id" element={<EditeurEmail />} />
         <Route path="/admin/annonces" element={<AnnoncesAdmin />} />
+        <Route path="/admin/sondages" element={<SondagesAdmin />} />
+        <Route path="/admin/sondages/:id" element={<SondageAdmin />} />
         <Route path="/admin/annonces/nouvelle" element={<NouvelleAnnonce />} />
         <Route path="/admin/avertissements" element={<AvertissementsAdmin />} />
         <Route path="/admin/avertissements/nouveau" element={<NouvelAvertissement />} />

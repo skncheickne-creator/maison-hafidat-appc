@@ -19,6 +19,7 @@ import { ecouterCours, injecterCours, lireCours, type Evaluation, type Fiche, ty
 import { ecouterBibliotheque, injecterBibliotheque, lireBibliotheque, type Ressource } from '../ressources/store'
 import { ecouterMessages, injecterMessages, lireMessages, type MessageServeur } from '../messagerie/store'
 import type { DocumentPro } from '../profil/equipe'
+import { cleReponse, ecouterSondages, injecterSondages, lireSondages, type Reponse, type Sondage } from '../sondages/store'
 import { ecouterAlternatifs, injecterAlternatifs, lireAlternatifs, type ProgrammeAlternatif } from '../programme/alternatifs'
 import { ecouterNotifsServeur, injecterNotifsServeur, lireNotifsServeur, type NotifServeur } from '../notifs/store'
 
@@ -233,6 +234,26 @@ LIAISONS.push({
   injecter: (l) => injecterAlternatifs(Object.fromEntries(l.map((x) => [x.cle, x.donnees as ProgrammeAlternatif[]]))),
   ecouter: ecouterAlternatifs,
 })
+
+/* ---------- Sondages ---------- */
+
+LIAISONS.push(
+  {
+    // Écrits par l'administration ; chaque élève ne lit que ceux dont elle est destinataire (règle du serveur).
+    collection: 'sondage', roles: ['admin', 'eleve'], ecrit: () => false,
+    extraire: () => Object.fromEntries(Object.values(lireSondages().sondages).map((x) => [x.id, { eleve: null, enseignante: null, donnees: x }])),
+    injecter: (l) => injecterSondages({ sondages: Object.fromEntries(l.map((x) => [x.cle, x.donnees as Sondage])) }),
+    ecouter: ecouterSondages,
+  },
+  {
+    // Réponses : l'élève écrit et lit la sienne ; l'administration les lit toutes.
+    collection: 'sondage_reponse', roles: ['admin', 'eleve'], cree: true,
+    ecrit: (role, _c, moi, eleve) => role === 'eleve' && eleve === moi,
+    extraire: () => Object.fromEntries(Object.values(lireSondages().reponses).map((r) => [cleReponse(r.sondage, r.eleve), { eleve: r.eleve, enseignante: null, donnees: r }])),
+    injecter: (l) => injecterSondages({ reponses: Object.fromEntries(l.map((x) => [x.cle, x.donnees as Reponse])) }),
+    ecouter: ecouterSondages,
+  },
+)
 
 /* ---------- État ---------- */
 

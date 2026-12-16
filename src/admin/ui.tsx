@@ -67,6 +67,7 @@ export const RUBRIQUES: Rubrique[] = [
   { cle: 'ressources', nom: 'Ressources', lien: '/admin/contenus', icone: IA.ressources, groupe: 'Pédagogie', permission: 'ressources', etat: 'partiel', detail: 'Bibliothèque des élèves' },
 
   { cle: 'emails', nom: 'E-mails', lien: '/admin/emails', icone: IA.email, groupe: 'Communication', permission: 'emails', etat: 'service', detail: 'Rédaction, modèles, brouillons et programmation' },
+  { cle: 'sondages', nom: 'Sondages', lien: '/admin/sondages', icone: IA.annonce, groupe: 'Communication', etat: 'partiel', detail: 'Questions aux élèves, résultats et participation' },
   { cle: 'annonces', nom: 'Annonces', lien: '/admin/annonces', icone: IA.annonce, groupe: 'Communication', etat: 'demo', detail: 'Annonces pour l’institut ou certains groupes' },
   { cle: 'automatisations', nom: 'Messages automatiques', lien: '/admin/automatisations', icone: IA.auto, groupe: 'Communication', permission: 'automatisations', etat: 'serveur', detail: 'Rappels, relances et alertes' },
 
