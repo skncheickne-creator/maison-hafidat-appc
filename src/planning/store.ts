@@ -275,8 +275,6 @@ export function etatCours(s: Seance, maintenant = Date.now()): 'avenir' | 'bient
   if (maintenant < fin) return 'encours'
   return 'termine'
 }
-export const peutRejoindre = (s: Seance, maintenant = Date.now()) => {
-  if (etatCours(s, maintenant) === 'annule') return false
-  const debut = new Date(s.debut).getTime(); const fin = debut + s.duree * 60000
-  return maintenant >= debut - 15 * 60000 && maintenant < fin + 30 * 60000
-}
+/** Le lien est accessible à tout moment (avant, pendant, après le cours) ; seule une séance annulée ou reportée le masque.
+ *  L'admission dans la visioconférence reste gérée par Google Meet. */
+export const peutRejoindre = (s: Seance, maintenant = Date.now()) => etatCours(s, maintenant) !== 'annule'

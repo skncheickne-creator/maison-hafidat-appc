@@ -95,6 +95,7 @@ function ecrire(d: Donnees) {
   abonnes.forEach((f) => f())
 }
 export const lireCours = lire
+export const useCours = () => useSyncExternalStore((f) => { abonnes.add(f); return () => { abonnes.delete(f) } }, lire, lire)
 export const injecterCours = (m: Partial<Donnees>) => ecrire({ ...lire(), ...m })
 export const ecouterCours = (f: () => void) => { abonnes.add(f); return () => { abonnes.delete(f) } }
 const useDonnees = () => useSyncExternalStore((f) => { abonnes.add(f); return () => abonnes.delete(f) }, lire, lire)

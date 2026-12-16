@@ -65,6 +65,7 @@ import { installerRetourIntelligent, MemoireDefilement } from './commun/navigati
 import EvaluationsAdmin, { EvaluationAdmin } from './admin/Evaluations'
 import DiagnosticAdmin from './admin/Diagnostic'
 import { EvaluationEleveInstitut } from './evaluations/Eleve'
+import { MonPlanningEleve } from './planning/Eleve'
 import { DetailDevoirEnseignante, DevoirEleve, DevoirsEnseignante, FormulaireDevoir, MesDevoirsPage } from './devoirs/Pages'
 
 // Mises à jour : vérifie souvent si une nouvelle version est en ligne et l’applique aussitôt,
@@ -153,6 +154,7 @@ createRoot(document.getElementById('root')!).render(
           <Route path="devoirs" element={<MesDevoirsPage />} />
           <Route path="devoirs/:id" element={<DevoirEleve />} />
           <Route path="evaluations/:id" element={<EvaluationEleveInstitut />} />
+          <Route path="planning" element={<MonPlanningEleve />} />
           <Route path="coran/programme/manuel" element={<EditeurManuel />} />
           <Route path="coran/fiches/:id" element={<PageFiche />} />
           <Route path="coran/evaluations/:id" element={<PageEvaluation />} />

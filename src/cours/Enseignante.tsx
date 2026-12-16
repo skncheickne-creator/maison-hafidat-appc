@@ -1,8 +1,8 @@
 // Côté enseignante : fiches de suivi d'une élève (démonstration : Maryam).
 // Ce qu'elle remplit ici apparaît chez l'élève (accueil et Mon Coran › Cours), sauf la note privée.
 
-import { useState } from 'react'
-import { Link, useNavigate, useParams } from 'react-router-dom'
+import { useEffect, useState } from 'react'
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { Retour } from '../commun/Icones'
 import { useProfils } from '../profil/store'
 import { useEquipe } from '../profil/equipe'
@@ -86,13 +86,16 @@ export function FormulaireFiche() {
   const { fiches, points: pointsActuels } = useCoursEnseignante(ID_ELEVE)
   const existante = fiches.find((f) => f.id === id)
   const nouvelle = !existante
+  const [params] = useSearchParams()
+  const dateParam = params.get('date')
   const [f, setF] = useState<Fiche>(existante ?? {
-    id: nouvelIdCours('f'), eleve: ID_ELEVE, enseignante: auteur, date: aujourdhuiIso(), travail: '', appreciation: '', devoirs: [], recitation: { passage: '', niveau: 'Bien' },
+    id: nouvelIdCours('f'), eleve: ID_ELEVE, enseignante: auteur, date: dateParam && /^\d{4}-\d{2}-\d{2}$/.test(dateParam) ? dateParam : aujourdhuiIso(), travail: '', appreciation: '', devoirs: [], recitation: { passage: '', niveau: 'Bien' },
   })
   const [points, setPoints] = useState<Point[]>(pointsActuels)
   const [nouveauxPoints, setNouveauxPoints] = useState<Element[]>([])
   const [erreur, setErreur] = useState<string | null>(null)
   const change = (m: Partial<Fiche>) => setF({ ...f, ...m })
+  useEffect(() => { if (window.location.hash === '#points') setTimeout(() => document.getElementById('points')?.scrollIntoView({ behavior: 'smooth' }), 150) }, [])
 
   const enregistrer = () => {
     if (!f.appreciation.trim()) { setErreur('Ajoutez une appréciation pour l’élève.'); return }
@@ -130,7 +133,7 @@ export function FormulaireFiche() {
       </section>
       <ListeElements titre="Devoirs pour le prochain cours" elements={f.devoirs} onChange={(d) => change({ devoirs: d })} ajout="Ajouter un devoir" />
 
-      <section style={{ marginTop: 24 }}>
+      <section id="points" style={{ marginTop: 24, scrollMarginTop: 80 }}>
         <p style={sousTitre}>Points à retravailler</p>
         <ul style={{ listStyle: 'none', margin: '6px 0 0', padding: 0 }}>
           {points.map((p) => (

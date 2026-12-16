@@ -1,6 +1,9 @@
 // Côté élève : prochain cours (accueil) et « Mes cours » (Mon Coran). L'enseignante apparaît en « Moualima + prénom ».
 
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
+import Calendrier from './Calendrier'
+import { EnTete } from '../profil/Profil'
+import { Link } from 'react-router-dom'
 import { MODE_REEL } from '../auth/local'
 import { moiId } from '../auth/session'
 import { eleve as demoEleve } from '../donnees/demo'
@@ -17,7 +20,7 @@ export function useMoualima() {
   return ens ? `Moualima ${ens.prenom}` : MODE_REEL ? 'Ton enseignante' : demoEleve.moualima
 }
 
-/** Se met à jour chaque minute : le bouton « Rejoindre » apparaît 15 minutes avant le cours. */
+/** Se met à jour chaque minute (états « Commence bientôt », « En cours »). */
 function useMinute() { const [, set] = useState(0); useEffect(() => { const t = setInterval(() => set((x) => x + 1), 60000); return () => clearInterval(t) }, []) }
 
 export function ProchainCours() {
@@ -38,9 +41,9 @@ export function ProchainCours() {
         <p style={{ margin: '2px 0 0', fontSize: 15.5, fontWeight: 700, lineHeight: 1.2 }}>{heureLocale(s.debut)}<span style={{ fontWeight: 400, fontSize: 13, color: 'var(--encre-douce)' }}> · {s.duree} min</span></p>
         <p style={{ margin: '1px 0 0', fontSize: 13.5, color: 'var(--encre-douce)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{moualima}</p>
       </div>
-      {s.lien && (rejoignable(s) ? (
+      {s.lien && rejoignable(s) && (
         <a href={s.lien} target="_blank" rel="noreferrer" style={{ display: 'inline-flex', alignItems: 'center', gap: 7, height: 40, padding: '0 14px', borderRadius: 8, background: 'var(--bordeaux)', color: 'var(--beige)', fontSize: 13.5, fontWeight: 700, textDecoration: 'none', flexShrink: 0 }}><IconeVideo />Rejoindre</a>
-      ) : <span className="discret" style={{ fontSize: 11.5, maxWidth: 84, textAlign: 'right', lineHeight: 1.3, flexShrink: 0 }}>Lien ouvert 15 min avant</span>)}
+      )}
     </section>
   )
 }
@@ -59,7 +62,10 @@ export function MesCours() {
   if (!avenir.length && !changes.length) return null
   return (
     <section style={{ marginTop: 22 }} aria-label="Mes cours">
-      <h2 className="titre-rubrique" style={{ fontSize: 20, color: 'var(--bordeaux)' }}>Mes cours</h2>
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', gap: 10 }}>
+        <h2 className="titre-rubrique" style={{ fontSize: 20, color: 'var(--bordeaux)' }}>Mes cours</h2>
+        <Link to="/eleve/planning" style={{ fontSize: 13, fontWeight: 700, color: 'var(--bordeaux)' }}>Mon planning ›</Link>
+      </div>
       <p className="discret" style={{ margin: '2px 0 10px', fontSize: 12.5 }}>Avec {moualima} · heures de ton appareil</p>
       <ul style={{ listStyle: 'none', margin: 0, padding: 0 }}>
         {[...avenir, ...changes].map((s) => {
@@ -78,5 +84,52 @@ export function MesCours() {
         })}
       </ul>
     </section>
+  )
+}
+
+/** Page « Mon planning » de l'élève : cours habituels, calendrier jour / semaine / mois (lecture seule), historique. */
+export function MonPlanningEleve() {
+  const d = usePlanning(); useMinute()
+  const moualima = useMoualima()
+  const moi = moiId('maryam')
+  const garder = useCallback((e: string) => e === moi, [moi])
+  const t = aujourdhui()
+  const proches = seancesEntre(t, ajouterJoursA(t, 13), d, garder)
+  const habituels = Object.values(proches.filter((s) => s.creneau).reduce<Record<string, Seance>>((m, s) => { if (!m[s.creneau!]) m[s.creneau!] = s; return m }, {}))
+    .sort((a, b) => ((new Date(a.debut).getDay() + 6) % 7) - ((new Date(b.debut).getDay() + 6) % 7) || heureLocale(a.debut).localeCompare(heureLocale(b.debut)))
+  const historique = seancesEntre(ajouterJoursA(t, -90), t, d, garder).filter((s) => new Date(finDe(s)).getTime() <= Date.now()).reverse()
+  const [tout, setTout] = useState(false)
+  const jourNom = (s: Seance) => { const x = new Date(s.debut).toLocaleDateString('fr-FR', { weekday: 'long' }); return x.charAt(0).toUpperCase() + x.slice(1) }
+  return (
+    <div className="ecran" style={{ maxWidth: 1100 }}>
+      <EnTete rubrique="Planning" titre="Mon planning" retour="/eleve" />
+      <p className="discret" style={{ margin: '4px 0 0', fontSize: 13.5 }}>Avec {moualima} · heures de ton appareil</p>
+      {habituels.length > 0 && (
+        <section aria-label="Mes cours habituels" className="pl-habituels">
+          <h2 className="titre-rubrique" style={{ fontSize: 19 }}>Mes cours habituels</h2>
+          <ul>{habituels.map((s) => <li key={s.creneau}><strong>{jourNom(s)}</strong><span>{heureLocale(s.debut)} – {heureLocale(finDe(s))}</span><span className="discret">{s.duree} min</span></li>)}</ul>
+        </section>
+      )}
+      <div style={{ marginTop: 18 }}>
+        <Calendrier garder={garder} nomEleve={() => moualima} par="Élève" lecture />
+      </div>
+      <section aria-label="Historique de mes cours" style={{ marginTop: 26 }}>
+        <h2 className="titre-rubrique" style={{ fontSize: 19 }}>Historique</h2>
+        {historique.length ? (
+          <ul style={{ listStyle: 'none', margin: '8px 0 0', padding: 0 }}>
+            {(tout ? historique : historique.slice(0, 8)).map((s) => (
+              <li key={s.id} style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '10px 0', borderBottom: '1px solid var(--sable)' }}>
+                <span style={{ flex: 1, minWidth: 0 }}>
+                  <span style={{ display: 'block', fontSize: 14.5, fontWeight: 700 }}>{libelleJour(s)}</span>
+                  <span className="discret" style={{ fontSize: 12.5 }}>{heureLocale(s.debut)} – {heureLocale(finDe(s))} · {s.duree} min{s.rattrapageDe ? ' · rattrapage' : ''}</span>
+                </span>
+                <span className="a-badge" style={{ background: STATUTS_SEANCE[s.statut].fond, color: STATUTS_SEANCE[s.statut].encre, whiteSpace: 'nowrap' }}>{s.statut === 'prevu' ? 'Passé' : STATUTS_SEANCE[s.statut].nom}</span>
+              </li>
+            ))}
+          </ul>
+        ) : <p className="discret" style={{ fontSize: 14 }}>Pas encore de cours passé.</p>}
+        {historique.length > 8 && <button type="button" className="lien-texte" onClick={() => setTout(!tout)}>{tout ? 'Afficher moins' : `Afficher tout (${historique.length})`}</button>}
+      </section>
+    </div>
   )
 }

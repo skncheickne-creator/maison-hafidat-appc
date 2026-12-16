@@ -466,7 +466,6 @@ p a svg { width: 17px; height: 17px; }
   .liste-eleves { grid-template-columns: repeat(auto-fill, minmax(430px, 1fr)); }
 }
 @media (min-width: 1024px) {
-  .pl-semaine .pl-jour { min-height: 340px; }
 }
 @media (min-width: 1024px) {
   .msg-admin > div > div:nth-child(2) { max-width: 860px; width: 100%; margin: 0 auto; }
@@ -478,9 +477,59 @@ p a svg { width: 17px; height: 17px; }
 .bouton-rejoindre:hover { filter: brightness(1.08); }
 .bouton-rejoindre.inactif { background: transparent; color: var(--bordeaux); border: 1.5px dashed rgba(110, 38, 51, .45); box-shadow: none; cursor: default; }
 /* Planning hebdomadaire plus aéré */
-.pl-jour .pl-seance { gap: 4px !important; padding: 8px 10px !important; }
-.pl-jour .pl-seance > span:first-child { font-size: 13px !important; }
-.pl-jour .pl-seance > span:nth-child(2) { font-size: 12.5px !important; line-height: 1.3; }
-@media (max-width: 699px) { .pl-jour .pl-seance { gap: 10px !important; } }
 .lien-texte { border: 0; background: none; padding: 6px 0; color: var(--bordeaux); font: 700 13.5px var(--texte); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
 .bouton:disabled { opacity: .5; }
+.carte-cours { padding: 18px 18px 16px; }
+.carte-cours-heures { margin: 0; font-family: var(--titre); font-size: 26px; font-weight: 600; line-height: 1.1; font-variant-numeric: tabular-nums; display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; }
+.carte-cours-tiret { color: var(--sable-fonce); font-weight: 500; }
+.bouton-rejoindre svg { color: #fff; }
+
+/* Planning : semaine aérée, créneaux lisibles, fiche de cours */
+.pl-resume { margin: -6px 0 14px; font-size: 13.5px; color: var(--encre-douce); }
+.pl-semaine { grid-template-columns: var(--pl-colonnes, repeat(7, minmax(0, 1fr))); gap: 10px; align-items: start; }
+.pl-jour { padding: 10px 8px 12px; border-radius: 12px; background: rgba(230, 211, 184, 0.22); border: 1px solid transparent; }
+.pl-jour h3 { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 8px; margin: 0 0 10px; font: 700 13px var(--texte); color: var(--encre); text-transform: capitalize; }
+.pl-jour-vide { background: transparent; border-color: rgba(185, 150, 110, 0.25); border-style: dashed; }
+.pl-jour-vide h3 { color: var(--discret); font-weight: 400; }
+.pl-nb { font-size: 11.5px; font-weight: 400; color: var(--encre-douce); text-transform: none; }
+.pl-auj { background: #F7E9E2; border: 1.5px solid var(--bordeaux); box-shadow: none; }
+.pl-auj-etiquette { font-size: 10.5px; letter-spacing: .08em; text-transform: uppercase; color: var(--bordeaux); }
+.pl-seance { position: relative; display: grid; grid-template-columns: 1fr; gap: 3px; width: 100%; padding: 9px 10px; border: 1px solid var(--sable); border-left: 3px solid var(--bordeaux); border-radius: 9px; background: var(--beige-clair); color: var(--encre); text-align: left; cursor: pointer; }
+.pl-seance:hover, .pl-seance:focus-visible { border-color: var(--sable-fonce); outline: none; }
+.pl-heures { font-weight: 700; font-size: 13.5px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.pl-tiret { margin: 0 4px; color: var(--sable-fonce); font-weight: 400; }
+.pl-nom { font-size: 13.5px; line-height: 1.3; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pl-pied { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; min-height: 0; }
+.pl-pied:empty { display: none; }
+.pl-camera { margin-left: auto; display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 28px; border-radius: 7px; color: var(--bordeaux); background: rgba(110, 38, 51, .08); }
+.pl-camera:hover { background: var(--bordeaux); color: var(--beige); }
+.pl-etiquette { font-size: 10.5px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--bordeaux); }
+.pl-prochain { box-shadow: 0 0 0 2px rgba(110, 38, 51, .25); }
+.pl-effectue { border-left-color: #6B7F4A; background: #F3F1E6; }
+.pl-reporte { border-left-color: #6C8496; opacity: .72; font-style: italic; }
+.pl-annule { border-left-color: #A86A6A; opacity: .62; }
+.pl-annule .pl-nom, .pl-annule .pl-heures { text-decoration: line-through; }
+.pl-absence { border-left-color: #B07A3E; }
+.pl-rattrapage { border-left-style: double; border-left-width: 4px; }
+.pl-arenseigner { border-left-color: #C59A5B; }
+.pl-fiche-infos { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; margin-top: 10px; font-size: 13.5px; color: var(--encre-douce); }
+.pl-fiche-heures { font-weight: 700; color: var(--encre); font-variant-numeric: tabular-nums; }
+.pl-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.pl-actions a { text-decoration: none; }
+.pl-statut { display: grid; gap: 10px; margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--sable); }
+.pl-autres { margin-top: 14px; }
+.pl-autres > summary { cursor: pointer; font-size: 13.5px; font-weight: 700; color: var(--encre-douce); }
+.pl-apres { margin-top: 14px; padding: 14px; border-radius: 12px; background: #EEF0E4; }
+.pl-date-heure { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 140px); gap: 8px; margin-top: 8px; }
+.pl-date-heure input { min-width: 0; width: 100%; box-sizing: border-box; }
+@media (max-width: 699px) {
+  .pl-semaine { grid-template-columns: 1fr; }
+  .pl-jour { display: block; }
+  .pl-jour-vide { padding: 6px 10px; }
+  .pl-jour-vide h3 { margin: 0; }
+  .pl-seance { grid-template-columns: auto 1fr auto; align-items: center; column-gap: 10px; }
+}
+.pl-habituels { margin-top: 16px; padding: 14px 16px; border-radius: 12px; background: var(--beige-clair); border: 1px solid var(--sable); }
+.pl-habituels ul { list-style: none; margin: 8px 0 0; padding: 0; display: grid; gap: 6px; }
+.pl-habituels li { display: flex; flex-wrap: wrap; gap: 4px 12px; align-items: baseline; font-size: 14.5px; }
+.pl-habituels li strong { min-width: 84px; }

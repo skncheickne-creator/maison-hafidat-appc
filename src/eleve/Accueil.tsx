@@ -122,5 +122,5 @@ export default function Accueil() {
 function CoursEleve() {
   const moualima = useMoualima()
   const moi = moiId('maryam')
-  return <MesCoursDuJour garder={(e) => e === moi} nomDe={() => moualima} titreTout={{ lien: '/eleve/coran?onglet=cours', texte: 'Mes cours' }} />
+  return <MesCoursDuJour garder={(e) => e === moi} nomDe={() => moualima} titreTout={{ lien: '/eleve/planning', texte: 'Mon planning' }} />
 }
