@@ -25,3 +25,12 @@ Légende : [x] fait et testé · [~] en cours · [ ] à faire
 Le script 10 contenait une règle d'accès que PostgreSQL refuse (« infinite recursion detected in policy ») :
 une fois exécuté, plus aucune nouvelle ligne ne peut être créée depuis l'application (seules les modifications passent).
 Le script 11 corrige cette règle. Vérifié sur une base PostgreSQL 16 locale avec des comptes fictifs (scripts 1 à 11).
+
+## Demande complémentaire (16 décembre, 9 points)
+- [x] 8. Lien du cours accessible à tout moment, bouton bordeaux plein avec caméra, heures harmonisées
+- [x] 7. « Mon planning » de l'élève (jour, semaine, mois, cours habituels, historique) + carte d'accueil
+- [x] 9. Planning de l'enseignante : semaine aérée (heures début–fin, totaux, jour actuel, caméra, statuts), fenêtre de cours repensée, actions après le cours, fiche préremplie
+- [x] 2-5. Rémunérations : fiches par groupe et date, prévisionnel/confirmé/en attente/versé/restant, versements partiels, décalages, ajustements, brouillons 3 mois à l'avance, « Mes rémunérations »
+- [x] 1. Contrats et fiches de travail (plusieurs par enseignante, versions, duplication, élèves automatiques, envoi)
+- [x] 6. Vrais PDF A4 (pdf-lib, polices et logo intégrés), « Télécharger en PDF » et « Imprimer » ; champs de date contenus
+- Script 11 complété (lecture des documents envoyés) : vérifié sur PostgreSQL 16 local.

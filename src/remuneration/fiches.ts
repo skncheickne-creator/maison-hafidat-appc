@@ -86,7 +86,8 @@ export function calculer(f: FicheRem, ctx: Contexte, m: Modalites = modalitesDe(
   else if (m.mode === 'horaire') { prevBase = heures(prevues) * m.tauxHoraire; confBase = heures(comptees) * m.tauxHoraire }
   else { prevBase = prevues.length * m.tarifSeance; confBase = comptees.length * m.tarifSeance }
   const prevision = arrondi(prevBase + aj)
-  const confirme = arrondi(Math.min(prevision, confBase + aj))
+  const verseTotal = f.versements.reduce((t, v) => t + v.montant, 0)
+  const confirme = arrondi(Math.min(prevision, Math.max(confBase + aj, verseTotal)))
   const verse = arrondi(f.versements.reduce((t, v) => t + v.montant, 0))
   const restant = arrondi(Math.max(0, prevision - verse))
   const statut: StatutFiche = f.verseLe || (prevision > 0 && verse >= prevision) ? 'verse'
@@ -162,9 +163,18 @@ export function genererBrouillons(ens: string, mois: string, ctx: Contexte): num
   let n = 0; const fiches = { ...d.fiches }
   const existantes = Object.values(fiches).filter((f) => f.enseignante === ens && f.mois === mois)
   const prises = new Set(existantes.flatMap((f) => f.lignes.map((l) => l.eleve)))
+  // Fiches encore en brouillon issues d'un groupe : elles suivent la composition actuelle du groupe.
+  for (const f of existantes) {
+    const g = f.groupe ? d.groupes[f.groupe] : undefined
+    if (!g || f.valideLe || f.versements.length || f.verseLe) continue
+    const autres = new Set(existantes.filter((x) => x.id !== f.id).flatMap((x) => x.lignes.map((l) => l.eleve)))
+    const voulues = g.eleves.filter((e) => !autres.has(e))
+    const lignes = voulues.map((e) => f.lignes.find((l) => l.eleve === e) ?? { eleve: e, nom: ctx.nomEleve(e), base: ctx.baseEleve(e) })
+    if (JSON.stringify(lignes) !== JSON.stringify(f.lignes)) { fiches[f.id] = { ...f, lignes, majLe: new Date().toISOString() }; n++ }
+  }
   groupes.forEach((g, i) => {
     const id = `${ens}:${mois}:${g.id}`
-    if (fiches[id]) return
+    if (fiches[id] || !g.eleves.length) return
     const eleves = g.eleves.filter((e) => !prises.has(e))
     eleves.forEach((e) => prises.add(e))
     const date = dateDans(mois, g.jour)
