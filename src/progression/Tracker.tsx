@@ -74,7 +74,7 @@ function CaseJuz({ j, c, base }: { j: number; c: Compte; base: string }) {
 
 function ParJuz({ juz, base }: { juz: Compte[]; base: string }) {
   return (
-    <div style={{ marginTop: 16, display: 'grid', gridTemplateColumns: 'repeat(5, minmax(0, 1fr))', gap: 7 }}>
+    <div className="grille-juz" style={{ marginTop: 16, display: 'grid', gridTemplateColumns: 'repeat(5, minmax(0, 1fr))', gap: 7 }}>
       {Array.from({ length: 30 }, (_, i) => <CaseJuz key={i} j={i + 1} c={juz[i + 1]} base={base} />)}
     </div>
   )

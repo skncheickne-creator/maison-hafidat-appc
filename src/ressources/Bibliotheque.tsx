@@ -75,7 +75,7 @@ export function Ressources() {
         {filtrees.length === 0 ? (
           <p className="discret" style={{ marginTop: 22, fontFamily: 'var(--titre)', fontStyle: 'italic', fontSize: 19 }}>{visibles.length ? 'Aucune ressource ne correspond.' : 'Aucune ressource pour le moment.'}</p>
         ) : (
-          <div style={{ marginTop: 16, columnCount: 2, columnGap: 14 }}>
+          <div className="biblio-colonnes" style={{ marginTop: 16, columnCount: 2, columnGap: 14 }}>
             {filtrees.map((r) => (
               <Link key={r.id} to={`/eleve/ressources/${r.id}`} style={{ display: 'inline-block', width: '100%', breakInside: 'avoid', marginBottom: 18, textDecoration: 'none', color: 'var(--encre)', animation: 'apparition 260ms ease-out' }}>
                 <Couverture f={r.couverture} />

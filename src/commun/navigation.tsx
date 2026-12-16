@@ -46,3 +46,16 @@ export function useBrouillon<T>(cle: string, initial: T): [T, React.Dispatch<Rea
   const effacer = () => { try { sessionStorage.removeItem('brouillon:' + cle) } catch { /* rien */ } }
   return [v, setV, effacer]
 }
+
+/** Vrai sur ordinateur et tablette en paysage (navigation latérale, affichages à plusieurs volets). */
+export function useBureau() {
+  const requete = '(min-width: 1024px)'
+  const [b, setB] = useState(() => typeof window !== 'undefined' && window.matchMedia?.(requete).matches)
+  useEffect(() => {
+    const m = window.matchMedia?.(requete); if (!m) return
+    const f = () => setB(m.matches)
+    m.addEventListener?.('change', f)
+    return () => m.removeEventListener?.('change', f)
+  }, [])
+  return b
+}

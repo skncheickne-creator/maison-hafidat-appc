@@ -61,6 +61,8 @@ export default function Accueil() {
         <ClocheNotifs notifs={notifs} categories={categoriesEleve} marquer={marquer} archiver={archiver} supprimer={supprimer} lienTout="/eleve/notifications" />
       </header>
 
+      <div className="bureau-colonnes">
+      <div className="col-principale">
       <Carrousel diapos={diapos} images={[photos.arcadesOlivier, photos.rideauArche, photos.coranPupitre, photos.olivierOmbre, photos.patioOlivier, photos.livresPlume, photos.ombresArcades, photos.olivierEtoffe]} />
 
       <Link to="/eleve/suivi" style={{ display: 'block', marginTop: 22, padding: '18px 20px', background: 'var(--bordeaux)', borderRadius: 18, color: 'var(--beige)', textDecoration: 'none' }}>
@@ -82,7 +84,8 @@ export default function Accueil() {
       <EmbarquementNotifs />
       <EncartSondages />
       <ProchainCours />
-
+      </div>
+      <div className="col-laterale">
       <MesDevoirs />
 
 
@@ -93,7 +96,7 @@ export default function Accueil() {
           <h2 className="titre-rubrique">Nouvelles ressources</h2>
           <Link to="/eleve/ressources" className="lien-rubrique">Tout voir</Link>
         </div>
-        <div style={{ display: 'flex', gap: 14, overflowX: 'auto', margin: '14px -24px 0', padding: '0 24px 6px', scrollSnapType: 'x mandatory', scrollPaddingLeft: 24, overscrollBehaviorX: 'contain', scrollbarWidth: 'none' }}>
+        <div className="defile-ressources" style={{ display: 'flex', gap: 14, overflowX: 'auto', margin: '14px -24px 0', padding: '0 24px 6px', scrollSnapType: 'x mandatory', scrollPaddingLeft: 24, overscrollBehaviorX: 'contain', scrollbarWidth: 'none' }}>
           {nouvellesRessources.map((r) => (
             <Link key={r.id} to={`/eleve/ressources/${r.id}`} style={{ width: Math.round(168 * (r.couverture.ratio ?? 0.75)), flexShrink: 0, scrollSnapAlign: 'start', textDecoration: 'none', color: 'var(--encre)' }}>
               <Couverture f={r.couverture} style={{ height: 168, aspectRatio: 'auto' }} rayon={10} />
@@ -104,6 +107,8 @@ export default function Accueil() {
       </section>
 
       <MesPoints />
+      </div>
+      </div>
     </div>
   )
 }

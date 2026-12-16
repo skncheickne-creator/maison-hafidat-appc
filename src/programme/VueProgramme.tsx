@@ -81,7 +81,7 @@ function Semaine({ p, lundi, aujourdhui }: { p: ProgrammeEleve; lundi: string; a
           <p className="discret" style={{ margin: '6px 0 0', fontSize: 13 }}>Utilise « Modifier mon programme » pour le préparer.</p>
         </div>
       ) : (
-        <ol style={{ listStyle: 'none', margin: '18px 0 0', padding: 0, display: 'flex', flexDirection: 'column', gap: 10 }}>
+        <ol className="semaine-jours" style={{ listStyle: 'none', margin: '18px 0 0', padding: 0, display: 'flex', flexDirection: 'column', gap: 10 }}>
           {jours.map((d) => {
             const etat = etatJour(p, d)
             const taches = p.taches.filter((t) => t.date === d)

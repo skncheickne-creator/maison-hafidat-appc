@@ -38,7 +38,7 @@ export function ProfilEnseignantePage() {
   const calendrier = useCalendrierPour('enseignantes')
   const prochain = calendrier.find((e) => (e.fin ?? e.debut) >= aujourdhuiIso())
   return (
-    <div className="ecran">
+    <div className="ecran profil-grille-ens">
       <header style={{ display: 'flex', alignItems: 'center', gap: 16 }}>
         <AvatarPerso p={moi} taille={72} />
         <div style={{ minWidth: 0 }}>
@@ -88,7 +88,7 @@ export function ModifierProfilEnseignante() {
     catch (e) { setErreur((e as Error).message) }
   }
   return (
-    <div className="ecran">
+    <div className="ecran ecran-etroit modifier-profil">
       <EnTete titre="Mon profil" retour={BASE} />
       <p className="discret" style={{ margin: '6px 0 0', fontSize: 13.5 }}>Votre prénom, votre nom et votre fonction sont gérés par la direction.</p>
 
@@ -156,7 +156,7 @@ function PageDocumentsPro({ titre, intro, types }: { titre: string; intro: strin
   const { documents } = useEquipe()
   const docs = documentsPour(documents, moiDossier()).filter((d) => types.includes(d.type))
   return (
-    <div className="ecran">
+    <div className="ecran ecran-etroit">
       <EnTete titre={titre} retour={BASE} />
       <p className="discret" style={{ margin: '6px 0 0', fontSize: 13.5 }}>{intro}</p>
       <ListeDocuments docs={docs} />
@@ -182,7 +182,7 @@ export function PageNotificationsEnseignante() {
     ['institut', 'Annonces de l’institut', 'Vacances, séminaires et événements'],
   ]
   return (
-    <div className="ecran">
+    <div className="ecran ecran-etroit">
       <EnTete titre="Notifications" retour={BASE} />
       <ul style={{ listStyle: 'none', margin: '18px 0 0', padding: 0 }}>
         {lignes.map(([k, l, d]) => (

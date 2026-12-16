@@ -88,6 +88,8 @@ export default function Aujourdhui() {
         <ClocheNotifs notifs={notifs} categories={categoriesEnseignante} marquer={marquer} archiver={archiver} supprimer={supprimer} lienTout="/enseignante/notifications" />
       </header>
 
+      <div className="bureau-colonnes">
+      <div className="col-principale">
       <Carrousel diapos={diapos} images={[photos.livresPlume, photos.patioOlivier, photos.coranPupitre, photos.olivierEtoffe, photos.arcadesOlivier, photos.ombresArcades, photos.rideauArche, photos.olivierOmbre]} />
 
       <Raccourcis elements={[
@@ -96,6 +98,8 @@ export default function Aujourdhui() {
         { vers: '/enseignante/messages?onglet=eleves', nombre: nonLuesDe('messages'), libelle: 'Messages non lus', action: 'Ouvrir ma messagerie', icone: <IconeMessage /> }
       ]} />
 
+      </div>
+      <div className="col-laterale">
       <CoursDuJour cours={planning} lienPlanning="/enseignante/planning" />
       <EntreeFormations role="enseignante" />
 
@@ -103,6 +107,8 @@ export default function Aujourdhui() {
         { id: 'maryam', prenom: 'Maryam', raison: '2 suivis non renseignés cette semaine', avatar: avatars.sable },
         { id: 'safiya', prenom: 'Safiya', raison: 'Révisions partielles depuis 3 jours', avatar: avatars.terre }
       ]} />
+      </div>
+      </div>
     </div>
   )
 }

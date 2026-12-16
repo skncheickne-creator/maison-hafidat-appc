@@ -83,7 +83,7 @@ export function Profil() {
   const statutCouleur = ab?.statut === 'À jour' ? '#4F5E2E' : ab?.statut === 'En attente' ? '#8A5A3C' : '#B3261E'
 
   return (
-    <div className="ecran">
+    <div className="ecran profil-grille">
       <header style={{ display: 'flex', alignItems: 'center', gap: 16 }}>
         <AvatarPerso p={moi} taille={72} />
         <div style={{ minWidth: 0 }}>
@@ -222,7 +222,7 @@ export function ModifierProfil() {
   const lienDiscret = { border: 0, background: 'none', padding: '6px 0', font: '13px var(--texte)', color: 'var(--bordeaux)', cursor: 'pointer' } as const
 
   return (
-    <div className="ecran">
+    <div className="ecran ecran-etroit modifier-profil">
       <EnTete titre="Mon profil" />
       <p className="discret" style={{ margin: '6px 0 0', fontSize: 13.5 }}>Ton prénom, ton nom et ton enseignante sont gérés par l’administration.</p>
 
@@ -288,10 +288,10 @@ export function PageBinome() {
   const cartes = useCartes()
   const id = eleves[moiDossier()]?.binome
   const b = carteDe(id, eleves, cartes)
-  if (!b) return <div className="ecran"><EnTete titre="Mon binôme" /><p className="discret" style={{ marginTop: 16, fontFamily: 'var(--titre)', fontStyle: 'italic', fontSize: 19 }}>{id ? 'Ton binôme n’a pas encore ouvert son application : sa présentation apparaîtra ici dès sa première connexion.' : 'Aucun binôme attribué.'}</p></div>
+  if (!b) return <div className="ecran ecran-etroit"><EnTete titre="Mon binôme" /><p className="discret" style={{ marginTop: 16, fontFamily: 'var(--titre)', fontStyle: 'italic', fontSize: 19 }}>{id ? 'Ton binôme n’a pas encore ouvert son application : sa présentation apparaîtra ici dès sa première connexion.' : 'Aucun binôme attribué.'}</p></div>
   const infos: [string, string | undefined][] = [['Ses objectifs', b.objectifs], ['Disponibilités', b.disponibilites], ['Lieu de résidence', b.ville], ['Fuseau horaire', b.fuseau]]
   return (
-    <div className="ecran">
+    <div className="ecran ecran-etroit">
       <EnTete titre="Mon binôme" />
       <div style={{ marginTop: 20, display: 'flex', alignItems: 'center', gap: 16 }}>
         <AvatarFemme style={avatars[b.avatar]} taille={80} label={`Avatar de ${b.prenom}`} />
@@ -325,7 +325,7 @@ export function PageDocuments() {
   const { documents } = useEquipe()
   const docs = documentsEleve(documents, moiDossier()).map((d) => ({ id: d.id, titre: d.titre, detail: `Mis à jour le ${dateCourte(d.majLe)} ${d.majLe.slice(0, 4)}`, fichier: d.ref, nom: d.nom, taille: d.taille ?? 0 }))
   return (
-    <div className="ecran">
+    <div className="ecran ecran-etroit">
       <EnTete titre="Contrat et engagement" />
       <p className="discret" style={{ margin: '6px 0 0', fontSize: 13.5 }}>Tes documents d’inscription à Maison Hafidat.</p>
       <ul style={{ listStyle: 'none', margin: '18px 0 0', padding: 0 }}>
@@ -367,7 +367,7 @@ export function PageCalendrier({ evenements, types = TYPES_EVENEMENT, retour = '
     return { haut: `${a.getDate()}–${b.getDate()}`, bas: a.getMonth() === b.getMonth() ? MOIS[a.getMonth()].slice(0, 4) + '.' : `${MOIS[a.getMonth()].slice(0, 3)}.–${MOIS[b.getMonth()].slice(0, 3)}.` }
   }
   return (
-    <div className="ecran">
+    <div className="ecran ecran-etroit">
       <EnTete titre="Calendrier de l’institut" retour={retour} />
       <p className="discret" style={{ margin: '6px 0 0', fontSize: 13.5 }}>{intro}</p>
       {mois.map((m) => {
@@ -412,7 +412,7 @@ export function PageNotifications() {
     ['institut', 'Annonces de l’institut', 'Vacances, séminaires et événements'],
   ]
   return (
-    <div className="ecran">
+    <div className="ecran ecran-etroit">
       <EnTete titre="Notifications" />
       <ul style={{ listStyle: 'none', margin: '18px 0 0', padding: 0 }}>
         {lignes.map(([k, l, d]) => (
@@ -437,7 +437,7 @@ export function PageMotDePasse({ retour = '/eleve/profil' }: { retour?: string }
     setMsg({ ok: true, texte: 'Démonstration : le mot de passe sera réellement modifié lorsque les comptes seront en service.' })
   }
   return (
-    <div className="ecran">
+    <div className="ecran ecran-etroit">
       <EnTete titre="Mot de passe" retour={retour} />
       <form onSubmit={(e) => { e.preventDefault(); valider() }} style={{ marginTop: 20, display: 'flex', flexDirection: 'column', gap: 14 }}>
         <label className="champ">Mot de passe actuel<input type="password" autoComplete="current-password" value={a} onChange={(e) => setA(e.target.value)} /></label>

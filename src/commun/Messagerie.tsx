@@ -3,6 +3,7 @@ import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { Retour } from './Icones'
 import AvatarFemme from './AvatarFemme'
 import { useAnnuaireReel, useMessagerie } from './messagerieStore'
+import { useBureau } from './navigation'
 import { MODE_REEL } from '../auth/local'
 import type { Conversation as Conv, PieceMessage } from '../donnees/messagerie'
 import { AffichagePiece, LIMITE_PIECE, duree, useEnregistreur } from './PiecesMessage'
@@ -35,6 +36,7 @@ export function ListeMessagerie({ espace, conversations: base, onglets, base: ch
   const annuaire = MODE_REEL ? (annuaireDemo ? reel : undefined) : annuaireDemo
   const [params, setParams] = useSearchParams()
   const naviguer = useNavigate()
+  const { id: idActif } = useParams()
   const { conversations, contacts, discussionAvec } = useMessagerie(espace, base, contactsDeDepart)
   const [recherche, setRecherche] = useState<string | null>(null)
   const actif = params.get('onglet') ?? onglets?.[0]?.cle
@@ -119,7 +121,7 @@ export function ListeMessagerie({ espace, conversations: base, onglets, base: ch
         <ul style={{ listStyle: 'none', margin: '4px 0 0', padding: 0 }}>
           {liste.map((c) => (
             <li key={c.id} style={{ borderBottom: '1px solid var(--sable)' }}>
-              <Link to={`${chemin}/${c.id}`} style={{ display: 'flex', alignItems: 'center', gap: 14, padding: '16px 0', textDecoration: 'none', color: 'var(--encre)' }}>
+              <Link to={`${chemin}/${c.id}`} className={'msg-ligne' + (idActif === c.id ? ' actif' : '')} aria-current={idActif === c.id ? 'page' : undefined} style={{ display: 'flex', alignItems: 'center', gap: 14, padding: '16px 0', textDecoration: 'none', color: 'var(--encre)' }}>
                 <Pastille initiales={c.initiales} />
                 <span style={{ flex: 1, minWidth: 0 }}>
                   <span style={{ display: 'block', fontSize: 16, fontWeight: 700 }}>{c.nom}</span>
@@ -324,6 +326,23 @@ export function Conversation({ espace, conversations: base, base: chemin, contac
           )}
         </div>
       )}
+    </div>
+  )
+}
+
+/** Messagerie de l'élève et de l'enseignante : une page à la fois sur téléphone et tablette en portrait,
+    deux volets (liste et conversation) sur ordinateur. */
+export function MessagerieEspace(p: Props) {
+  const { id } = useParams()
+  const bureau = useBureau()
+  if (!bureau) return id ? <Conversation key={id} espace={p.espace} conversations={p.conversations} base={p.base} contactsDeDepart={p.contactsDeDepart} /> : <ListeMessagerie {...p} />
+  return (
+    <div className="msg-double">
+      <div className="msg-liste"><ListeMessagerie {...p} /></div>
+      <div className="msg-conv">
+        {id ? <Conversation key={id} espace={p.espace} conversations={p.conversations} base={p.base} contactsDeDepart={p.contactsDeDepart} />
+          : <div className="msg-vide"><p style={{ margin: 0, fontFamily: 'var(--titre)', fontStyle: 'italic', fontSize: 22, color: 'var(--discret)' }}>Choisissez une conversation</p><p className="discret" style={{ margin: '6px 0 0', fontSize: 13 }}>ou démarrez-en une depuis vos contacts.</p></div>}
+      </div>
     </div>
   )
 }

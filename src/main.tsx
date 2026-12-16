@@ -1,6 +1,6 @@
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
-import { BrowserRouter, Navigate, Outlet, Route, Routes } from 'react-router-dom'
+import { BrowserRouter, Navigate, Outlet, Route, Routes, useLocation } from 'react-router-dom'
 import { registerSW } from 'virtual:pwa-register'
 import './styles.css'
 import { ecouterInstallation } from './commun/Installer'
@@ -44,7 +44,9 @@ import SondagesAdmin, { SondageAdmin } from './admin/Sondages'
 import { GuideEleve, GuideEnseignante, PageSignaler } from './profil/Guides'
 import { ModifierProfilEnseignante, PageCalendrierEnseignante, PageContratEnseignante, PageMotDePasseEnseignante, PageNotificationsEnseignante, PageReglementEnseignante, ProfilEnseignantePage } from './profil/ProfilEnseignante'
 import { LecteurRessource, Ressources } from './ressources/Bibliotheque'
-import { Contacts, Conversation, ListeMessagerie } from './commun/Messagerie'
+import { Contacts, Conversation, MessagerieEspace } from './commun/Messagerie'
+import { useBureau } from './commun/navigation'
+import CadreAdmin from './admin/ui'
 import { annuaireEleve, annuaireEquipe, contactsDeDepart, contactsDeDepartEleve } from './donnees/annuaire'
 import { conversationsEleve, conversationsEnseignante } from './donnees/messagerie'
 import Aujourdhui from './enseignante/Aujourdhui'
@@ -75,12 +77,16 @@ registerSW({
 
 const Demo = () => (MODE_REEL ? null : <span className="demo">Démo</span>)
 
+/** Pages plein écran sur téléphone (sans barre du bas) : suivi du jour, conversation, assistant de programme. */
+const PLEIN_ECRAN = /^\/(eleve|enseignante)\/(suivi|messages\/.+|coran\/programme\/assistant)$/
+
 function EspaceEleve() {
+  const plein = PLEIN_ECRAN.test(useLocation().pathname)
   return (
     <>
       <Demo />
-      <Outlet />
-      <Barre label="Navigation principale" onglets={[
+      <div className={'espace-contenu' + (plein ? ' plein-ecran' : '')}><Outlet /></div>
+      <Barre label="Navigation principale" espace="Espace élève" masquerSurMobile={plein} onglets={[
         { vers: '/eleve', libelle: 'Accueil', icone: <Maison />, fin: true },
         { vers: '/eleve/coran', libelle: 'Mon Coran', icone: <Livre /> },
         { vers: '/eleve/ressources', libelle: 'Ressources', icone: <Etagere /> },
@@ -92,11 +98,12 @@ function EspaceEleve() {
 }
 
 function EspaceEnseignante() {
+  const plein = PLEIN_ECRAN.test(useLocation().pathname)
   return (
     <>
       <Demo />
-      <Outlet />
-      <Barre label="Navigation enseignante" onglets={[
+      <div className={'espace-contenu' + (plein ? ' plein-ecran' : '')}><Outlet /></div>
+      <Barre label="Navigation enseignante" espace="Espace enseignante" masquerSurMobile={plein} onglets={[
         { vers: '/enseignante', libelle: 'Aujourd’hui', icone: <Soleil />, fin: true },
         { vers: '/enseignante/eleves', libelle: 'Élèves', icone: <Groupe /> },
         { vers: '/enseignante/planning', libelle: 'Planning', icone: <Calendrier /> },
@@ -105,6 +112,13 @@ function EspaceEnseignante() {
       ]} />
     </>
   )
+}
+
+/** Conversation de l'administration : dans le cadre de l'administration sur ordinateur, plein écran sur téléphone. */
+function ConversationAdmin() {
+  const bureau = useBureau()
+  const c = <Conversation espace="admin" conversations={conversationsAdmin} base="/admin/messages" />
+  return bureau ? <CadreAdmin actif="messages"><div className="msg-admin">{c}</div></CadreAdmin> : c
 }
 
 const Bientot = ({ phase }: { phase: number }) => (
@@ -142,7 +156,10 @@ createRoot(document.getElementById('root')!).render(
           <Route path="ressources/:id" element={<LecteurRessource />} />
           <Route path="formations" element={<ListeFormations role="eleve" />} />
           <Route path="formations/:id" element={<PageFormation role="eleve" />} />
-          <Route path="messages" element={<ListeMessagerie espace="eleve" conversations={conversationsEleve} base="/eleve/messages" annuaire={annuaireEleve} contactsDeDepart={contactsDeDepartEleve} lienContacts="/eleve/contacts" />} />
+          <Route path="messages" element={<MessagerieEspace espace="eleve" conversations={conversationsEleve} base="/eleve/messages" annuaire={annuaireEleve} contactsDeDepart={contactsDeDepartEleve} lienContacts="/eleve/contacts" />} />
+          <Route path="messages/:id" element={<MessagerieEspace espace="eleve" conversations={conversationsEleve} base="/eleve/messages" annuaire={annuaireEleve} contactsDeDepart={contactsDeDepartEleve} lienContacts="/eleve/contacts" />} />
+          <Route path="suivi" element={<Suivi />} />
+          <Route path="coran/programme/assistant" element={<Assistant />} />
           <Route path="contacts" element={<Contacts espace="eleve" conversations={conversationsEleve} annuaire={annuaireEleve} contactsDeDepart={contactsDeDepartEleve} base="/eleve/messages" />} />
           <Route path="profil" element={<Profil />} />
           <Route path="profil/modifier" element={<ModifierProfil />} />
@@ -155,10 +172,6 @@ createRoot(document.getElementById('root')!).render(
           <Route path="profil/guide" element={<GuideEleve />} />
           <Route path="notifications" element={<Notifications espace="eleve" categories={categoriesEleve} initiales={notifsEleve} retour="/eleve" />} />
         </Route>
-        <Route path="/eleve/suivi" element={<><Demo /><Suivi /></>} />
-        <Route path="/eleve/coran/programme/assistant" element={<Assistant />} />
-        <Route path="/eleve/messages/:id" element={<Conversation espace="eleve" conversations={conversationsEleve} contactsDeDepart={contactsDeDepartEleve} base="/eleve/messages" />} />
-        <Route path="/enseignante/messages/:id" element={<Conversation espace="enseignante" conversations={conversationsEnseignante} contactsDeDepart={contactsDeDepart} base="/enseignante/messages" />} />
         <Route path="/enseignante" element={<EspaceEnseignante />}>
           <Route index element={<Aujourdhui />} />
           <Route path="eleves" element={<ListeEleves />} />
@@ -182,7 +195,8 @@ createRoot(document.getElementById('root')!).render(
           <Route path="planning" element={<PlanningEnseignante />} />
           <Route path="formations" element={<ListeFormations role="enseignante" />} />
           <Route path="formations/:id" element={<PageFormation role="enseignante" />} />
-          <Route path="messages" element={<ListeMessagerie espace="enseignante" conversations={conversationsEnseignante} onglets={[{ cle: 'enseignantes', nom: 'Enseignantes' }, { cle: 'eleves', nom: 'Élèves' }]} base="/enseignante/messages" annuaire={annuaireEquipe} contactsDeDepart={contactsDeDepart} lienContacts="/enseignante/contacts" />} />
+          <Route path="messages" element={<MessagerieEspace espace="enseignante" conversations={conversationsEnseignante} onglets={[{ cle: 'enseignantes', nom: 'Enseignantes' }, { cle: 'eleves', nom: 'Élèves' }]} base="/enseignante/messages" annuaire={annuaireEquipe} contactsDeDepart={contactsDeDepart} lienContacts="/enseignante/contacts" />} />
+          <Route path="messages/:id" element={<MessagerieEspace espace="enseignante" conversations={conversationsEnseignante} onglets={[{ cle: 'enseignantes', nom: 'Enseignantes' }, { cle: 'eleves', nom: 'Élèves' }]} base="/enseignante/messages" annuaire={annuaireEquipe} contactsDeDepart={contactsDeDepart} lienContacts="/enseignante/contacts" />} />
           <Route path="contacts" element={<Contacts espace="enseignante" conversations={conversationsEnseignante} annuaire={annuaireEquipe} contactsDeDepart={contactsDeDepart} base="/enseignante/messages" />} />
           <Route path="notifications" element={<Notifications espace="enseignante" categories={categoriesEnseignante} initiales={notifsEnseignante} retour="/enseignante" />} />
         </Route>
@@ -198,7 +212,7 @@ createRoot(document.getElementById('root')!).render(
         <Route path="/admin/contacts" element={<ContactsAdmin />} />
         <Route path="/admin/messages" element={<MessagesAdmin />} />
         <Route path="/admin/messages/nouveau" element={<NouveauMessage />} />
-        <Route path="/admin/messages/:id" element={<Conversation espace="admin" conversations={conversationsAdmin} base="/admin/messages" />} />
+        <Route path="/admin/messages/:id" element={<ConversationAdmin />} />
         <Route path="/admin/emails" element={<EmailsAdmin />} />
         <Route path="/admin/emails/nouveau" element={<EditeurEmail />} />
         <Route path="/admin/emails/:id" element={<EditeurEmail />} />

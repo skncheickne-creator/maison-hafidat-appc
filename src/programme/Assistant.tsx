@@ -348,7 +348,7 @@ export default function Assistant() {
   const pFictif = { ...programmeActuel(), categories }
 
   return (
-    <div style={{ maxWidth: 560, margin: '0 auto', height: '100dvh', display: 'flex', flexDirection: 'column', background: 'var(--beige)' }}>
+    <div className="assistant-racine" style={{ maxWidth: 560, margin: '0 auto', height: '100dvh', display: 'flex', flexDirection: 'column', background: 'var(--beige)' }}>
       <header style={{ padding: 'calc(env(safe-area-inset-top) + 12px) 18px 12px', borderBottom: '1px solid var(--sable)', background: 'var(--beige)' }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
           <Link to="/eleve/coran" aria-label="Retour" style={{ width: 44, height: 44, display: 'flex', alignItems: 'center', justifyContent: 'center', marginLeft: -10, color: 'var(--encre)' }}><Retour /></Link>

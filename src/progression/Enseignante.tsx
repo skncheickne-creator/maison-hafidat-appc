@@ -27,7 +27,7 @@ export function ListeEleves() {
       <h1 className="titre-page">Mes élèves</h1>
       <p className="discret" style={{ margin: '6px 0 0', fontSize: 13 }}>Pour chaque élève : sa progression, ses suivis quotidiens et ses fiches de suivi.</p>
       {eleves.length === 0 && <p style={{ marginTop: 22, fontFamily: 'var(--titre)', fontStyle: 'italic', fontSize: 19 }}>Aucune élève ne vous est encore attribuée. L’administration vous les attribue depuis leur dossier.</p>}
-      <ul className="liste" style={{ marginTop: 18 }}>
+      <ul className="liste liste-eleves" style={{ marginTop: 18 }}>
         {eleves.map((e) => (
           <li key={e.id} style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
             <Link to={`/enseignante/eleves/${e.id}`} style={{ ...lien, flex: 1, minWidth: 180 }}>

@@ -138,7 +138,7 @@ export default function Suivi() {
           <h2 className="titre-section" style={{ margin: 0 }}>Jour de repos</h2>
           <p style={{ margin: '8px 0 0', fontSize: 14.5, lineHeight: 1.55 }}>Aujourd’hui est un jour de repos dans ton programme : aucun suivi n’est attendu. Repose-toi bien, in shaa Allah.{reprise ? ` Reprise ${dateLongue(reprise).toLowerCase()}.` : ''}</p>
         </section>
-      ) : <>
+      ) : <div className="suivi-grille">
       <div style={{ marginTop: 20, display: 'flex', flexDirection: 'column', gap: 18 }}>
         {duJour.length > 0
           ? duJour.map((t) => { const c = categorieDe(t.cat, progJour); return ligneTache(t.id, t.cat, c.nom, c.couleur, [t.titre, t.detail].filter(Boolean).join(' · ')) })
@@ -148,6 +148,7 @@ export default function Suivi() {
           </>}
       </div>
 
+      <div className="suivi-cote">
       <label className="champ" style={{ marginTop: 20 }}>
         <span className="etiquette" style={{ margin: 0 }}>Mon commentaire</span>
         <textarea rows={4} value={s.commentaire} placeholder="Comment s’est passé ton travail ? Tes difficultés, ton ressenti…"
@@ -161,7 +162,8 @@ export default function Suivi() {
         </button>
         <p className="discret" style={{ margin: '10px 0 0', textAlign: 'center', fontSize: 12 }}>Tu peux revenir le modifier jusqu’à demain midi.</p>
       </div>
-      </>}
+      </div>
+      </div>}
 
       {retour && (
         <section style={{ marginTop: 22, padding: '14px 16px', borderLeft: '3px solid var(--bordeaux)', background: 'rgba(255,255,255,.35)', borderRadius: 8 }}>

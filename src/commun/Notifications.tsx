@@ -119,7 +119,7 @@ export default function Notifications({ espace, categories, initiales, retour }:
   const lues = notifs.filter((x) => x.lue)
 
   return (
-    <div className="ecran">
+    <div className="ecran ecran-etroit">
       <header style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
         <Link to={retour} aria-label="Retour" style={{ width: 44, height: 44, display: 'flex', alignItems: 'center', justifyContent: 'center', marginLeft: -12, color: 'var(--encre)' }}><Retour /></Link>
         <h1 className="titre-page" style={{ flex: 1, fontSize: 30 }}>Notifications</h1>
