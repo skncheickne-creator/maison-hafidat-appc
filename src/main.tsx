@@ -63,6 +63,7 @@ import Notifications from './commun/Notifications'
 import { categoriesEleve, categoriesEnseignante, notifsEleve, notifsEnseignante } from './donnees/notifications'
 import { installerRetourIntelligent, MemoireDefilement } from './commun/navigation'
 import EvaluationsAdmin, { EvaluationAdmin } from './admin/Evaluations'
+import DiagnosticAdmin from './admin/Diagnostic'
 import { EvaluationEleveInstitut } from './evaluations/Eleve'
 import { DetailDevoirEnseignante, DevoirEleve, DevoirsEnseignante, FormulaireDevoir, MesDevoirsPage } from './devoirs/Pages'
 
@@ -240,6 +241,7 @@ createRoot(document.getElementById('root')!).render(
         <Route path="/admin/remunerations" element={<RemunerationsAdmin />} />
         <Route path="/admin/reglements" element={<ReglementsAdmin />} />
         <Route path="/admin/evaluations" element={<EvaluationsAdmin />} />
+        <Route path="/admin/diagnostic" element={<DiagnosticAdmin />} />
         <Route path="/admin/evaluations/:id" element={<EvaluationAdmin />} />
         <Route path="/admin/remunerations/:id" element={<ReleveAdmin />} />
         <Route path="/admin/formations/:id" element={<FormationAdmin />} />

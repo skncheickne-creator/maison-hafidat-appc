@@ -2,7 +2,7 @@
 // plusieurs élèves, sessions de rattrapage, saisie des résultats par tentative, résultat retenu, import CSV / Excel
 // avec vérification des correspondances, publication individuelle ou collective.
 
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { useProfils } from '../profil/store'
 import { envoyerNotif } from '../notifs/store'
@@ -79,6 +79,8 @@ export function EvaluationAdmin() {
   const d = useEvaluations()
   const existant = id && id !== 'nouvelle' ? d.epreuves[id] : undefined
   const [onglet, setOnglet] = useState<'resultats' | 'modifier' | 'import'>(existant ? 'resultats' : 'modifier')
+  // Après la création, la même page s'affiche pour la nouvelle évaluation : on montre ses résultats.
+  useEffect(() => { setOnglet(id && id !== 'nouvelle' ? 'resultats' : 'modifier') }, [id])
   if (id && id !== 'nouvelle' && !existant) return <CadreAdmin actif="evaluations"><EnTeteAdmin titre="Évaluation introuvable" surtitre="Évaluations" retour="/admin/evaluations" /></CadreAdmin>
   return (
     <CadreAdmin actif="evaluations">

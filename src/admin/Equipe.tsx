@@ -86,6 +86,7 @@ export function ParametresAdmin() {
     ['Formules et tarifs', 'Séances, tarifs par périodicité, frais d’inscription et modalités', '/admin/abonnements?onglet=formules', IA.abonnements, peut('paiements', d)],
     ['Import depuis Notion', 'Reprendre les fiches de suivi, les révisions et les programmes', '/admin/import', IA.documents, peut('fondatrice', d)],
     ['Comptes et autorisations', 'Comptes administratifs et droits d’accès', '/admin/comptes', IA.comptes, peut('fondatrice', d)],
+    ['Diagnostic de l’installation', 'Ce qui est réellement installé : scripts, fonction serveur, e-mails, notifications', '/admin/diagnostic', IA.reglages, peut('fondatrice', d)],
   ]
   return (
     <CadreAdmin actif="parametres">
@@ -103,11 +104,9 @@ export function ParametresAdmin() {
       </ul>
       <Section titre="Services">
         <dl className="a-dl" style={{ maxWidth: 760 }}>
-          <dt>Comptes et connexion</dt><dd><Statut fond="#EEE3EA" encre="#6B3F5C">Serveur à configurer</Statut></dd>
-          <dt>Envoi d’e-mails</dt><dd><Statut fond="#E3E6EA" encre="#3F5A6B">Service à connecter</Statut></dd>
           <dt>Stockage des documents</dt><dd>{MODE_REEL ? <Statut fond="#E1E7D3" encre="#3F4A26">Stockage privé (Supabase)</Statut> : <Statut fond="#EEE3EA" encre="#6B3F5C">Sur cet appareil (démonstration)</Statut>}</dd>
         </dl>
-        <p className="discret" style={{ fontSize: 12.5, margin: '8px 0 0', maxWidth: 760 }}>Aucun service payant n’est souscrit. La mise en service se fera avec l’accord de la fondatrice.</p>
+        <p className="discret" style={{ fontSize: 12.5, margin: '8px 0 0', maxWidth: 760 }}>L’état des comptes, des e-mails et des notifications est vérifié en direct dans le diagnostic. Aucun service payant n’est souscrit.</p>
       </Section>
     </CadreAdmin>
   )

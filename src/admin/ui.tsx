@@ -86,6 +86,7 @@ export const RUBRIQUES: Rubrique[] = [
 
   // Accessibles depuis « Paramètres »
   { cle: 'formules', nom: 'Formules et tarifs', lien: '/admin/abonnements?onglet=formules', icone: IA.abonnements, groupe: 'Administration', permission: 'paiements', etat: 'demo', detail: 'Séances, tarifs et modalités de chaque formule', cache: true, parent: 'parametres' },
+  { cle: 'diagnostic', nom: 'Diagnostic de l’installation', lien: '/admin/diagnostic', icone: IA.reglages, groupe: 'Administration', permission: 'fondatrice', etat: 'serveur', detail: 'Scripts, fonction serveur, e-mails, notifications', cache: true, parent: 'parametres' },
   { cle: 'import', nom: 'Import depuis Notion', lien: '/admin/import', icone: IA.documents, groupe: 'Administration', permission: 'fondatrice', etat: 'partiel', detail: 'Reprendre les fiches et les suivis existants', cache: true, parent: 'parametres' },
 ]
 const GROUPES = [...new Set(RUBRIQUES.map((r) => r.groupe))]

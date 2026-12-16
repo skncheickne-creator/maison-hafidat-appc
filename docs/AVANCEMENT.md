@@ -12,11 +12,16 @@ Légende : [x] fait et testé · [~] en cours · [ ] à faire
 - [x] 7. Assistant de rédaction gratuit (ChatGPT Plus : demande préparée à copier ou ouverte dans ChatGPT)
 - [x] 8. Mon Coran : saisie en langage naturel (règles + données coraniques), confirmation, saisie manuelle conservée
 - [x] 9. Couvertures : générateur gratuit, modèles, aperçu, import, remplacement
-- [ ] 11. Page « Diagnostic » de l'administration (scripts, fonction, stockage, notifications, Brevo)
-- [ ] 1, 10, 12. Synchronisation, vérification des 26 points, audit de bout en bout
+- [x] 11. Page « Diagnostic » de l'administration (scripts, fonction, stockage, notifications, Brevo)
+- [x] 1, 10, 12. Synchronisation, vérification des 26 points, audit de bout en bout
 - [ ] 11. Guide des interventions techniques restantes
 - [ ] 13. Bilan final
 
 ## Interventions manuelles connues (Supabase)
 - Script 9 (fichiers et messagerie) puis script 10 (évolutions) : à vérifier avec la page Diagnostic
 - Fonction « automatisations » : redéployer avec la dernière version
+
+## Constat important (16 décembre)
+Le script 10 contenait une règle d'accès que PostgreSQL refuse (« infinite recursion detected in policy ») :
+une fois exécuté, plus aucune nouvelle ligne ne peut être créée depuis l'application (seules les modifications passent).
+Le script 11 corrige cette règle. Vérifié sur une base PostgreSQL 16 locale avec des comptes fictifs (scripts 1 à 11).

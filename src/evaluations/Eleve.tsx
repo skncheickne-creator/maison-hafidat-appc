@@ -28,7 +28,7 @@ export function EvaluationsInstitut() {
   const { liste, res } = useMesEvaluations()
   if (!liste.length) return null
   const avenir = liste.map((e) => ({ e, s: sessionEnCours(e, res(e)) })).filter((x) => x.s).sort((a, b) => a.s!.date.localeCompare(b.s!.date))
-  const resultats = liste.filter((e) => res(e)?.tentatives.some((t) => t.publieLe))
+  const resultats = liste.filter((e) => res(e)?.tentatives.some((t) => t.publieLe || t.statut === 'en-correction'))
   return (
     <>
       {avenir.length > 0 && (
@@ -51,10 +51,10 @@ export function EvaluationsInstitut() {
       )}
       {resultats.length > 0 && (
         <section aria-label="Résultats de l’institut" style={{ marginTop: 16 }}>
-          <h2 className="titre-rubrique" style={{ fontSize: 20 }}>Résultats publiés</h2>
+          <h2 className="titre-rubrique" style={{ fontSize: 20 }}>Mes résultats</h2>
           <ul style={{ listStyle: 'none', margin: '6px 0 0', padding: 0 }}>
             {resultats.map((e) => {
-              const t = tentativeRetenue(res(e)!, true)
+              const t = tentativeRetenue(res(e)!, true) ?? res(e)!.tentatives.find((x) => x.statut === 'en-correction')
               return (
                 <li key={e.id} style={{ borderBottom: '1px solid var(--sable)' }}>
                   <Link to={`/eleve/evaluations/${e.id}`} style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '14px 0', color: 'var(--encre)', textDecoration: 'none' }}>
