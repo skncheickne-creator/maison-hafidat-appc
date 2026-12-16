@@ -6,17 +6,19 @@ import { useSyncExternalStore } from 'react'
 import { cleLocale, demoOu } from '../auth/local'
 
 export type CleAvatar = 'sable' | 'terre' | 'bordeaux' | 'olive'
-export type Champ = 'ville' | 'fuseau' | 'disponibilites' | 'presentation'
+export type Champ = 'ville' | 'fuseau' | 'disponibilites' | 'presentation' | 'objectifs'
 /** Qui peut voir une information : personne d'autre, le binôme, l'enseignante, ou les deux. */
 export type Visibilite = 'prive' | 'binome' | 'enseignante' | 'tous'
 export const VISIBILITES: Record<Visibilite, string> = { prive: 'Privée', binome: 'Mon binôme', enseignante: 'Mon enseignante', tous: 'Binôme et enseignante' }
-export const PRIVE: Record<Champ, Visibilite> = { presentation: 'prive', ville: 'prive', fuseau: 'prive', disponibilites: 'prive' }
+export const PRIVE: Record<Champ, Visibilite> = { presentation: 'prive', ville: 'prive', fuseau: 'prive', disponibilites: 'prive', objectifs: 'prive' }
 export interface ProfilEleve {
   id: string; prenom: string; nom: string; enseignante: string; avatar: CleAvatar; photo?: string
   /** Dossier de l'enseignante attribuée (renseigné par le serveur). */
   enseignanteId?: string
   ville: string; fuseau: string; disponibilites: string; presentation: string
-  visibilite: Record<Champ, Visibilite>
+  /** Objectifs de mémorisation, partagés si l'élève le souhaite. */
+  objectifs?: string
+  visibilite: Partial<Record<Champ, Visibilite>>
   binome: string | null
 }
 export type Formule = 'Bidaya' | 'Thabat' | 'Itqan'
@@ -89,9 +91,31 @@ export const majAbonnement = (id: string, a: Abonnement) => { const d = lire(); 
 export const majNotifications = (n: Record<string, boolean>) => { const d = lire(); ecrire({ ...d, notifications: n }) }
 
 const visiblesPar = (p: ProfilEleve, qui: 'binome' | 'enseignante') =>
-  Object.fromEntries((['ville', 'fuseau', 'disponibilites', 'presentation'] as Champ[]).filter((c) => (p.visibilite[c] === qui || p.visibilite[c] === 'tous') && p[c]).map((c) => [c, p[c]])) as Partial<Record<Champ, string>>
-/** Ce qu'une élève voit de son binôme : uniquement les champs ouverts au binôme. La photo reste privée. */
+  Object.fromEntries((['ville', 'fuseau', 'disponibilites', 'presentation', 'objectifs'] as Champ[]).filter((c) => (p.visibilite?.[c] === qui || p.visibilite?.[c] === 'tous') && p[c]).map((c) => [c, p[c]])) as Partial<Record<Champ, string>>
+/** Ce qu'une élève voit de son binôme : uniquement les champs ouverts au binôme. La photo et le nom restent privés. */
 export const vueBinome = (p: ProfilEleve) => ({ id: p.id, prenom: p.prenom, avatar: p.avatar, ...visiblesPar(p, 'binome') })
+export type CarteBinome = ReturnType<typeof vueBinome>
+
+/* Cartes de binôme : en service réel, chaque élève publie la carte « ce que mon binôme peut voir » (jamais son profil
+   complet) ; son binôme ne lit que cette carte. */
+const CLE_CARTES = 'mh-cartes-binome'
+const abonnesCartes = new Set<() => void>()
+let cartes: Record<string, CarteBinome> | null = null
+export const lireCartes = (): Record<string, CarteBinome> => {
+  if (cartes) return cartes
+  try { cartes = JSON.parse(localStorage.getItem(cleLocale(CLE_CARTES)) ?? '{}') } catch { cartes = {} }
+  return cartes!
+}
+export const injecterCartes = (c: Record<string, CarteBinome>) => {
+  cartes = c
+  try { localStorage.setItem(cleLocale(CLE_CARTES), JSON.stringify(c)) } catch { /* stockage indisponible */ }
+  abonnesCartes.forEach((f) => f())
+}
+export const ecouterCartes = (f: () => void) => { abonnesCartes.add(f); abonnes.add(f); return () => { abonnesCartes.delete(f); abonnes.delete(f) } }
+export const useCartes = () => useSyncExternalStore((f) => { abonnesCartes.add(f); return () => abonnesCartes.delete(f) }, lireCartes, lireCartes)
+/** Ce que l'élève voit de son binôme, que son profil soit sur l'appareil (démonstration) ou seulement sa carte (service réel). */
+export const carteDe = (id: string | null | undefined, eleves: Record<string, ProfilEleve>, c: Record<string, CarteBinome>): CarteBinome | null =>
+  !id ? null : eleves[id] ? vueBinome(eleves[id]) : c[id] ?? null
 /** Ce que l'enseignante voit de « À propos de moi ». */
 export const vueEnseignante = (p: ProfilEleve) => ({ id: p.id, prenom: p.prenom, avatar: p.avatar, ...visiblesPar(p, 'enseignante') })
 

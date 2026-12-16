@@ -136,7 +136,16 @@ export function FormulaireFiche() {
           {points.map((p) => (
             <li key={p.id} style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '10px 0', borderBottom: '1px solid var(--sable)' }}>
               <span aria-hidden="true" style={{ width: 2, alignSelf: 'stretch', background: CATS_TRAVAIL[p.cat].couleur }} />
-              <span style={{ flex: 1, fontSize: 14.5, color: p.acquisLe ? 'var(--discret)' : 'var(--encre)', textDecoration: p.acquisLe ? 'line-through' : 'none' }}>{p.texte}</span>
+              {p.acquisLe ? (
+                <span style={{ flex: 1, fontSize: 14.5, color: 'var(--discret)', textDecoration: 'line-through' }}>{p.texte}</span>
+              ) : (
+                <input aria-label="Point à retravailler" value={p.texte} title="Toucher pour modifier"
+                  onChange={(e) => setPoints(points.map((x) => (x.id === p.id ? { ...x, texte: e.target.value } : x)))}
+                  onBlur={() => setPoints(points.map((x) => (x.id === p.id && !x.texte.trim() ? (pointsActuels.find((o) => o.id === x.id) ?? x) : x)))}
+                  style={{ flex: 1, minWidth: 0, fontSize: 14.5, font: '14.5px var(--texte)', color: 'var(--encre)', border: 0, borderBottom: '1px dashed transparent', background: 'transparent', padding: '4px 0', outline: 'none' }}
+                  onFocus={(e) => { e.currentTarget.style.borderBottomColor = 'var(--sable-fonce)' }}
+                  onBlurCapture={(e) => { e.currentTarget.style.borderBottomColor = 'transparent' }} />
+              )}
               <button type="button" aria-pressed={!!p.acquisLe} onClick={() => setPoints(points.map((x) => (x.id === p.id ? { ...x, acquisLe: x.acquisLe ? undefined : f.date } : x)))}
                 style={{ height: 32, padding: '0 10px', borderRadius: 6, border: '1px solid var(--sable-fonce)', background: p.acquisLe ? '#E9EDDF' : 'transparent', color: p.acquisLe ? '#3F4A26' : 'var(--encre-douce)', fontSize: 12.5 }}>
                 {p.acquisLe ? `Acquis ${dateCourte(p.acquisLe)}` : 'Marquer acquis'}

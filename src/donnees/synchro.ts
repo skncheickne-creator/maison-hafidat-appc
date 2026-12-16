@@ -10,7 +10,7 @@
 import { supabase } from '../auth/client'
 import { lireSession, marquerDonneesPretes, type Role } from '../auth/session'
 import { ecouterAdmin, injecterAdmin, lireAdmin } from '../admin/store'
-import { ecouterProfils, injecterProfils, lireProfils, type ProfilEleve } from '../profil/store'
+import { ecouterCartes, ecouterProfils, injecterCartes, injecterProfils, lireCartes, lireProfils, vueBinome, type CarteBinome, type ProfilEleve } from '../profil/store'
 import { ecouterEquipe, injecterEquipe, lireEquipe } from '../profil/equipe'
 import { ecouterProgrammes, injecterProgrammes, lireProgrammes, type ProgrammeEleve } from '../programme/store'
 import { ecouterProgressions, injecterProgressions, lireProgressions, type Progression } from '../progression/store'
@@ -31,6 +31,7 @@ interface Liaison {
   roles: Role[]                                          // qui charge cette collection
   ecrit: (role: Role, cle: string, moi: string, eleve: string | null) => boolean // qui peut l'envoyer (l'administration : tout)
   cree?: boolean                                         // une élève ou une enseignante peut créer et supprimer des lignes
+  publierAbsentes?: boolean                              // lignes calculées sur l'appareil et absentes du serveur : envoyées au chargement
   graine?: boolean                                       // réglages : si le serveur est vide, on garde ceux de l'application et on les envoie
   extraire: () => Record<string, Portee>
   injecter: (lignes: Ligne[]) => void
@@ -39,7 +40,7 @@ interface Liaison {
 
 // Valeurs par défaut d'un profil d'élève (fiche importée ou incomplète).
 const PROFIL_VIDE = { avatar: 'sable', ville: '', fuseau: '', disponibilites: '', presentation: '', binome: null,
-  visibilite: { presentation: 'prive', ville: 'prive', fuseau: 'prive', disponibilites: 'prive' } } as const
+  visibilite: { presentation: 'prive', ville: 'prive', fuseau: 'prive', disponibilites: 'prive', objectifs: 'prive' } } as const
 const enseignanteDe = (eleve: string) => lireAdmin().eleves[eleve]?.enseignante ?? null
 const sansCle = <T extends object, K extends keyof T>(o: T, k: K) => { const c = { ...o }; delete c[k]; return c }
 
@@ -235,6 +236,21 @@ LIAISONS.push({
   ecouter: ecouterAlternatifs,
 })
 
+/* ---------- Cartes de binôme ---------- */
+
+LIAISONS.push({
+  // L'élève publie seulement ce qu'elle a ouvert à son binôme ; le serveur ne la montre qu'à elle et à son binôme.
+  collection: 'carte_binome', roles: ['eleve'], cree: true, publierAbsentes: true,
+  ecrit: (role, cle, moi) => role === 'eleve' && cle === moi,
+  extraire: () => {
+    const moi = lireSession().compte?.dossier
+    const p = moi ? lireProfils().eleves[moi] : undefined
+    return Object.fromEntries(Object.entries({ ...lireCartes(), ...(p && moi ? { [moi]: vueBinome(p) } : {}) }).map(([k, c]) => [k, { eleve: k, enseignante: null, donnees: c }]))
+  },
+  injecter: (l) => injecterCartes(Object.fromEntries(l.map((x) => [x.cle, x.donnees as CarteBinome]))),
+  ecouter: ecouterCartes,
+})
+
 /* ---------- Sondages ---------- */
 
 LIAISONS.push(
@@ -296,7 +312,9 @@ async function charger() {
       continue
     }
     l.injecter(siennes)
-    instantanes.set(l.collection, instantane(l))
+    const inst = instantane(l)
+    if (l.publierAbsentes) Object.keys(inst).forEach((k) => { if (!siennes.some((x) => x.cle === k)) delete inst[k] })
+    instantanes.set(l.collection, inst)
   }
 }
 
@@ -369,4 +387,6 @@ export async function demarrerSynchro() {
   window.addEventListener('focus', () => { void rafraichir() })
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') void rafraichir() })
   marquerDonneesPretes()
+  // Élève : publie dès l'ouverture ce qui n'existe pas encore côté serveur (par exemple sa carte de binôme).
+  if (lireSession().compte?.role === 'eleve') planifier()
 }

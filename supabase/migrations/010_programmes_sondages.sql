@@ -1,4 +1,4 @@
--- Maison Hafidat · 010 · Programmes alternatifs privés et sondages
+-- Maison Hafidat · 010 · Programmes alternatifs privés, sondages et cartes de binôme
 -- À exécuter une fois dans Supabase › SQL Editor (après 007). Ne supprime aucune donnée.
 --
 -- programme_prive : les programmes alternatifs de l'élève (motif compris). Lus et écrits par elle seule :
@@ -6,8 +6,46 @@
 --                   de repos, sans motif, dans le programme habituel.
 -- sondage         : écrit par l'administration, lu par les élèves destinataires (jamais en brouillon).
 -- sondage_reponse : chaque élève écrit et lit sa propre réponse ; l'administration les lit toutes.
+-- carte_binome   : ce que l'élève a choisi de montrer à son binôme (présentation, objectifs, disponibilités…),
+--                   lu par elle et par son binôme uniquement ; jamais le nom, la photo ni le reste du profil.
 -- resultats_sondage(id) : pourcentages pour les destinataires quand l'administration les a rendus visibles,
 --                   sans aucun nom.
+
+-- Binôme de l'élève connectée (attribué par l'administration dans son profil).
+create or replace function public.mon_binome() returns text
+language sql stable security definer set search_path = '' as $$
+  select donnees->>'binome' from public.enregistrements
+  where collection = 'profil_eleve' and cle = public.mon_dossier() and public.mon_role() = 'eleve'
+$$;
+revoke execute on function public.mon_binome() from public, anon;
+grant execute on function public.mon_binome() to authenticated;
+
+-- Messagerie : une élève peut aussi écrire à son binôme (en plus de son enseignante et de l'administration).
+create or replace function public.peut_ecrire_message(d jsonb) returns boolean
+language plpgsql stable security definer set search_path = '' as $$
+declare moi text := public.ma_partie(); membres jsonb := d->'membres'; autre text;
+begin
+  if moi is null or d->>'de' is distinct from moi or jsonb_typeof(membres) <> 'array' or not (membres ? moi) then return false; end if;
+  if jsonb_array_length(membres) = 2 then
+    if d->>'conv' is distinct from (select string_agg(y, '|' order by y collate "C") from jsonb_array_elements_text(membres) y) then return false; end if;
+    select x into autre from jsonb_array_elements_text(membres) x where x <> moi limit 1;
+    if autre = 'direction' or moi = 'direction' then return true; end if;
+    if moi like 'eleve:%' then
+      return autre = 'enseignante:' || coalesce(public.mon_enseignante(), '') or autre = 'eleve:' || coalesce(public.mon_binome(), '');
+    end if;
+    if moi like 'enseignante:%' then
+      if autre like 'eleve:%' then return public.enseignante_de(substr(autre, 7)) = public.mon_dossier(); end if;
+      return autre like 'enseignante:%';
+    end if;
+    return false;
+  end if;
+  -- Groupe : ouvert par l'administration, avec exactement ces membres.
+  return d->>'conv' like 'groupe-%' and exists (
+    select 1 from public.enregistrements m
+    where m.collection = 'message' and m.donnees->>'conv' = d->>'conv' and m.donnees->>'de' = 'direction' and m.donnees->'membres' = membres);
+end $$;
+revoke execute on function public.peut_ecrire_message(jsonb) from public, anon;
+grant execute on function public.peut_ecrire_message(jsonb) to authenticated;
 
 -- Lecture (règle complète)
 drop policy if exists "lecture" on public.enregistrements;
@@ -31,6 +69,7 @@ create policy "lecture" on public.enregistrements for select to authenticated us
       and donnees->'destinataires' ? (select public.mon_dossier())
       and coalesce(donnees->>'brouillon', 'false') <> 'true')
   or (collection = 'sondage_reponse' and (select public.mon_role()) = 'eleve' and eleve = (select public.mon_dossier()))
+  or (collection = 'carte_binome' and (eleve = (select public.mon_dossier()) or cle = (select public.mon_binome())))
 );
 
 -- Création (règle complète)
@@ -43,7 +82,7 @@ create policy "creation" on public.enregistrements for insert to authenticated w
   or (collection = 'signalement' and enseignante = (select public.mon_dossier())
       and (eleve is null or public.enseignante_de(eleve) = (select public.mon_dossier())))
   or (collection = 'message' and public.peut_ecrire_message(donnees))
-  or (collection = 'programme_prive' and (select public.mon_role()) = 'eleve' and eleve = (select public.mon_dossier()) and cle = eleve)
+  or (collection in ('programme_prive', 'carte_binome') and (select public.mon_role()) = 'eleve' and eleve = (select public.mon_dossier()) and cle = eleve)
   or (collection = 'sondage_reponse' and (select public.mon_role()) = 'eleve' and eleve = (select public.mon_dossier())
       and donnees->>'eleve' = eleve and cle = (donnees->>'sondage') || ':' || eleve
       and exists (select 1 from public.enregistrements s where s.collection = 'sondage' and s.cle = donnees->>'sondage'
@@ -60,7 +99,7 @@ create policy "modification" on public.enregistrements for update to authenticat
     or (collection in ('programme', 'progression', 'suivi') and eleve = (select public.mon_dossier()))
     or (collection in ('programme', 'progression', 'suivi_commentaire', 'fiche', 'note_privee', 'point', 'evaluation')
         and public.enseignante_de(eleve) = (select public.mon_dossier()))
-    or (collection in ('programme_prive', 'sondage_reponse') and (select public.mon_role()) = 'eleve' and eleve = (select public.mon_dossier()))
+    or (collection in ('programme_prive', 'sondage_reponse', 'carte_binome') and (select public.mon_role()) = 'eleve' and eleve = (select public.mon_dossier()))
   )
   with check (
     ((select public.est_admin()) and collection not in ('message', 'programme_prive', 'sondage_reponse'))
@@ -69,7 +108,7 @@ create policy "modification" on public.enregistrements for update to authenticat
     or (collection in ('programme', 'progression', 'suivi') and eleve = (select public.mon_dossier()))
     or (collection in ('programme', 'progression', 'suivi_commentaire', 'fiche', 'note_privee', 'point', 'evaluation')
         and public.enseignante_de(eleve) = (select public.mon_dossier()))
-    or (collection in ('programme_prive', 'sondage_reponse') and (select public.mon_role()) = 'eleve' and eleve = (select public.mon_dossier()))
+    or (collection in ('programme_prive', 'sondage_reponse', 'carte_binome') and (select public.mon_role()) = 'eleve' and eleve = (select public.mon_dossier()))
   );
 
 -- L'administration lit les réponses aux sondages (lecture ci-dessus : elle exclut seulement message et programme_prive).

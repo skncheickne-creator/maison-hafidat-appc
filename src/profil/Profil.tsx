@@ -12,7 +12,7 @@ import { aujourdhuiIso, dateCourte, MOIS } from '../programme/moteur'
 import { enregistrerFichier, supprimerFichier, tailleLisible, useUrl } from '../ressources/fichiers'
 import { useCalendrierPour } from '../admin/store'
 import { documentsEleve, useEquipe } from './equipe'
-import { CALENDRIER, TYPES_EVENEMENT, majNotifications, majProfil, useProfils, vueBinome, VISIBILITES, type Champ, type CleAvatar, type ProfilEleve, type Visibilite } from './store'
+import { CALENDRIER, TYPES_EVENEMENT, majNotifications, carteDe, majProfil, useCartes, useProfils, VISIBILITES, type Champ, type CleAvatar, type ProfilEleve, type Visibilite } from './store'
 import { moiId } from '../auth/session'
 
 const LecteurPdf = lazy(() => import('../ressources/LecteurPdf'))
@@ -73,7 +73,8 @@ export function Profil() {
   const [params] = useSearchParams()
   const moi = eleves[moiDossier()]
   const ab = abonnements[moiDossier()]
-  const binome = params.get('binome') === 'aucun' || !moi.binome ? null : eleves[moi.binome]
+  const cartesBinome = useCartes()
+  const binome = params.get('binome') === 'aucun' ? null : carteDe(moi.binome, eleves, cartesBinome)
   const contacter = useContacter()
   const calendrier = useCalendrierPour('eleves')
   const { documents } = useEquipe()
@@ -198,7 +199,7 @@ export function ModifierProfil() {
   const importees = useRef<string[]>([])
   const fichier = useRef<HTMLInputElement>(null)
   useEffect(() => { if (params.get('section') === 'avatar') document.getElementById('avatar')?.scrollIntoView({ block: 'start' }) }, [params])
-  const champs: [Champ, string][] = [['presentation', 'Courte présentation'], ['ville', 'Lieu de résidence'], ['fuseau', 'Fuseau horaire'], ['disponibilites', 'Disponibilités']]
+  const champs: [Champ, string][] = [['presentation', 'Courte présentation'], ['objectifs', 'Mes objectifs'], ['ville', 'Lieu de résidence'], ['fuseau', 'Fuseau horaire'], ['disponibilites', 'Disponibilités']]
 
   const importer = async (f: File) => {
     if (!f.type.startsWith('image/')) return setErreur('Choisis une image.')
@@ -213,7 +214,7 @@ export function ModifierProfil() {
     const garder = p.photo
     // Fichiers qui ne servent plus : ancienne photo remplacée ou supprimée, essais non retenus.
     ;[moi.photo, ...importees.current].forEach((r) => { if (r && r !== garder) supprimerFichier(r) })
-    majProfil(moiDossier(), { avatar: p.avatar, photo: garder, ville: p.ville, fuseau: p.fuseau, disponibilites: p.disponibilites, presentation: p.presentation, visibilite: p.visibilite })
+    majProfil(moiDossier(), { avatar: p.avatar, photo: garder, ville: p.ville, fuseau: p.fuseau, disponibilites: p.disponibilites, presentation: p.presentation, objectifs: p.objectifs, visibilite: p.visibilite })
     naviguer('/eleve/profil')
   }
   const rond = (actif: boolean) => ({ border: 0, background: 'none', padding: 3, borderRadius: '50%', boxShadow: actif ? '0 0 0 2px var(--bordeaux)' : 'none', transition: 'box-shadow 160ms' }) as const
@@ -259,16 +260,16 @@ export function ModifierProfil() {
             <div key={c}>
               <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10 }}>
                 <label htmlFor={'champ-' + c} style={{ fontSize: 14, fontWeight: 700 }}>{l}</label>
-                <ChoixVisibilite valeur={p.visibilite[c]} libelle={l} onChange={(v) => setP({ ...p, visibilite: { ...p.visibilite, [c]: v } })} />
+                <ChoixVisibilite valeur={p.visibilite[c] ?? 'prive'} libelle={l} onChange={(v) => setP({ ...p, visibilite: { ...p.visibilite, [c]: v } })} />
               </div>
               {c === 'fuseau' ? (
                 <select id={'champ-' + c} value={p.fuseau} onChange={(e) => setP({ ...p, fuseau: e.target.value })} style={{ ...champ, marginTop: 4 }}>
                   {[...new Set([p.fuseau, ...FUSEAUX])].filter(Boolean).map((f) => <option key={f}>{f}</option>)}
                 </select>
-              ) : c === 'presentation' || c === 'disponibilites' ? (
-                <textarea id={'champ-' + c} rows={c === 'presentation' ? 3 : 2} maxLength={280} value={p[c]} onChange={(e) => setP({ ...p, [c]: e.target.value })} style={{ ...champ, marginTop: 4, resize: 'vertical' }} />
+              ) : c === 'presentation' || c === 'disponibilites' || c === 'objectifs' ? (
+                <textarea id={'champ-' + c} rows={c === 'disponibilites' ? 2 : 3} maxLength={280} value={p[c] ?? ''} placeholder={c === 'objectifs' ? 'Par exemple : terminer le juz Amma avant l’été, consolider la révision…' : c === 'disponibilites' ? 'Par exemple : le mardi soir et le samedi matin' : undefined} onChange={(e) => setP({ ...p, [c]: e.target.value })} style={{ ...champ, marginTop: 4, resize: 'vertical' }} />
               ) : (
-                <input id={'champ-' + c} value={p[c]} maxLength={60} onChange={(e) => setP({ ...p, [c]: e.target.value })} style={{ ...champ, marginTop: 4 }} />
+                <input id={'champ-' + c} value={p[c] ?? ''} maxLength={60} onChange={(e) => setP({ ...p, [c]: e.target.value })} style={{ ...champ, marginTop: 4 }} />
               )}
             </div>
           ))}
@@ -283,10 +284,11 @@ export function ModifierProfil() {
 export function PageBinome() {
   const { eleves } = useProfils()
   const contacter = useContacter()
-  const id = eleves[moiDossier()].binome
-  const b = id ? vueBinome(eleves[id]) : null
-  if (!b) return <div className="ecran"><EnTete titre="Mon binôme" /><p className="discret" style={{ marginTop: 16, fontFamily: 'var(--titre)', fontStyle: 'italic', fontSize: 19 }}>Aucun binôme attribué.</p></div>
-  const infos: [string, string | undefined][] = [['Lieu de résidence', b.ville], ['Fuseau horaire', b.fuseau], ['Disponibilités', b.disponibilites]]
+  const cartes = useCartes()
+  const id = eleves[moiDossier()]?.binome
+  const b = carteDe(id, eleves, cartes)
+  if (!b) return <div className="ecran"><EnTete titre="Mon binôme" /><p className="discret" style={{ marginTop: 16, fontFamily: 'var(--titre)', fontStyle: 'italic', fontSize: 19 }}>{id ? 'Ton binôme n’a pas encore ouvert son application : sa présentation apparaîtra ici dès sa première connexion.' : 'Aucun binôme attribué.'}</p></div>
+  const infos: [string, string | undefined][] = [['Ses objectifs', b.objectifs], ['Disponibilités', b.disponibilites], ['Lieu de résidence', b.ville], ['Fuseau horaire', b.fuseau]]
   return (
     <div className="ecran">
       <EnTete titre="Mon binôme" />
@@ -305,8 +307,8 @@ export function PageBinome() {
           </div>
         ))}
       </dl>
-      <button type="button" style={{ ...boutonRect, marginTop: 24 }} onClick={() => contacter.eleve(eleves[id!])}>{Ic.message} Envoyer un message</button>
-      <p className="discret" style={{ margin: '16px 0 0', fontSize: 12 }}>{b.prenom} a choisi de partager ces informations avec toi. Tu peux régler ce que tu partages dans « Modifier mon profil ».</p>
+      <button type="button" style={{ ...boutonRect, marginTop: 24 }} onClick={() => contacter.eleve(b)}>{Ic.message} Envoyer un message</button>
+      <p className="discret" style={{ margin: '16px 0 0', fontSize: 12 }}>{infos.some(([, v]) => v) || b.presentation ? `${b.prenom} a choisi de partager ces informations avec toi.` : `${b.prenom} n’a encore rien partagé avec toi.`} Tu peux régler ce que tu partages dans « Modifier mon profil ».</p>
     </div>
   )
 }
