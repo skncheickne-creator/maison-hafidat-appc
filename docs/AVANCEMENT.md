@@ -14,8 +14,8 @@ Légende : [x] fait et testé · [~] en cours · [ ] à faire
 - [x] 9. Couvertures : générateur gratuit, modèles, aperçu, import, remplacement
 - [x] 11. Page « Diagnostic » de l'administration (scripts, fonction, stockage, notifications, Brevo)
 - [x] 1, 10, 12. Synchronisation, vérification des 26 points, audit de bout en bout
-- [ ] 11. Guide des interventions techniques restantes
-- [ ] 13. Bilan final
+- [x] 11. Guide des interventions techniques restantes
+- [x] 13. Bilan final
 
 ## Interventions manuelles connues (Supabase)
 - Script 9 (fichiers et messagerie) puis script 10 (évolutions) : à vérifier avec la page Diagnostic
