@@ -11,6 +11,7 @@ import { conversationsAdmin } from './conversations'
 import { joursAvant } from './Accueil'
 import { aujourdhui, compteActif, formulesActives, maj, nouvelId, toutesFormules, useAdmin, type ConfigFormule, type Paiement } from './store'
 import CadreAdmin, { EnTeteAdmin, Filtres, IA, Note, Recherche, Section, Statut, Tableau, dateFr, euros } from './ui'
+import { BoutonIA } from './AssistantIA'
 
 const PERIODICITES = ['Mensuelle', 'Trimestrielle', 'Semestrielle', 'Annuelle'] as const
 const STATUT_AB: Record<Abonnement['statut'], { fond: string; encre: string }> = { 'À jour': { fond: '#E1E7D3', encre: '#3F4A26' }, 'En attente': { fond: '#EFE0C6', encre: '#6B4A1F' }, 'En retard': { fond: '#F2D9D3', encre: '#8A2A22' } }
@@ -305,7 +306,7 @@ function RelancesAutomatiques() {
         <div style={{ display: 'grid', gap: 14 }}>
           {(Object.keys(ETAPES) as Etape[]).map((k) => (
             <div key={k} style={{ display: 'grid', gap: 6 }}>
-              <span style={{ fontWeight: 700, fontSize: 13.5 }}>{ETAPES[k]}</span>
+              <span style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}><span style={{ fontWeight: 700, fontSize: 13.5 }}>{ETAPES[k]}</span><BoutonIA valeur={r.messages[k].texte} onChange={(v) => setR({ ...r, messages: { ...r.messages, [k]: { ...r.messages[k], texte: v } } })} contexte="Message de suivi de paiement d’abonnement à une élève : clair, respectueux, jamais culpabilisant." /></span>
               <input aria-label={`Titre : ${ETAPES[k]}`} value={r.messages[k].titre} onChange={(e) => setR({ ...r, messages: { ...r.messages, [k]: { ...r.messages[k], titre: e.target.value } } })} style={{ height: 38, borderRadius: 6, border: '1px solid var(--sable-fonce)', background: 'var(--beige-clair)', padding: '0 10px', font: '14.5px var(--texte)' }} />
               <textarea aria-label={`Texte : ${ETAPES[k]}`} rows={2} value={r.messages[k].texte} onChange={(e) => setR({ ...r, messages: { ...r.messages, [k]: { ...r.messages[k], texte: e.target.value } } })} style={{ borderRadius: 6, border: '1px solid var(--sable-fonce)', background: 'var(--beige-clair)', padding: '8px 10px', font: '14.5px var(--texte)' }} />
             </div>

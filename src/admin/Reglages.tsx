@@ -10,6 +10,7 @@ import { VARIABLES } from './Emails'
 import CadreAdmin, { EnTeteAdmin, Filtres, IA, Note, Recherche, Section, Statut, Tableau, Vide, dateFr, dateHeureFr } from './ui'
 import { Interrupteur } from '../profil/Profil'
 import { MODE_REEL } from '../auth/local'
+import { LibelleIA } from './AssistantIA'
 
 const CANAUX: Record<Canal, string> = { notification: 'Notification', message: 'Message interne', email: 'E-mail' }
 
@@ -54,7 +55,7 @@ export function EditeurAutomatisation() {
       <EnTeteAdmin titre={a.nom} surtitre="Messages automatiques" retour="/admin/automatisations" />
       <form onSubmit={(e) => { e.preventDefault(); maj((x) => ({ automatisations: x.automatisations.map((y) => (y.id === a.id ? a : y)) }), `Message automatique modifié : ${a.nom}`); naviguer('/admin/automatisations') }} style={{ maxWidth: 760, display: 'grid', gap: 14 }}>
         <label style={{ display: 'flex', alignItems: 'center', gap: 10, fontSize: 14.5 }}><Interrupteur actif={a.actif} libelle="Activer" onChange={(v) => setA({ ...a, actif: v })} />{a.actif ? 'Activé' : 'Désactivé'}</label>
-        <label className="a-champ">Message<textarea rows={4} value={a.message} onChange={(e) => setA({ ...a, message: e.target.value })} /></label>
+        <label className="a-champ"><LibelleIA libelle="Message" valeur={a.message} onChange={(v) => setA({ ...a, message: v })} contexte="Message automatique envoyé par l’institut." /><textarea rows={4} value={a.message} onChange={(e) => setA({ ...a, message: e.target.value })} /></label>
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>{variables.map(([v, l]) => <button key={v} type="button" className="a-filtre" style={{ height: 28, fontSize: 12 }} onClick={() => setA({ ...a, message: `${a.message}${a.message.endsWith(' ') || !a.message ? '' : ' '}${v}` })}>{l}</button>)}</div>
         <div className="a-form">
           <label className="a-champ">Destinataires<select value={a.destinataires} onChange={(e) => setA({ ...a, destinataires: e.target.value })}>{[...new Set([a.destinataires, 'Toutes les élèves actives', 'Élèves concernées', 'Enseignante de l’élève', 'Enseignante concernée', 'Élève et enseignante', 'Administration'])].map((x) => <option key={x}>{x}</option>)}</select></label>

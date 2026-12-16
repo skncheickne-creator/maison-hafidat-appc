@@ -11,6 +11,8 @@
 -- formation       : formations et séminaires, lus par les personnes qui y ont accès ; fichiers dans formation/<id>/.
 -- releve_enseignante : copie du relevé de rémunération, lue par l'enseignante concernée seulement
 --                   (modalités et relevés complets avec la part de l'institut : administration seulement).
+-- reglement       : règlements intérieurs publiés (« eleves » pour les élèves, « enseignantes » pour les enseignantes) ;
+--                   les brouillons (« reglement_brouillon ») restent à l'administration.
 -- creneau, seance : planning des cours. Lus par l'élève et son enseignante ; l'administration écrit tout,
 --                   l'enseignante renseigne les cours de ses élèves (statut, report, rattrapage, lien).
 -- resultats_sondage(id) : pourcentages pour les destinataires quand l'administration les a rendus visibles,
@@ -89,6 +91,7 @@ create policy "lecture" on public.enregistrements for select to authenticated us
   or (collection = 'sondage_reponse' and (select public.mon_role()) = 'eleve' and eleve = (select public.mon_dossier()))
   or (collection = 'carte_binome' and (eleve = (select public.mon_dossier()) or cle = (select public.mon_binome())))
   or (collection = 'formation' and public.acces_formation(cle))
+  or (collection = 'reglement' and ((cle = 'eleves' and (select public.mon_role()) = 'eleve') or (cle = 'enseignantes' and (select public.mon_role()) = 'enseignante')))
   or (collection = 'releve_enseignante' and (select public.mon_role()) = 'enseignante' and enseignante = (select public.mon_dossier()))
 );
 

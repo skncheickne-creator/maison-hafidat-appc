@@ -14,6 +14,7 @@ import { useCalendrierPour } from '../admin/store'
 import { documentsPour, majEnseignante, majNotificationsEquipe, useEquipe, type DocumentPro, type ProfilEnseignante, type TypeDocument } from './equipe'
 import { EnTete, Ic, IcGuide, Interrupteur, Ligne, PageCalendrier, PageMotDePasse, Rubrique, boutonContour, boutonRect } from './Profil'
 import { moiId } from '../auth/session'
+import PageReglement from '../reglements/Pages'
 
 const LecteurPdf = lazy(() => import('../ressources/LecteurPdf'))
 const moiDossier = () => moiId('amina')
@@ -163,7 +164,11 @@ function PageDocumentsPro({ titre, intro, types }: { titre: string; intro: strin
   )
 }
 export const PageContratEnseignante = () => <PageDocumentsPro titre="Mon contrat de travail" intro="Vos documents professionnels, visibles uniquement par vous et la direction." types={['contrat', 'document', 'individuel', 'commun']} />
-export const PageReglementEnseignante = () => <PageDocumentsPro titre="Règlement intérieur" intro="Les règles, obligations et engagements des enseignantes de Maison Hafidat." types={['reglement']} />
+export function PageReglementEnseignante() {
+  const { documents } = useEquipe()
+  const pdf = documentsPour(documents, moiDossier()).filter((d) => d.type === 'reglement')
+  return <PageReglement pour="enseignantes" retour={BASE} suite={pdf.length > 0 && <section style={{ marginTop: 28 }}><h2 className="titre-rubrique" style={{ fontSize: 18 }}>Documents joints</h2><ListeDocuments docs={pdf} /></section>} />
+}
 export const PageCalendrierEnseignante = () => <PageCalendrier evenements={useCalendrierPour('enseignantes')} retour={BASE} intro="Vacances, réunions, séminaires et grands rendez-vous de l’année." />
 export const PageMotDePasseEnseignante = () => <PageMotDePasse retour={BASE} />
 

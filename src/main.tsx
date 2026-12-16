@@ -52,6 +52,8 @@ import PlanningEnseignante from './enseignante/Planning'
 import PlanningAdmin from './admin/Planning'
 import FormationsAdmin, { FormationAdmin } from './admin/Formations'
 import RemunerationsAdmin, { ReleveAdmin } from './admin/Remunerations'
+import ReglementsAdmin from './admin/Reglements'
+import PageReglement from './reglements/Pages'
 import { MesReleves, MonReleve } from './remuneration/Enseignante'
 import { ListeFormations, PageFormation } from './formations/Pages'
 import { FormulaireContenu, ListeContenus } from './admin/Contenus'
@@ -146,6 +148,7 @@ createRoot(document.getElementById('root')!).render(
           <Route path="profil/modifier" element={<ModifierProfil />} />
           <Route path="profil/binome" element={<PageBinome />} />
           <Route path="profil/documents" element={<PageDocuments />} />
+          <Route path="profil/reglement" element={<PageReglement pour="eleves" retour="/eleve/profil" />} />
           <Route path="profil/calendrier" element={<PageCalendrier />} />
           <Route path="profil/notifications" element={<PageNotifications />} />
           <Route path="profil/mot-de-passe" element={<PageMotDePasse />} />
@@ -211,6 +214,7 @@ createRoot(document.getElementById('root')!).render(
         <Route path="/admin/planning" element={<PlanningAdmin />} />
         <Route path="/admin/formations" element={<FormationsAdmin />} />
         <Route path="/admin/remunerations" element={<RemunerationsAdmin />} />
+        <Route path="/admin/reglements" element={<ReglementsAdmin />} />
         <Route path="/admin/remunerations/:id" element={<ReleveAdmin />} />
         <Route path="/admin/formations/:id" element={<FormationAdmin />} />
         <Route path="/admin/comptes" element={<ComptesAdmin />} />

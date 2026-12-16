@@ -9,6 +9,7 @@
 //   paiements     8 h : rappel avant échéance, demande de paiement, relances, alerte à l'administration (une fois par étape)
 //   campagnes     toutes les 15 min (et à la demande de l'administration) : notifications personnalisées programmées
 //   rappel_cours  toutes les 30 min : « ton cours commence dans une heure » à l'élève et à son enseignante
+//   rediger          : assistant de rédaction de l'administration (clé ANTHROPIC_API_KEY, facultative)
 //   evenement        : nouveau suivi → enseignante ; mot de l'enseignante ou fiche → élève ; message → autres membres ;
 //                      cours reporté, annulé, rattrapage prévu, lien changé → élève (et enseignante si l'administration agit) ;
 //                      notification → écran
@@ -497,6 +498,44 @@ async function envoyerEmails(corps: { destinataires: Destinataire[]; objet: stri
   return { statut: 200, corps: { envoyes, echecs } }
 }
 
+/* ---------- Assistant de rédaction (administration) ---------- */
+const CONSIGNES: Record<string, string> = {
+  corriger: 'Corrige uniquement l’orthographe, la grammaire, la ponctuation et la typographie française. Ne change ni le sens, ni le ton, ni la longueur.',
+  reformuler: 'Reformule le texte de façon plus claire et plus fluide, sans changer le sens ni rallonger.',
+  raccourcir: 'Raccourcis nettement le texte en gardant l’essentiel.',
+  developper: 'Développe un peu le texte pour qu’il soit plus complet et plus clair, sans délayer.',
+  chaleureux: 'Rends le texte plus chaleureux et bienveillant, sans excès.',
+  professionnel: 'Rends le texte plus professionnel et soigné, en restant humain.',
+  ferme: 'Rends le texte plus ferme et plus clair sur ce qui est attendu, tout en restant respectueux et bienveillant.',
+  simplifier: 'Simplifie le vocabulaire et les phrases pour qu’ils soient compris facilement.',
+  rediger: 'Rédige le texte à partir des idées données.',
+  libre: 'Applique la demande de l’administration.',
+}
+const SYSTEME = `Tu aides l'administration de Maison Hafidat, un institut d'enseignement et de mémorisation du Coran destiné aux femmes, à écrire ses textes (annonces, notifications, e-mails, messages, règlements, relances, descriptions).
+Écris en français, d'une plume naturelle, humaine, bienveillante et professionnelle, adaptée à un institut d'enseignement du Coran pour femmes. Vouvoiement ou tutoiement : garde celui du texte d'origine ; à défaut, tutoie les élèves et vouvoie les enseignantes.
+Évite les formulations artificielles, les répétitions, le ton commercial, les points d'exclamation en série et les émojis (aucun, sauf s'il y en avait déjà). Les formules islamiques usuelles (in sha Allah, qu'Allah te facilite…) sont bienvenues avec mesure.
+Conserve tels quels les éléments entre accolades comme {prenom}, {montant}, {echeance}, {formule}, et la mise en forme **gras**, les listes « - » et les liens [texte](adresse).
+Réponds uniquement avec le texte proposé, sans guillemets, sans titre ni commentaire.`
+
+async function rediger(c: { type?: string; texte?: string; consigne?: string; contexte?: string }) {
+  const cle = Deno.env.get('ANTHROPIC_API_KEY')
+  if (!cle) return { statut: 503, corps: { erreur: 'cle-ia' } }
+  const texte = String(c.texte ?? '').slice(0, 8000), consigne = String(c.consigne ?? '').slice(0, 1000)
+  const demande = [
+    c.contexte ? `Contexte : ${String(c.contexte).slice(0, 300)}` : '',
+    `Consigne : ${CONSIGNES[c.type ?? 'libre'] ?? CONSIGNES.libre}`,
+    consigne ? (c.type === 'rediger' ? `Idées : ${consigne}` : `Demande : ${consigne}`) : '',
+    texte ? `Texte :\n${texte}` : '',
+  ].filter(Boolean).join('\n\n')
+  const r = await fetch('https://api.anthropic.com/v1/messages', {
+    method: 'POST', headers: { 'x-api-key': cle, 'anthropic-version': '2023-06-01', 'content-type': 'application/json' },
+    body: JSON.stringify({ model: Deno.env.get('ANTHROPIC_MODELE') || 'claude-haiku-5-5', max_tokens: 1500, system: SYSTEME, messages: [{ role: 'user', content: demande }] }),
+  }).catch(() => null)
+  if (!r?.ok) { console.error('ia', r?.status, await r?.text().catch(() => '')); return { statut: 502, corps: { erreur: 'ia' } } }
+  const j = await r.json()
+  return { statut: 200, corps: { texte: (j.content ?? []).map((x: any) => x.text ?? '').join('').trim() } }
+}
+
 /* ---------- Point d'entrée ---------- */
 
 const ORIGINES = [APPLICATION, 'http://localhost:5173', 'http://localhost:4173']
@@ -530,6 +569,12 @@ Deno.serve(async (req) => {
       const { data: moi } = await serveur.from('comptes').select('role, statut').eq('id', auth.user.id).maybeSingle()
       if (moi?.role !== 'admin' || moi.statut === 'suspendu') return repondre(403, { erreur: 'reserve-admin' })
       const r = await envoyerEmails(corps)
+      return repondre(r.statut, r.corps)
+    }
+    if (corps.action === 'rediger') {
+      const { data: moi } = await serveur.from('comptes').select('role, statut').eq('id', auth.user.id).maybeSingle()
+      if (moi?.role !== 'admin' || moi.statut === 'suspendu') return repondre(403, { erreur: 'reserve-admin' })
+      const r = await rediger(corps)
       return repondre(r.statut, r.corps)
     }
     if (corps.action === 'campagnes') {

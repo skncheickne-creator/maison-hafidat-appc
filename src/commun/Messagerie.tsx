@@ -7,6 +7,7 @@ import { MODE_REEL } from '../auth/local'
 import type { Conversation as Conv, PieceMessage } from '../donnees/messagerie'
 import { AffichagePiece, LIMITE_PIECE, duree, useEnregistreur } from './PiecesMessage'
 import { enregistrerFichier } from '../ressources/fichiers'
+import { BoutonIA } from '../admin/AssistantIA'
 import type { Contact } from '../donnees/annuaire'
 
 const Pastille = ({ initiales, taille = 44 }: { initiales: string; taille?: number }) => (
@@ -296,6 +297,8 @@ export function Conversation({ espace, conversations: base, base: chemin, contac
               </button>
             </div>
           ) : (
+            <>
+            {espace === 'admin' && <div style={{ display: 'flex', justifyContent: 'flex-end', marginBottom: 6 }}><BoutonIA valeur={texte} onChange={setTexte} contexte="Message individuel de l’administration à une élève ou une enseignante." versLeHaut /></div>}
             <form onSubmit={(e) => { e.preventDefault(); valider() }} style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
               <button type="button" aria-label="Joindre une photo, un audio ou un document" disabled={!!envoi} onClick={() => fichier.current?.click()} style={{ width: 40, height: 40, borderRadius: 20, border: 0, background: 'transparent', color: 'var(--encre-douce)', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
                 <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M20.5 11.5 12.3 19.7a5 5 0 0 1-7.1-7.1l8.5-8.5a3.3 3.3 0 0 1 4.7 4.7l-8.4 8.4a1.7 1.7 0 0 1-2.4-2.4l7.8-7.8" /></svg>
@@ -317,6 +320,7 @@ export function Conversation({ espace, conversations: base, base: chemin, contac
                 </button>
               )}
             </form>
+            </>
           )}
         </div>
       )}

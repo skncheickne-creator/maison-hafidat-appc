@@ -11,6 +11,7 @@ import { destinatairesDe, libelleCible, maj, maintenant, nouvelId, useAdmin, typ
 import CadreAdmin, { BadgeEtat, EnTeteAdmin, IA, Note, Section, Tableau, dateHeureFr } from './ui'
 import { MODE_REEL } from '../auth/local'
 import { envoyerEmails } from './envoiEmail'
+import { BoutonIA } from './AssistantIA'
 
 /** Le service d'envoi n'est pas encore configuré : aucun e-mail ne part. */
 /** Service réel : l'envoi passe par la fonction serveur (clé Brevo dans Supabase). */
@@ -117,7 +118,7 @@ export function EditeurEmail() {
             {d.modeles.length > 0 && <label className="a-champ">Partir d’un modèle<select value="" onChange={(x) => { const m = d.modeles.find((y) => y.id === x.target.value); if (m) { setE({ ...e, objet: m.objet, corps: m.corps }); if (editeur.current) editeur.current.innerHTML = m.corps } }}><option value="">Choisir…</option>{d.modeles.map((m) => <option key={m.id} value={m.id}>{m.nom}</option>)}</select></label>}
           </div>
           <div>
-            <span className="a-champ" style={{ marginBottom: 5 }}>Message</span>
+            <span className="a-champ" style={{ marginBottom: 5, display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>Message<BoutonIA valeur={editeur.current?.innerText ?? ''} onChange={(v) => { const h = texteVersHtml(v); if (editeur.current) editeur.current.innerHTML = h; setE({ ...e, corps: h }) }} contexte="E-mail de l’institut. Variables possibles : {prenom}, {nom}, {enseignante}, {formule}, {date}." /></span>
             <div style={{ border: '1px solid var(--sable-fonce)', borderRadius: 6, background: 'var(--beige-clair)' }}>
               <div role="toolbar" aria-label="Mise en forme" style={{ display: 'flex', flexWrap: 'wrap', gap: 2, padding: 4, borderBottom: '1px solid var(--sable)' }}>
                 <button type="button" aria-label="Gras" style={{ ...btnOutil, fontWeight: 700 }} onMouseDown={(x) => { x.preventDefault(); cmd('bold') }}>G</button>
@@ -178,4 +179,13 @@ export function EditeurEmail() {
       </div>
     </CadreAdmin>
   )
+}
+
+/** Texte de l'assistant (avec **gras** et listes « - ») converti en HTML simple pour l'éditeur d'e-mail. */
+function texteVersHtml(t: string) {
+  const esc = (x: string) => x.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]!)).replace(/\*\*(.+?)\*\*/g, '<b>$1</b>')
+  return t.trim().split(/\n{2,}/).map((bloc) => {
+    const l = bloc.split('\n')
+    return l.every((x) => /^\s*[-•]\s+/.test(x)) ? `<ul>${l.map((x) => `<li>${esc(x.replace(/^\s*[-•]\s+/, ''))}</li>`).join('')}</ul>` : `<p>${l.map(esc).join('<br>')}</p>`
+  }).join('')
 }

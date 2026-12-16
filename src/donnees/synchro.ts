@@ -21,6 +21,7 @@ import { ecouterMessages, injecterMessages, lireMessages, type MessageServeur } 
 import type { DocumentPro } from '../profil/equipe'
 import { ecouterCampagnes, injecterCampagnes, lireCampagnes, type Campagne, type Envoi } from '../notifs/campagnes'
 import { ecouterReglagesRelances, injecterReglagesRelances, lireReglagesRelances, type ReglagesRelances } from '../admin/relancesAuto'
+import { ecouterReglements, injecterReglements, lireReglements, type Reglement } from '../reglements/store'
 import { ecouterRemuneration, injecterRemuneration, lireRemuneration, type Modalites, type Releve, type ReleveEnseignante } from '../remuneration/store'
 import { ecouterFormations, injecterFormations, lireFormations, type Formation } from '../formations/store'
 import { ecouterPlanning, injecterPlanning, lirePlanning, type Creneau, type Seance } from '../planning/store'
@@ -267,6 +268,24 @@ LIAISONS.push({
   injecter: (l) => { const r = l.find((x) => x.cle === 'relances-paiement'); if (r) injecterReglagesRelances(r.donnees as ReglagesRelances) },
   ecouter: ecouterReglagesRelances,
 })
+
+/* ---------- Règlements intérieurs ---------- */
+
+LIAISONS.push(
+  {
+    // Version publiée : lue par les élèves (« eleves ») ou par les enseignantes (« enseignantes »), règle du serveur.
+    collection: 'reglement', roles: ['admin', 'eleve', 'enseignante'], ecrit: () => false,
+    extraire: () => Object.fromEntries(Object.entries(lireReglements().publies).map(([k, v]) => [k, { eleve: null, enseignante: null, donnees: v }])),
+    injecter: (l) => injecterReglements({ publies: Object.fromEntries(l.map((x) => [x.cle, x.donnees as Reglement])) }),
+    ecouter: ecouterReglements,
+  },
+  {
+    collection: 'reglement_brouillon', roles: ['admin'], ecrit: () => false,
+    extraire: () => Object.fromEntries(Object.entries(lireReglements().brouillons).map(([k, v]) => [k, { eleve: null, enseignante: null, donnees: v }])),
+    injecter: (l) => injecterReglements({ brouillons: Object.fromEntries(l.map((x) => [x.cle, x.donnees as Reglement])) }),
+    ecouter: ecouterReglements,
+  },
+)
 
 /* ---------- Rémunération des enseignantes ---------- */
 

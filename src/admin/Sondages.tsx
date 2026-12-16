@@ -10,6 +10,7 @@ import { destinatairesDe, maj, useAdmin, type Cible } from './store'
 const journaliser = (action: string) => maj(() => ({}), action)
 import { ETATS, enregistrerSondage, etatDe, resultatsLocaux, supprimerSondage, useSondages, type Sondage } from '../sondages/store'
 import CadreAdmin, { EnTeteAdmin, IA, Note, Section, Statut, Tableau, dateHeureFr } from './ui'
+import { LibelleIA } from './AssistantIA'
 
 const TYPES_ELEVES: Cible['type'][] = ['toutes-eleves', 'eleves', 'eleves-enseignante', 'formule']
 const nouvelId = (p: string) => `${p}-${Date.now().toString(36)}${Math.random().toString(36).slice(2, 5)}`
@@ -105,7 +106,7 @@ export function SondageAdmin() {
         </>
       ) : (
         <div style={{ maxWidth: 760, display: 'grid', gap: 16 }}>
-          <label className="a-champ">Question<input value={s.question} onChange={(e) => setS({ ...s, question: e.target.value })} placeholder="Quel créneau préférez-vous pour le prochain séminaire ?" /></label>
+          <label className="a-champ"><LibelleIA libelle="Question" court valeur={s.question} onChange={(v) => setS({ ...s, question: v })} contexte="Question d’un sondage posé aux élèves." /><input value={s.question} onChange={(e) => setS({ ...s, question: e.target.value })} placeholder="Quel créneau préférez-vous pour le prochain séminaire ?" /></label>
           <div className="a-champ" role="group" aria-label="Propositions">
             <span>Propositions de réponse</span>
             <div style={{ display: 'grid', gap: 8 }}>

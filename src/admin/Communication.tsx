@@ -12,6 +12,7 @@ import { useEcrire } from './Eleves'
 import { STATUTS_ELEVE, destinatairesDe, maj, nouvelId, peut, useAdmin, libelleCible, type Cible } from './store'
 import CadreAdmin, { EnTeteAdmin, Filtres, IA, Note, Recherche, Section, Tableau } from './ui'
 import { MODE_REEL } from '../auth/local'
+import { BoutonIA } from './AssistantIA'
 
 /* ---------- Contacts ---------- */
 
@@ -162,6 +163,7 @@ export function NouveauMessage() {
         {type === 'groupe' && <label className="a-champ" style={{ marginBottom: 14 }}>Nom du groupe<input value={nomGroupe} onChange={(e) => setNomGroupe(e.target.value)} placeholder="Ex. : Élèves du Juz ‘Amma" /></label>}
         <ChoixCible valeur={cible} onChange={setCible} types={type === 'groupe' ? ['enseignantes', 'eleves', 'toutes-enseignantes', 'eleves-enseignante', 'formule'] : undefined} />
         <Section titre="Message" style={{ marginTop: 18 }}>
+          <span style={{ display: 'flex', justifyContent: 'flex-end', marginBottom: 6 }}><BoutonIA valeur={texte} onChange={setTexte} contexte={type === 'collectif' ? 'Message collectif de l’administration, envoyé à chaque personne séparément.' : 'Premier message d’un groupe de discussion.'} /></span>
           <label className="a-champ"><span className="sr">Message</span><textarea rows={5} value={texte} onChange={(e) => setTexte(e.target.value)} placeholder={type === 'collectif' ? 'Assalamou ‘aleykoum {prenom}, …' : 'Premier message du groupe…'} /></label>
           {type === 'collectif' && <p className="discret" style={{ fontSize: 12.5, margin: '6px 0 0' }}>Chaque destinataire reçoit le message dans sa propre conversation : personne ne voit les autres destinataires. {'{prenom}'} est remplacé par le prénom de chacune.</p>}
         </Section>

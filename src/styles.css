@@ -342,3 +342,17 @@ p a svg { width: 17px; height: 17px; }
   body { background: #fff; }
   .releve-grille { grid-template-columns: 1fr 1fr; }
 }
+
+/* ---------- Assistant de rédaction (administration) ---------- */
+.ia-bouton { display: inline-flex; align-items: center; gap: 5px; height: 26px; padding: 0 9px; border: 1px solid var(--sable-fonce); border-radius: 13px; background: var(--beige-clair); color: var(--bordeaux); font: 700 11.5px var(--texte); letter-spacing: .02em; cursor: pointer; text-transform: none; }
+.ia-bouton:hover { border-color: var(--bordeaux); }
+.ia-panneau { position: absolute; right: 0; top: calc(100% + 6px); z-index: 40; width: min(440px, calc(100vw - 32px)); padding: 14px; border-radius: 12px; background: var(--beige); border: 1px solid var(--sable-fonce); box-shadow: 0 14px 34px rgba(43, 29, 24, .18); color: var(--encre); font-weight: 400; text-transform: none; letter-spacing: 0; text-align: left; }
+.ia-champ { display: block; width: 100%; margin: 6px 0 6px; border-radius: 6px; border: 1px solid var(--sable-fonce); background: var(--beige-clair); padding: 8px 10px; font: 14px/1.5 var(--texte); color: var(--encre); resize: vertical; }
+
+/* ---------- Règlements intérieurs ---------- */
+.rg-corps { display: grid; gap: 22px; }
+.rg-sommaire { padding: 14px 16px; border-radius: 12px; background: #EFE3D2; }
+@media (min-width: 1000px) {
+  .rg-corps { grid-template-columns: 240px minmax(0, 1fr); gap: 40px; align-items: start; }
+  .rg-sommaire { position: sticky; top: 24px; }
+}

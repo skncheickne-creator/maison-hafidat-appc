@@ -15,6 +15,7 @@ import {
 import ChoixCible from './Cible'
 import { destinatairesDe, libelleCible, useAdmin } from './store'
 import CadreAdmin, { EnTeteAdmin, IA, Note, Section, Statut, Tableau, dateHeureFr } from './ui'
+import { LibelleIA } from './AssistantIA'
 
 const nouvelId = () => `cp-${Date.now().toString(36)}${Math.random().toString(36).slice(2, 5)}`
 const fuseau = () => { try { return Intl.DateTimeFormat().resolvedOptions().timeZone } catch { return 'Europe/Paris' } }
@@ -179,8 +180,8 @@ export function NotificationPerso() {
           <Section titre="Contenu">
             <div style={{ display: 'grid', gap: 12 }}>
               <label className="a-champ">Nom interne (facultatif)<input value={c.nom} onChange={(e) => set({ nom: e.target.value })} placeholder="Ex. : Rappel du vendredi" /></label>
-              <label className="a-champ">Titre<input value={c.titre} maxLength={80} onChange={(e) => set({ titre: e.target.value })} placeholder="Ex. : Jumu‘a Mubaraka, {prenom}" /></label>
-              <label className="a-champ">Texte<textarea rows={3} maxLength={240} value={c.contenu} onChange={(e) => set({ contenu: e.target.value })} /></label>
+              <label className="a-champ"><LibelleIA libelle="Titre" court valeur={c.titre} onChange={(v) => set({ titre: v })} contexte="Titre d’une notification sur téléphone (80 caractères au plus)." /><input value={c.titre} maxLength={80} onChange={(e) => set({ titre: e.target.value })} placeholder="Ex. : Jumu‘a Mubaraka, {prenom}" /></label>
+              <label className="a-champ"><LibelleIA libelle="Texte" valeur={c.contenu} onChange={(v) => set({ contenu: v.slice(0, 240) })} contexte="Texte d’une notification sur téléphone (240 caractères au plus)." /><textarea rows={3} maxLength={240} value={c.contenu} onChange={(e) => set({ contenu: e.target.value })} /></label>
               <p className="discret" style={{ margin: '-4px 0 0', fontSize: 12 }}>Écrivez <button type="button" className="pl-lien" onClick={() => set({ titre: c.titre + '{prenom}' })}>{'{prenom}'}</button> pour afficher le prénom de chaque personne.</p>
               <div className="a-form">
                 <label className="a-champ">Page ouverte au toucher<select value={c.page} onChange={(e) => set({ page: e.target.value as Page })}>{(Object.keys(PAGES) as Page[]).map((k) => <option key={k} value={k}>{PAGES[k].nom}</option>)}</select></label>

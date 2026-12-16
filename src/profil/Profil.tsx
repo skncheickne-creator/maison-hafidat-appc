@@ -119,6 +119,7 @@ export function Profil() {
               <span><span style={{ display: 'block', fontSize: 15.5, fontWeight: 700 }}>Mon binôme</span><span className="discret" style={{ fontSize: 13 }}>Aucun binôme attribué</span></span>
             </li>
           )}
+          <Ligne vers="/eleve/profil/reglement" icone={Ic.contrat} titre="Règlement intérieur" detail="Les engagements des élèves de Maison Hafidat" />
           <Ligne vers="/eleve/profil/documents" icone={Ic.contrat} titre="Contrat et engagement" detail={`${nbDocs} document${nbDocs > 1 ? 's' : ''} à consulter`} />
           <Ligne vers="/eleve/profil/calendrier" icone={Ic.calendrier} titre="Calendrier de l’institut" detail={prochain ? `Prochain : ${prochain.titre}, ${dateCourte(prochain.debut)}` : undefined} />
         </ul>

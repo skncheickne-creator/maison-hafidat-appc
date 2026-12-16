@@ -11,6 +11,7 @@ import { aujourdhui, compteActif, libelleCible, maj, nouvelId, publierAnnonce, u
 import CadreAdmin, { EnTeteAdmin, Filtres, IA, Note, Section, Statut, Tableau, dateFr } from './ui'
 import { MODE_REEL } from '../auth/local'
 import { envoyerEmails } from './envoiEmail'
+import { LibelleIA } from './AssistantIA'
 
 /* ---------- Annonces ---------- */
 
@@ -43,8 +44,8 @@ export function NouvelleAnnonce() {
     <CadreAdmin actif="annonces">
       <EnTeteAdmin titre="Publier une annonce" surtitre="Annonces" retour="/admin/annonces" />
       <form onSubmit={(e) => { e.preventDefault(); if (!a.titre.trim()) return; publierAnnonce({ ...a, titre: a.titre.trim() }); naviguer('/admin/annonces') }} style={{ maxWidth: 760, display: 'grid', gap: 14 }}>
-        <label className="a-champ">Titre<input value={a.titre} onChange={(e) => setA({ ...a, titre: e.target.value })} /></label>
-        <label className="a-champ">Texte<textarea rows={4} value={a.texte} onChange={(e) => setA({ ...a, texte: e.target.value })} /></label>
+        <label className="a-champ"><LibelleIA libelle="Titre" court valeur={a.titre} onChange={(v) => setA({ ...a, titre: v })} contexte="Titre d’une annonce de l’institut." /><input value={a.titre} onChange={(e) => setA({ ...a, titre: e.target.value })} /></label>
+        <label className="a-champ"><LibelleIA libelle="Texte" valeur={a.texte} onChange={(v) => setA({ ...a, texte: v })} contexte="Annonce de l’institut aux élèves et aux enseignantes." /><textarea rows={4} value={a.texte} onChange={(e) => setA({ ...a, texte: e.target.value })} /></label>
         <ChoixCible valeur={a.cible} onChange={(c: Cible) => setA({ ...a, cible: c })} types={['institut', 'toutes-eleves', 'toutes-enseignantes', 'eleves-enseignante', 'formule', 'eleves']} />
         <div className="a-form">
           <label className="a-champ">Date de publication<input type="date" value={a.debut} onChange={(e) => setA({ ...a, debut: e.target.value })} /></label>
@@ -128,7 +129,7 @@ export function NouvelAvertissement() {
           <label className="a-champ">Modèle<select value="" onChange={(e) => { const m = d.modelesAvertissement.find((x) => x.id === e.target.value); if (m) setW({ ...w, motif: m.objet, message: m.corps.replaceAll('{prenom}', prenom ?? '') }) }}><option value="">Sans modèle</option>{d.modelesAvertissement.map((m) => <option key={m.id} value={m.id}>{m.nom}</option>)}</select></label>
         </div>
         <label className="a-champ">Motif<input value={w.motif} onChange={(e) => setW({ ...w, motif: e.target.value })} /></label>
-        <label className="a-champ">Message<textarea rows={5} value={w.message} onChange={(e) => setW({ ...w, message: e.target.value })} /></label>
+        <label className="a-champ"><LibelleIA libelle="Message" valeur={w.message} onChange={(v) => setW({ ...w, message: v })} contexte="Avertissement adressé à une élève ou une enseignante : clair, ferme et respectueux." /><textarea rows={5} value={w.message} onChange={(e) => setW({ ...w, message: e.target.value })} /></label>
         <fieldset style={{ border: 0, margin: 0, padding: 0 }}>
           <legend className="a-champ" style={{ marginBottom: 6 }}>Canal d’envoi</legend>
           <div style={{ display: 'flex', gap: 6 }}>

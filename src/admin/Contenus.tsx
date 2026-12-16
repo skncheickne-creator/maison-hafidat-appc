@@ -8,6 +8,7 @@ import { enregistrerFichier, proportionsImage, supprimerFichier, tailleLisible, 
 import { ELEVES, LIBELLES_TYPE, enregistrerRessource, supprimerRessource, triees, useBibliotheque, type Fichier, type Ressource, type TypeContenu } from '../ressources/store'
 import CadreAdmin from './Cadre'
 import { MODE_REEL } from '../auth/local'
+import { LibelleIA } from './AssistantIA'
 
 const petit = { height: 34, padding: '0 12px', borderRadius: 6, border: '1px solid var(--sable-fonce)', background: 'transparent', color: 'var(--encre)', fontSize: 12.5, fontWeight: 700, display: 'inline-flex', alignItems: 'center', textDecoration: 'none' } as const
 const destinatairesTexte = (d: Ressource['destinataires']) => d === 'toutes' ? 'Toutes les élèves' : d.length === 1 ? ELEVES.find((e) => e.id === d[0])?.prenom ?? '1 élève' : `${d.length} élèves`
@@ -145,7 +146,7 @@ export function FormulaireContenu() {
         <div style={{ flex: '3 1 420px', minWidth: 0 }}>
           {bloc('Titre et description', <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
             <label className="champ">Titre<input value={titre} maxLength={90} onChange={(e) => setTitre(e.target.value)} placeholder="Les règles du noun sakin" /></label>
-            <label className="champ">Description<textarea rows={3} value={description} maxLength={400} onChange={(e) => setDescription(e.target.value)} placeholder="Ce que l’élève va trouver dans cette ressource" /></label>
+            <label className="champ"><LibelleIA libelle="Description" valeur={description} onChange={(v) => setDescription(v.slice(0, 400))} contexte="Description d’une ressource pédagogique (400 caractères au plus)." /><textarea rows={3} value={description} maxLength={400} onChange={(e) => setDescription(e.target.value)} placeholder="Ce que l’élève va trouver dans cette ressource" /></label>
           </div>)}
 
           {bloc('Couverture', <div style={{ display: 'flex', gap: 16, alignItems: 'flex-end', flexWrap: 'wrap' }}>

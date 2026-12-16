@@ -7,6 +7,7 @@ import { enregistrerFichier, supprimerFichier, tailleLisible, useUrl } from '../
 import type { Fichier } from '../ressources/store'
 import { enregistrerFormation, libelleDate, nouvelIdFormation, prochainePartie, supprimerFormation, useFormations, type Formation, type Partie } from '../formations/store'
 import CadreAdmin, { EnTeteAdmin, IA, Note, Section, Statut, Tableau } from './ui'
+import { LibelleIA } from './AssistantIA'
 
 const fuseau = () => { try { return Intl.DateTimeFormat().resolvedOptions().timeZone } catch { return 'Europe/Paris' } }
 
@@ -86,7 +87,7 @@ export function FormationAdmin() {
               {([['seminaire', 'Séminaire'], ['formation', 'Formation']] as const).map(([k, l]) => <button key={k} type="button" className={'a-filtre' + (f.type === k ? ' actif' : '')} onClick={() => set({ type: k })}>{l}</button>)}
             </div>
             <label className="a-champ">Titre<input value={f.titre} onChange={(e) => set({ titre: e.target.value })} placeholder="Ex. : Les bases du tajwid" /></label>
-            <label className="a-champ">Description<textarea rows={4} value={f.description} onChange={(e) => set({ description: e.target.value })} /></label>
+            <label className="a-champ"><LibelleIA libelle="Description" valeur={f.description} onChange={(v) => set({ description: v })} contexte="Présentation d’une formation ou d’un séminaire." /><textarea rows={4} value={f.description} onChange={(e) => set({ description: e.target.value })} /></label>
             <div style={{ display: 'flex', alignItems: 'center', gap: 14, flexWrap: 'wrap' }}>
               <Vignette f={f.couverture} />
               <div style={{ display: 'grid', gap: 6 }}>
@@ -107,7 +108,7 @@ export function FormationAdmin() {
                   <button type="button" className="pl-nav" aria-label="Descendre" onClick={() => deplacer(i, 1)} disabled={i === f.parties.length - 1}>↓</button>
                   <button type="button" className="pl-nav" aria-label={`Retirer la partie ${i + 1}`} onClick={() => { if (window.confirm('Retirer cette partie ?')) set({ parties: f.parties.filter((x) => x.id !== p.id) }) }}>×</button>
                 </div>
-                <label className="a-champ">Description (facultative)<textarea rows={2} value={p.description ?? ''} onChange={(e) => setPartie(p.id, { description: e.target.value })} /></label>
+                <label className="a-champ"><LibelleIA libelle="Description (facultative)" valeur={p.description ?? ''} onChange={(v) => setPartie(p.id, { description: v })} contexte="Présentation d’une séance ou d’un chapitre de formation." /><textarea rows={2} value={p.description ?? ''} onChange={(e) => setPartie(p.id, { description: e.target.value })} /></label>
                 <div className="a-form">
                   <label className="a-champ">Date<input type="date" value={p.date ?? ''} onChange={(e) => setPartie(p.id, { date: e.target.value || undefined })} /></label>
                   <label className="a-champ">Heure<input type="time" value={p.heure ?? ''} onChange={(e) => setPartie(p.id, { heure: e.target.value || undefined })} /></label>
