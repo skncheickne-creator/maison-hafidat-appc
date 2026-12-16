@@ -15,7 +15,7 @@ import { useProfils, type Formule } from '../profil/store'
 import { conversationsAdmin } from './conversations'
 import {
   ETATS_INVITATION, STATUTS_ELEVE, envoyerInvitation, etapesInscription, aujourdhui, ajouterEleve, attribuerBinome, majDossierEleve, nouvelId,
-  compteActif, useAdmin, type StatutEleve,
+  compteActif, formulesActives, lireAdmin, toutesFormules, useAdmin, type StatutEleve,
 } from './store'
 import { BlocCompte, EtapesInscription, inviterPourDe } from './Compte'
 import { MODE_REEL } from '../auth/local'
@@ -24,7 +24,6 @@ import ChampTelephone from './Telephone'
 import { useBrouillon } from '../commun/navigation'
 import { historiqueCours, libelleCours, usePlanning } from '../planning/store'
 
-const FORMULES: Formule[] = ['Bidaya', 'Thabat', 'Itqan']
 
 /** Ouvre (ou crée) la conversation de l'administration avec une personne. */
 export function useEcrire() {
@@ -60,7 +59,7 @@ export default function ListeElevesAdmin() {
       <div className="a-outils">
         <Recherche valeur={q} onChange={setQ} placeholder="Rechercher une élève, un e-mail…" />
         <Selecteur label="Enseignante" valeur={ens} onChange={setEns} options={[['toutes', 'Toutes les enseignantes'], ['aucune', 'Sans enseignante'], ...Object.values(enseignantes).map((e) => [e.id, `${e.prenom} ${e.nom}`] as [string, string])]} />
-        <Selecteur label="Formule" valeur={formule} onChange={setFormule} options={[['toutes', 'Toutes les formules'], ...FORMULES.map((f) => [f, f] as [string, string])]} />
+        <Selecteur label="Formule" valeur={formule} onChange={setFormule} options={[['toutes', 'Toutes les formules'], ...toutesFormules(d).map((f) => [f, f] as [string, string])]} />
       </div>
       <Filtres label="Statut" valeur={statut} onChange={(v) => setParams(v === 'toutes' ? {} : { statut: v })} options={[
         ['toutes', 'Toutes', dossiers.length], ['inscription', 'Inscription en cours', compte('inscription')], ['active', 'Actives', compte('active')],
@@ -94,7 +93,7 @@ export function NouvelleEleve() {
   const naviguer = useNavigate()
   const { enseignantes } = useEquipe()
   const d = useAdmin()
-  const [f, setF, effacerBrouillon] = useBrouillon('nouvelle-eleve', { prenom: '', nom: '', email: '', telephone: '', pays: 'France', enseignante: '', formule: 'Thabat' as Formule, periodicite: 'Mensuelle', debut: aujourdhui(), statut: 'inscription' as StatutEleve, invitation: 'plus-tard' as 'maintenant' | 'plus-tard' })
+  const [f, setF, effacerBrouillon] = useBrouillon('nouvelle-eleve', { prenom: '', nom: '', email: '', telephone: '', pays: 'France', enseignante: '', formule: (formulesActives(lireAdmin())[0] ?? 'Thabat') as Formule, periodicite: 'Mensuelle', debut: aujourdhui(), statut: 'inscription' as StatutEleve, invitation: 'plus-tard' as 'maintenant' | 'plus-tard' })
   const [erreur, setErreur] = useState<string | null>(null)
   const set = (k: keyof typeof f) => (e: { target: { value: string } }) => setF({ ...f, [k]: e.target.value })
   const valider = async () => {
@@ -129,11 +128,11 @@ export function NouvelleEleve() {
           <div className="a-form">
             <label className="a-champ">Statut de l’inscription<select value={f.statut} onChange={set('statut')}><option value="inscription">Inscription en cours</option><option value="active">Active</option></select></label>
             <label className="a-champ">Enseignante<select value={f.enseignante} onChange={set('enseignante')}><option value="">À attribuer plus tard</option>{Object.values(enseignantes).map((e) => <option key={e.id} value={e.id}>{e.prenom} {e.nom}</option>)}</select></label>
-            <label className="a-champ">Formule<select value={f.formule} onChange={set('formule')}>{FORMULES.map((x) => <option key={x}>{x}</option>)}</select></label>
-            <label className="a-champ">Périodicité du paiement<select value={f.periodicite} onChange={set('periodicite')}>{d.formules[f.formule].periodicites.map((x) => <option key={x}>{x}</option>)}</select></label>
+            <label className="a-champ">Formule<select value={f.formule} onChange={set('formule')}>{formulesActives(d).map((x) => <option key={x}>{x}</option>)}</select></label>
+            <label className="a-champ">Périodicité du paiement<select value={f.periodicite} onChange={set('periodicite')}>{(d.formules[f.formule]?.periodicites ?? []).map((x) => <option key={x}>{x}</option>)}</select></label>
             <label className="a-champ">Date de début<input type="date" value={f.debut} onChange={set('debut')} /></label>
           </div>
-          <p className="discret" style={{ fontSize: 13, margin: '10px 0 0' }}>{f.formule} : {d.formules[f.formule].seances} séance{d.formules[f.formule].seances > 1 ? 's' : ''} par semaine · {euros(d.formules[f.formule].tarif)} par mois.</p>
+          {d.formules[f.formule] && <p className="discret" style={{ fontSize: 13, margin: '10px 0 0' }}>{f.formule} : {d.formules[f.formule].seances} séance{d.formules[f.formule].seances > 1 ? 's' : ''} par semaine · {euros(d.formules[f.formule].tarif)} par mois.</p>}
         </Section>
         <ChoixInvitation valeur={f.invitation} onChange={(v) => setF({ ...f, invitation: v })} />
         {erreur && <Note ton="alerte">{erreur}</Note>}

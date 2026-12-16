@@ -18,6 +18,7 @@ import { SEUIL_ALERTE } from '../suivi/notifs'
 import { useProgrammes } from '../programme/store'
 import type { CleAvatar } from '../profil/store'
 import { STATUTS_SEANCE, aujourdhui, ajouterJoursA, heureChamp, seancesEntre, usePlanning } from '../planning/store'
+import { EntreeFormations } from '../formations/Pages'
 
 const jourLong = () => {
   const s = new Date().toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' })
@@ -96,6 +97,7 @@ export default function Aujourdhui() {
       ]} />
 
       <CoursDuJour cours={planning} lienPlanning="/enseignante/planning" />
+      <EntreeFormations role="enseignante" />
 
       <AAccompagner lienTout="/enseignante/eleves" eleves={MODE_REEL ? aAccompagner : [
         { id: 'maryam', prenom: 'Maryam', raison: '2 suivis non renseignés cette semaine', avatar: avatars.sable },

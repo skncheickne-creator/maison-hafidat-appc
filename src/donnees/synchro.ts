@@ -20,6 +20,7 @@ import { ecouterBibliotheque, injecterBibliotheque, lireBibliotheque, type Resso
 import { ecouterMessages, injecterMessages, lireMessages, type MessageServeur } from '../messagerie/store'
 import type { DocumentPro } from '../profil/equipe'
 import { ecouterCampagnes, injecterCampagnes, lireCampagnes, type Campagne, type Envoi } from '../notifs/campagnes'
+import { ecouterFormations, injecterFormations, lireFormations, type Formation } from '../formations/store'
 import { ecouterPlanning, injecterPlanning, lirePlanning, type Creneau, type Seance } from '../planning/store'
 import { cleReponse, ecouterSondages, injecterSondages, lireSondages, type Reponse, type Sondage } from '../sondages/store'
 import { ecouterAlternatifs, injecterAlternatifs, lireAlternatifs, type ProgrammeAlternatif } from '../programme/alternatifs'
@@ -255,6 +256,16 @@ LIAISONS.push(
     ecouter: ecouterCampagnes,
   },
 )
+
+/* ---------- Formations et séminaires ---------- */
+
+LIAISONS.push({
+  // Écrites par l'administration ; lues par les personnes qui y ont accès (règle du serveur).
+  collection: 'formation', roles: ['admin', 'eleve', 'enseignante'], ecrit: () => false,
+  extraire: () => Object.fromEntries(Object.values(lireFormations()).map((f) => [f.id, { eleve: null, enseignante: null, donnees: f }])),
+  injecter: (l) => injecterFormations(Object.fromEntries(l.map((x) => [x.cle, x.donnees as Formation]))),
+  ecouter: ecouterFormations,
+})
 
 /* ---------- Planning des cours ---------- */
 

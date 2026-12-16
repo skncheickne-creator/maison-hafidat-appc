@@ -4,6 +4,7 @@ import { useState } from 'react'
 import { useEquipe } from '../profil/equipe'
 import { useProfils, type Formule } from '../profil/store'
 import { destinatairesDe, useAdmin, type Cible } from './store'
+import { lireAdmin, toutesFormules } from './store'
 
 type TypeCible = Cible['type']
 const LIBELLES: Record<TypeCible, string> = {
@@ -34,7 +35,7 @@ export default function ChoixCible({ valeur, onChange, types = Object.keys(LIBEL
           <label className="a-champ">Enseignante<select value={valeur.id} onChange={(e) => onChange({ type: 'eleves-enseignante', id: e.target.value })}>{Object.values(enseignantes).map((e) => <option key={e.id} value={e.id}>{e.prenom} {e.nom}</option>)}</select></label>
         )}
         {valeur.type === 'formule' && (
-          <label className="a-champ">Formule<select value={valeur.formule} onChange={(e) => onChange({ type: 'formule', formule: e.target.value as Formule })}>{(['Bidaya', 'Thabat', 'Itqan'] as Formule[]).map((f) => <option key={f}>{f}</option>)}</select></label>
+          <label className="a-champ">Formule<select value={valeur.formule} onChange={(e) => onChange({ type: 'formule', formule: e.target.value as Formule })}>{toutesFormules(lireAdmin()).map((f) => <option key={f}>{f}</option>)}</select></label>
         )}
       </div>
       {(valeur.type === 'eleves' || valeur.type === 'enseignantes') && (

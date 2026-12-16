@@ -46,7 +46,19 @@ export interface DossierEnseignante {
   id: string; email: string; statut: 'active' | 'suspendue'; arriveeLe: string
   invitation: { etat: EtatInvitation; le?: string }; notes: Note[]; jours: string
 }
-export interface ConfigFormule { seances: number; tarif: number; periodicites: string[]; modalites: string; description: string; tarifs?: Record<string, number>; fraisInscription?: number }
+export interface ConfigFormule {
+  seances: number; tarif: number; periodicites: string[]; modalites: string; description: string; tarifs?: Record<string, number>; fraisInscription?: number
+  /** Durée d'une séance (minutes) et conditions particulières. */
+  duree?: number; conditions?: string
+  /** Une formule désactivée n'est plus proposée aux nouvelles inscriptions ; archivée, elle est rangée à part. */
+  statut?: 'active' | 'desactivee' | 'archivee'
+  ordre?: number
+}
+/** Formules proposables (actives), dans l'ordre choisi. */
+const ORDRE_HISTORIQUE = ['Bidaya', 'Thabat', 'Itqan']
+const rang = ([k, c]: [string, ConfigFormule]) => c.ordre ?? (ORDRE_HISTORIQUE.includes(k) ? ORDRE_HISTORIQUE.indexOf(k) : 99)
+export const toutesFormules = (d: { formules: Record<string, ConfigFormule> }) => Object.entries(d.formules).sort((a, b) => rang(a) - rang(b) || a[0].localeCompare(b[0])).map(([k]) => k)
+export const formulesActives = (d: { formules: Record<string, ConfigFormule> }) => toutesFormules(d).filter((k) => (d.formules[k].statut ?? 'active') === 'active')
 export interface Paiement { id: string; eleve: string; montant: number; date: string; mode: string; periode: string; statut: 'recu' | 'attente' }
 export interface Relance { id: string; eleve: string; date: string; motif: string; canal: string; par: string }
 export type StatutSuivi = 'non-renseigne' | 'attente' | 'traite'
@@ -255,7 +267,7 @@ function lire(): Donnees {
     cache = { ...base, ...s, eleves: { ...base.eleves, ...s.eleves }, enseignantes: { ...base.enseignantes, ...s.enseignantes } }
     // Données enregistrées avant l'ajout des tarifs par périodicité, des créneaux et du prénom de la fondatrice.
     const c = cache!
-    c.formules = Object.fromEntries(Object.entries(c.formules).map(([k, f]) => [k, { ...DEMO.formules[k as Formule], ...f, tarifs: f.tarifs ?? DEMO.formules[k as Formule].tarifs }])) as Donnees['formules']
+    c.formules = Object.fromEntries(Object.entries(c.formules).map(([k, f]) => [k, { ...DEMO.formules[k as Formule], ...f, tarifs: f.tarifs ?? DEMO.formules[k as Formule]?.tarifs }])) as Donnees['formules']
     c.comptes = c.comptes.map((x) => (x.id === 'fondatrice' && x.prenom === 'Fondatrice' ? { ...x, prenom: '', avatar: x.avatar ?? 'ivoire' } : x))
     c.eleves = Object.fromEntries(Object.entries(c.eleves).map(([k, e]) => [k, e.creneaux === undefined && DEMO.eleves[k]?.creneaux ? { ...e, creneaux: DEMO.eleves[k].creneaux } : e]))
   } catch { cache = INITIAL() }
@@ -327,7 +339,7 @@ export function ajouterEleve(e: { prenom: string; nom: string; email: string; te
   })
   const f = lire().formules[e.formule]
   const renouv = new Date(e.debut); renouv.setMonth(renouv.getMonth() + ({ Mensuelle: 1, Trimestrielle: 3, Semestrielle: 6, Annuelle: 12 } as Record<string, number>)[e.periodicite])
-  majAbonnement(id, { formule: e.formule, seances: f.seances, periodicite: e.periodicite as never, renouvellement: renouv.toISOString().slice(0, 10), statut: 'En attente' })
+  majAbonnement(id, { formule: e.formule, seances: f?.seances ?? 1, periodicite: e.periodicite as never, renouvellement: renouv.toISOString().slice(0, 10), statut: 'En attente' })
   maj((d) => ({ eleves: { ...d.eleves, [id]: { id, email: e.email, telephone: e.telephone, pays: e.pays, statut: 'inscription', enseignante: e.enseignante, inscritLe: aujourdhui(), debutAbonnement: e.debut, invitation: { etat: 'a-envoyer' }, notes: [] } } }),
     `Élève ajoutée : ${e.prenom} ${e.nom}`)
   return id

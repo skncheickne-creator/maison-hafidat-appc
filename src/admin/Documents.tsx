@@ -4,8 +4,8 @@
 
 import { useRef, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
-import { enregistrerFichier, supprimerFichier, tailleLisible } from '../ressources/fichiers'
-import { TYPES_DOCUMENT, enregistrerDocument, supprimerDocument, useEquipe, type DocumentPro, type TypeDocument } from '../profil/equipe'
+import { enregistrerFichier, supprimerFichier, tailleLisible, useUrl } from '../ressources/fichiers'
+import { TYPES_DOCUMENT, enregistrerDocument, supprimerDocument, useEquipe, type DocumentPro, type TypeDocument, type VersionDocument } from '../profil/equipe'
 import { useProfils } from '../profil/store'
 import { aujourdhui, maj, nouvelId, useAdmin } from './store'
 import CadreAdmin, { EnTeteAdmin, Filtres, IA, Note, Recherche, Statut, Tableau, dateFr } from './ui'
@@ -36,6 +36,7 @@ export default function DocumentsAdmin() {
   const [aSupprimer, setASupprimer] = useState<string | null>(null)
   const remplacer = useRef<HTMLInputElement>(null)
   const [cible, setCible] = useState<DocumentPro | null>(null)
+  const [edition, setEdition] = useState<string | null>(null)
   const nomDe = (dest: string) => dest === 'toutes' ? 'Toutes les enseignantes' : dest === 'eleves' ? 'Toutes les élèves' : dest === 'institut' ? 'Tout l’institut'
     : eleves[dest] ? `${eleves[dest].prenom} ${eleves[dest].nom}` : enseignantes[dest] ? `${enseignantes[dest].prenom} ${enseignantes[dest].nom}` : dest
   const individuel = (d: DocumentPro) => !['toutes', 'eleves', 'institut'].includes(d.destinataire)
@@ -47,10 +48,11 @@ export default function DocumentsAdmin() {
     if (f.type !== 'application/pdf') return setMessage('Importez un fichier PDF.')
     let ref: string
     try { ref = await enregistrerFichier(f, dossierDocument(d.destinataire)) } catch (e) { return setMessage((e as Error).message) }
-    if (d.ref.startsWith('idb:') || d.ref.startsWith('sb:')) supprimerFichier(d.ref)
-    enregistrerDocument({ ...d, ref, nom: f.name, taille: f.size, majLe: aujourdhui() })
-    maj(() => ({}), `Document remplacé : ${d.titre} (${nomDe(d.destinataire)})`)
-    setMessage(`« ${d.titre} » a été remplacé.`)
+    // L'ancien fichier est gardé comme version précédente (un contrat signé n'est jamais perdu).
+    const ancienne = { ref: d.ref, nom: d.nom, taille: d.taille, le: d.majLe, signee: !!d.signe }
+    enregistrerDocument({ ...d, ref, nom: f.name, taille: f.size, majLe: aujourdhui(), signe: false, versions: [ancienne, ...(d.versions ?? [])] })
+    maj(() => ({}), `Document remplacé : ${d.titre} (${nomDe(d.destinataire)}), version précédente conservée`)
+    setMessage(`« ${d.titre} » a été remplacé. La version précédente${ancienne.signee ? ', signée,' : ''} est conservée dans ses versions.`)
   }
 
   return (
@@ -62,13 +64,13 @@ export default function DocumentsAdmin() {
       <Filtres label="Catégorie" valeur={groupe} onChange={setGroupe} options={[['tous', 'Tous', documents.length], ['eleves', 'Élèves'], ['enseignantes', 'Enseignantes'], ['individuels', 'Individuels'], ['communs', 'Communs']]} />
       <Tableau colonnes={[{ titre: 'Document', largeur: '1.8fr', mobile: 'titre' }, { titre: 'Type', largeur: '1.2fr' }, { titre: 'Visible par', largeur: '1.3fr' }, { titre: 'Mis à jour', largeur: '.8fr' }, { titre: '', largeur: '1.5fr' , mobile: 'bloc' }]}
         lignes={liste.map((d) => ({ cle: d.id, cellules: [
-          <span><span style={{ display: 'block' }}>{d.titre}</span><span className="discret" style={{ display: 'block', fontWeight: 400, fontSize: 12.5 }}>{d.nom}{d.taille ? ` · ${tailleLisible(d.taille)}` : ''}</span></span>,
+          <span><span style={{ display: 'block' }}>{d.titre}{d.signe && <> <Statut fond="#E3E8D5" encre="#3F4A26">signé</Statut></>}</span><span className="discret" style={{ display: 'block', fontWeight: 400, fontSize: 12.5 }}>{d.nom}{d.taille ? ` · ${tailleLisible(d.taille)}` : ''}</span>{edition === d.id && <EditionDocument d={d} fermer={(m) => { setEdition(null); if (m) setMessage(m) }} />}</span>,
           TYPES_DOCUMENT[d.type],
           <span>{nomDe(d.destinataire)}{individuel(d) && <> <Statut fond="#F3E4CC" encre="#8A5A3C">confidentiel</Statut></>}</span>,
           dateFr(d.majLe),
           aSupprimer === d.id
-            ? <span style={{ display: 'inline-flex', gap: 6 }}><button type="button" className="a-btn a-petit" style={{ background: '#8A2A22' }} onClick={() => { if (d.ref.startsWith('idb:') || d.ref.startsWith('sb:')) supprimerFichier(d.ref); supprimerDocument(d.id); maj(() => ({}), `Document supprimé : ${d.titre}`); setASupprimer(null); setMessage('Document supprimé.') }}>Confirmer</button><button type="button" className="a-btn-discret a-petit" onClick={() => setASupprimer(null)}>Annuler</button></span>
-            : <span style={{ display: 'inline-flex', gap: 6, flexWrap: 'wrap' }}><button type="button" className="a-btn-discret a-petit" onClick={() => { setCible(d); remplacer.current?.click() }}>Remplacer</button><button type="button" className="a-btn-discret a-petit" style={{ color: '#8A2A22' }} onClick={() => setASupprimer(d.id)}>Supprimer</button></span>,
+            ? <span style={{ display: 'inline-flex', gap: 6 }}><button type="button" className="a-btn a-petit" style={{ background: '#8A2A22' }} title="Supprime aussi les versions précédentes" onClick={() => { [d.ref, ...(d.versions ?? []).map((v) => v.ref)].forEach((r) => { if (r.startsWith('idb:') || r.startsWith('sb:')) supprimerFichier(r) }); supprimerDocument(d.id); maj(() => ({}), `Document supprimé : ${d.titre}`); setASupprimer(null); setMessage('Document supprimé.') }}>Confirmer</button><button type="button" className="a-btn-discret a-petit" onClick={() => setASupprimer(null)}>Annuler</button></span>
+            : <span style={{ display: 'inline-flex', gap: 6, flexWrap: 'wrap' }}><button type="button" className="a-btn-discret a-petit" onClick={() => setEdition(edition === d.id ? null : d.id)}>Modifier{d.versions?.length ? ` · ${d.versions.length} version${d.versions.length > 1 ? 's' : ''}` : ''}</button><button type="button" className="a-btn-discret a-petit" onClick={() => { setCible(d); remplacer.current?.click() }}>Remplacer</button><button type="button" className="a-btn-discret a-petit" style={{ color: '#8A2A22' }} onClick={() => setASupprimer(d.id)}>Supprimer</button></span>,
         ] }))} vide="Aucun document." />
       <input ref={remplacer} type="file" accept="application/pdf" hidden onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f && cible) actualiser(cible, f) }} />
       <Note>{MODE_REEL ? 'Les fichiers sont stockés de façon privée : seules les personnes concernées peuvent les ouvrir, avec des liens valables une heure. 50 Mo au maximum par fichier.' : "Démonstration : les fichiers importés restent sur cet appareil. En production, ils seront stockés de façon privée et seules les personnes concernées pourront les ouvrir."}</Note>
@@ -122,4 +124,32 @@ function FormDocument({ pour, fermer }: { pour?: string; fermer: (message?: stri
       <input ref={fichier} type="file" accept="application/pdf" hidden onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) publier(f) }} />
     </div>
   )
+}
+
+/** Modifier un document sans le recréer : titre, type, mention « signé », versions précédentes. */
+function EditionDocument({ d, fermer }: { d: DocumentPro; fermer: (message?: string) => void }) {
+  const [titre, setTitre] = useState(d.titre)
+  const [type, setType] = useState<TypeDocument>(d.type)
+  const [signe, setSigne] = useState(!!d.signe)
+  return (
+    <span onClick={(e) => e.stopPropagation()} style={{ display: 'grid', gap: 8, marginTop: 10, padding: 12, borderRadius: 8, background: '#EFE3D3', fontWeight: 400 }}>
+      <label className="a-champ">Titre<input value={titre} onChange={(e) => setTitre(e.target.value)} /></label>
+      <label className="a-champ">Type<select value={type} onChange={(e) => setType(e.target.value as TypeDocument)}>{(Object.keys(TYPES_DOCUMENT) as TypeDocument[]).map((k) => <option key={k} value={k}>{TYPES_DOCUMENT[k]}</option>)}</select></label>
+      <label style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 13.5 }}><input type="checkbox" checked={signe} onChange={(e) => setSigne(e.target.checked)} style={{ width: 17, height: 17, accentColor: 'var(--bordeaux)' }} />Cette version est signée</label>
+      {(d.versions ?? []).length > 0 && (
+        <span style={{ display: 'grid', gap: 4 }}>
+          <span className="a-champ">Versions précédentes</span>
+          {(d.versions ?? []).map((v) => <LienVersion key={v.ref} v={v} />)}
+        </span>
+      )}
+      <span style={{ display: 'flex', gap: 6 }}>
+        <button type="button" className="a-btn a-petit" disabled={!titre.trim()} onClick={() => { enregistrerDocument({ ...d, titre: titre.trim(), type, signe }); maj(() => ({}), `Document modifié : ${titre.trim()}`); fermer('Document modifié.') }}>Enregistrer</button>
+        <button type="button" className="a-btn-discret a-petit" onClick={() => fermer()}>Annuler</button>
+      </span>
+    </span>
+  )
+}
+function LienVersion({ v }: { v: VersionDocument }) {
+  const url = useUrl(v.ref)
+  return <a href={url ?? undefined} target="_blank" rel="noreferrer" style={{ fontSize: 13, color: 'var(--bordeaux)' }}>{v.nom} · jusqu’au {dateFr(v.le)}{v.signee ? ' · signée' : ''}</a>
 }

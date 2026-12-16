@@ -8,6 +8,7 @@
 -- sondage_reponse : chaque élève écrit et lit sa propre réponse ; l'administration les lit toutes.
 -- carte_binome   : ce que l'élève a choisi de montrer à son binôme (présentation, objectifs, disponibilités…),
 --                   lu par elle et par son binôme uniquement ; jamais le nom, la photo ni le reste du profil.
+-- formation       : formations et séminaires, lus par les personnes qui y ont accès ; fichiers dans formation/<id>/.
 -- creneau, seance : planning des cours. Lus par l'élève et son enseignante ; l'administration écrit tout,
 --                   l'enseignante renseigne les cours de ses élèves (statut, report, rattrapage, lien).
 -- resultats_sondage(id) : pourcentages pour les destinataires quand l'administration les a rendus visibles,
@@ -21,6 +22,19 @@ language sql stable security definer set search_path = '' as $$
 $$;
 revoke execute on function public.mon_binome() from public, anon;
 grant execute on function public.mon_binome() to authenticated;
+
+-- Formations : accès d'une personne à une formation publiée et non archivée.
+create or replace function public.acces_formation(id_formation text) returns boolean
+language sql stable security definer set search_path = '' as $$
+  select exists (
+    select 1 from public.enregistrements f
+    where f.collection = 'formation' and f.cle = id_formation
+      and coalesce(f.donnees->>'publiee', 'false') = 'true' and coalesce(f.donnees->>'archivee', 'false') <> 'true'
+      and ((public.mon_role() = 'eleve' and (f.donnees->'acces'->>'eleves' = 'toutes' or f.donnees->'acces'->'eleves' ? public.mon_dossier()))
+        or (public.mon_role() = 'enseignante' and coalesce(f.donnees->'acces'->>'enseignantes', 'false') = 'true')))
+$$;
+revoke execute on function public.acces_formation(text) from public, anon;
+grant execute on function public.acces_formation(text) to authenticated;
 
 -- Messagerie : une élève peut aussi écrire à son binôme (en plus de son enseignante et de l'administration).
 create or replace function public.peut_ecrire_message(d jsonb) returns boolean
@@ -72,6 +86,7 @@ create policy "lecture" on public.enregistrements for select to authenticated us
       and coalesce(donnees->>'brouillon', 'false') <> 'true')
   or (collection = 'sondage_reponse' and (select public.mon_role()) = 'eleve' and eleve = (select public.mon_dossier()))
   or (collection = 'carte_binome' and (eleve = (select public.mon_dossier()) or cle = (select public.mon_binome())))
+  or (collection = 'formation' and public.acces_formation(cle))
 );
 
 -- Création (règle complète)
@@ -185,6 +200,7 @@ begin
   if d1 = 'conversation' then return public.membre_conversation(d2); end if;
   if public.est_admin() then return true; end if;
   if moi is null then return false; end if;
+  if d1 = 'formation' then return public.acces_formation(d2); end if;
   return d1 = 'institut' or d1 = 'photo-enseignante'
     or (d1 = 'equipe' and role = 'enseignante')
     or (d1 = 'eleve' and role = 'eleve' and d2 = moi)

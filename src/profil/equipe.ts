@@ -17,7 +17,9 @@ export const TYPES_DOCUMENT: Record<TypeDocument, string> = {
   'contrat-eleve': 'Contrat d’accompagnement', engagement: 'Document d’engagement', individuel: 'Document administratif individuel', commun: 'Document commun à l’institut',
 }
 /** Destinataire : 'toutes' (toutes les enseignantes), 'eleves' (toutes les élèves), 'institut' (tout le monde) ou l'identifiant d'une personne. */
-export interface DocumentPro { id: string; titre: string; type: TypeDocument; destinataire: 'toutes' | 'eleves' | 'institut' | string; ref: string; nom: string; taille?: number; majLe: string }
+/** Version précédente d'un document (gardée quand on le remplace, par exemple un contrat déjà signé). */
+export interface VersionDocument { ref: string; nom: string; taille?: number; le: string; signee?: boolean }
+export interface DocumentPro { id: string; titre: string; type: TypeDocument; destinataire: 'toutes' | 'eleves' | 'institut' | string; ref: string; nom: string; taille?: number; majLe: string; signe?: boolean; versions?: VersionDocument[] }
 
 interface Donnees { enseignantes: Record<string, ProfilEnseignante>; documents: DocumentPro[]; notifications: Record<string, boolean>; v2?: boolean }
 

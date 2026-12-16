@@ -64,6 +64,7 @@ export const RUBRIQUES: Rubrique[] = [
 
   { cle: 'pedagogie', nom: 'Suivi pédagogique', lien: '/admin/pedagogie', icone: IA.suivi, groupe: 'Pédagogie', permission: 'pedagogie', etat: 'partiel', detail: 'Suivis, fiches, évaluations et présences' },
   { cle: 'signalements', nom: 'Signalements des enseignantes', lien: '/admin/signalements', icone: IA.drapeau, groupe: 'Pédagogie', permission: 'pedagogie', etat: 'demo', detail: 'Difficultés signalées par les enseignantes' },
+  { cle: 'formations', nom: 'Formations et séminaires', lien: '/admin/formations', icone: IA.calendrier, groupe: 'Pédagogie', etat: 'partiel', detail: 'Séminaires, chapitres, replays et supports' },
   { cle: 'planning', nom: 'Planning des cours', lien: '/admin/planning', icone: IA.calendrier, groupe: 'Pédagogie', etat: 'partiel', detail: 'Créneaux, reports, absences et rattrapages' },
   { cle: 'calendrier', nom: 'Calendrier de l’institut', lien: '/admin/calendrier', icone: IA.calendrier, groupe: 'Pédagogie', etat: 'demo', detail: 'Vacances, séminaires, réunions et fermetures' },
   { cle: 'ressources', nom: 'Ressources', lien: '/admin/contenus', icone: IA.ressources, groupe: 'Pédagogie', permission: 'ressources', etat: 'partiel', detail: 'Bibliothèque des élèves' },

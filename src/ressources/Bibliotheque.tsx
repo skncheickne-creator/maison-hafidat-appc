@@ -6,6 +6,7 @@ import { Retour } from '../commun/Icones'
 import { dateCourte } from '../programme/moteur'
 import { tailleLisible, useUrl } from './fichiers'
 import { eleveConnectee, LIBELLES_TYPE, triees, useBibliotheque, visiblePour, type Fichier, type Ressource } from './store'
+import { EntreeFormations } from '../formations/Pages'
 
 const LecteurPdf = lazy(() => import('./LecteurPdf'))
 
@@ -37,6 +38,7 @@ export function Ressources() {
     <div className="ecran">
       <h1 className="titre-page">Ressources</h1>
       <p className="discret" style={{ margin: '6px 0 0', fontSize: 14 }}>Les supports préparés pour t’accompagner dans ton apprentissage.</p>
+      <EntreeFormations role="eleve" />
 
       {visibles.length > 0 && (
         <section style={{ marginTop: 24 }} aria-label="Dernières publications">

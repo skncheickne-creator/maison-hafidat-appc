@@ -21,7 +21,8 @@ export interface ProfilEleve {
   visibilite: Partial<Record<Champ, Visibilite>>
   binome: string | null
 }
-export type Formule = 'Bidaya' | 'Thabat' | 'Itqan'
+/** Nom d'une formule d'accompagnement (Bidaya, Thabat, Itqan… ou toute formule créée par l'administration). */
+export type Formule = string
 export interface Abonnement { formule: Formule; seances: number; periodicite: 'Mensuelle' | 'Trimestrielle' | 'Semestrielle' | 'Annuelle'; renouvellement: string; statut: 'À jour' | 'En attente' | 'En retard' }
 export const SEANCES_PAR_FORMULE: Record<Formule, number> = { Bidaya: 1, Thabat: 2, Itqan: 3 }
 
