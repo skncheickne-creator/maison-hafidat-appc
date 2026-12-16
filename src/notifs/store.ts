@@ -15,6 +15,8 @@ export interface NotifServeur {
   action?: string
   creeLe: string // ISO
   test?: boolean
+  image?: string
+  couleur?: string
 }
 
 const CLE = 'mh-notifs-serveur'

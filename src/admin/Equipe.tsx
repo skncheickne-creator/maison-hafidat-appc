@@ -21,7 +21,7 @@ export function NotificationsAdmin() {
   const ouvrir = (id: string, lien: string) => { maj((x) => ({ notifications: x.notifications.map((n) => (n.id === id ? { ...n, lu: true } : n)) })); naviguer(lien) }
   return (
     <CadreAdmin actif="accueil">
-      <EnTeteAdmin titre="Notifications" surtitre="Accueil" retour="/admin" actions={<>{d.notifications.some((n) => !n.lu) && <button type="button" className="a-btn-discret a-petit" onClick={() => maj((x) => ({ notifications: x.notifications.map((n) => ({ ...n, lu: true })) }))}>Tout marquer comme lu</button>}<Link to="/admin/notifications/test" className="a-btn-contour a-petit">Envoyer une notification de test</Link></>} />
+      <EnTeteAdmin titre="Notifications" surtitre="Accueil" retour="/admin" actions={<>{d.notifications.some((n) => !n.lu) && <button type="button" className="a-btn-discret a-petit" onClick={() => maj((x) => ({ notifications: x.notifications.map((n) => ({ ...n, lu: true })) }))}>Tout marquer comme lu</button>}<Link to="/admin/notifications-perso" className="a-btn-contour a-petit">Notifications personnalisées</Link></>} />
       <ul style={{ listStyle: 'none', margin: 0, padding: 0, borderTop: '1px solid var(--sable-fonce)' }}>
         {d.notifications.map((n) => (
           <li key={n.id}>

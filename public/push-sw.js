@@ -12,6 +12,9 @@ self.addEventListener('push', (event) => {
     tag: d.id || undefined,
     data: { lien: d.lien || '/' },
     lang: 'fr',
+    // Notifications illustrées de l'administration : grande image et bouton (Android ; ignorés par iOS).
+    ...(d.image ? { image: d.image } : {}),
+    ...(d.action ? { actions: [{ action: 'ouvrir', title: d.action }] } : {}),
   }))
 })
 

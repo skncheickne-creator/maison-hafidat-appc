@@ -19,6 +19,7 @@ import { ecouterCours, injecterCours, lireCours, type Evaluation, type Fiche, ty
 import { ecouterBibliotheque, injecterBibliotheque, lireBibliotheque, type Ressource } from '../ressources/store'
 import { ecouterMessages, injecterMessages, lireMessages, type MessageServeur } from '../messagerie/store'
 import type { DocumentPro } from '../profil/equipe'
+import { ecouterCampagnes, injecterCampagnes, lireCampagnes, type Campagne, type Envoi } from '../notifs/campagnes'
 import { ecouterPlanning, injecterPlanning, lirePlanning, type Creneau, type Seance } from '../planning/store'
 import { cleReponse, ecouterSondages, injecterSondages, lireSondages, type Reponse, type Sondage } from '../sondages/store'
 import { ecouterAlternatifs, injecterAlternatifs, lireAlternatifs, type ProgrammeAlternatif } from '../programme/alternatifs'
@@ -236,6 +237,24 @@ LIAISONS.push({
   injecter: (l) => injecterAlternatifs(Object.fromEntries(l.map((x) => [x.cle, x.donnees as ProgrammeAlternatif[]]))),
   ecouter: ecouterAlternatifs,
 })
+
+/* ---------- Notifications personnalisées ---------- */
+
+LIAISONS.push(
+  {
+    collection: 'campagne_notif', roles: ['admin'], ecrit: () => false,
+    extraire: () => Object.fromEntries(Object.values(lireCampagnes().campagnes).map((c) => [c.id, { eleve: null, enseignante: null, donnees: c }])),
+    injecter: (l) => injecterCampagnes({ campagnes: Object.fromEntries(l.map((x) => [x.cle, x.donnees as Campagne])) }),
+    ecouter: ecouterCampagnes,
+  },
+  {
+    // Historique écrit par le serveur à chaque envoi.
+    collection: 'campagne_envoi', roles: ['admin'], ecrit: () => false,
+    extraire: () => Object.fromEntries(Object.values(lireCampagnes().envois).map((e) => [e.id, { eleve: null, enseignante: null, donnees: e }])),
+    injecter: (l) => injecterCampagnes({ envois: Object.fromEntries(l.map((x) => [x.cle, x.donnees as Envoi])) }),
+    ecouter: ecouterCampagnes,
+  },
+)
 
 /* ---------- Planning des cours ---------- */
 

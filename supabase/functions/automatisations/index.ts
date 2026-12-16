@@ -6,6 +6,7 @@
 //   alertes       9 h : élèves sans suivi depuis 2 jours ou plus (repos exclus) → notification à l'enseignante,
 //                       et récapitulatif par e-mail à l'administration si la clé Brevo est configurée (facultatif)
 //   envoyer-emails   : e-mails écrits dans l'administration (un par destinataire, prénom remplacé, pièces jointes)
+//   campagnes     toutes les 15 min (et à la demande de l'administration) : notifications personnalisées programmées
 //   rappel_cours  toutes les 30 min : « ton cours commence dans une heure » à l'élève et à son enseignante
 //   evenement        : nouveau suivi → enseignante ; mot de l'enseignante ou fiche → élève ; message → autres membres ;
 //                      cours reporté, annulé, rattrapage prévu, lien changé → élève (et enseignante si l'administration agit) ;
@@ -22,7 +23,7 @@ const SEUIL_ALERTE = 2
 const serveur = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!, { auth: { persistSession: false, autoRefreshToken: false } })
 
 type Ligne = { collection: string; cle: string; eleve: string | null; enseignante: string | null; donnees: any }
-type Notif = { id: string; pour: { type: 'eleve' | 'enseignante'; id: string }; categorie: string; titre: string; detail?: string; lien?: string; action?: string; creeLe: string }
+type Notif = { id: string; pour: { type: 'eleve' | 'enseignante'; id: string }; categorie: string; titre: string; detail?: string; lien?: string; action?: string; creeLe: string; image?: string; couleur?: string }
 
 /* ---------- Dates (heure de Dakar = UTC) ---------- */
 const aujourdhui = () => new Date().toISOString().slice(0, 10)
@@ -122,6 +123,111 @@ async function rappelCours() {
   return { rappels: n }
 }
 
+/* ---------- Notifications personnalisées (campagnes) ---------- */
+const PAGES: Record<string, { eleve: string; enseignante: string }> = {
+  accueil: { eleve: '/eleve', enseignante: '/enseignante' }, suivi: { eleve: '/eleve/suivi', enseignante: '/enseignante/eleves' },
+  coran: { eleve: '/eleve/coran', enseignante: '/enseignante/eleves' }, cours: { eleve: '/eleve/coran?onglet=cours', enseignante: '/enseignante/planning' },
+  ressources: { eleve: '/eleve/ressources', enseignante: '/enseignante' }, messages: { eleve: '/eleve/messages', enseignante: '/enseignante/messages' },
+  profil: { eleve: '/eleve/profil', enseignante: '/enseignante/profil' }, planning: { eleve: '/eleve/coran?onglet=cours', enseignante: '/enseignante/planning' },
+}
+const COULEURS: Record<string, string> = { bordeaux: '#6E2633', olive: '#5E6B3A', ardoise: '#3F5A6B', or: '#A3803F' }
+/** Date (AAAA-MM-JJ) et jour de la semaine (1 = lundi) d'un instant dans un fuseau. */
+function dateDans(fuseau: string, t: number) {
+  const p = Object.fromEntries(new Intl.DateTimeFormat('en-CA', { timeZone: fuseau, year: 'numeric', month: '2-digit', day: '2-digit' }).formatToParts(new Date(t)).map((x) => [x.type, x.value]))
+  const d = `${p.year}-${p.month}-${p.day}`
+  return { d, jour: jourIso(d), jourDuMois: Number(p.day) }
+}
+/** Occurrence due maintenant (clé et instant), ou rien. Fenêtre de rattrapage : 6 heures. */
+function occurrenceDue(c: any, maintenant: number): { cle: string } | null {
+  const f = c.fuseau || 'Europe/Paris'
+  if (c.frequence === 'maintenant') return { cle: 'maintenant-' + (c.majLe ?? '') }
+  if (c.frequence === 'une-fois') {
+    const t = new Date(instantMural(c.date, c.heure, f)).getTime()
+    return maintenant >= t && maintenant - t < 6 * 3600_000 ? { cle: 'une-fois-' + c.date + '-' + c.heure } : null
+  }
+  for (const decalageJours of [0, -1]) { // aujourd'hui, ou hier soir si l'heure vient de passer minuit
+    const { d, jour, jourDuMois } = dateDans(f, maintenant + decalageJours * 86400_000)
+    if ((c.date && d < c.date) || (c.fin && d > c.fin)) continue
+    if (c.frequence === 'hebdomadaire' && !(c.jours ?? []).includes(jour)) continue
+    if (c.frequence === 'mensuelle' && jourDuMois !== (c.jourDuMois ?? 1)) continue
+    const t = new Date(instantMural(d, c.heure, f)).getTime()
+    if (maintenant >= t && maintenant - t < 6 * 3600_000) return { cle: d }
+  }
+  return null
+}
+async function resoudreCible(c: any): Promise<{ eleves: string[]; enseignantes: string[] }> {
+  const { data: comptes } = await serveur.from('comptes').select('role, dossier, statut').eq('statut', 'actif')
+  const eleves = (comptes ?? []).filter((x: any) => x.role === 'eleve' && x.dossier).map((x: any) => x.dossier as string)
+  const ens = (comptes ?? []).filter((x: any) => x.role === 'enseignante' && x.dossier).map((x: any) => x.dossier as string)
+  const actifsE = new Set(eleves), actifsT = new Set(ens)
+  const cible = c.cible ?? {}
+  switch (cible.type) {
+    case 'toutes-eleves': return { eleves, enseignantes: [] }
+    case 'toutes-enseignantes': return { eleves: [], enseignantes: ens }
+    case 'institut': return { eleves, enseignantes: ens }
+    case 'eleves-enseignante': {
+      const profils = await lignes('profil_eleve')
+      return { eleves: profils.filter((p) => p.enseignante === cible.id && actifsE.has(p.cle)).map((p) => p.cle), enseignantes: [] }
+    }
+    case 'formule': {
+      const abos = await lignes('abonnement')
+      return { eleves: abos.filter((a) => a.donnees?.formule === cible.formule && actifsE.has(a.cle)).map((a) => a.cle), enseignantes: [] }
+    }
+    default: return { eleves: (c.destinataires?.eleves ?? []).filter((x: string) => actifsE.has(x)), enseignantes: (c.destinataires?.enseignantes ?? []).filter((x: string) => actifsT.has(x)) }
+  }
+}
+async function remplitCondition(condition: string, eleve: string, jour: string) {
+  if (!condition || condition === 'aucune') return true
+  if (condition === 'jour-de-travail' || condition === 'suivi-non-renseigne') {
+    const prog = (await ligne('programme', eleve))?.donnees
+    if (!prevoitTravail(prog, jour)) return false
+    if (condition === 'jour-de-travail') return true
+    const suivis = await lignes('suivi', (q) => q.eq('eleve', eleve))
+    return !suivis.some((s) => s.donnees?.date === jour)
+  }
+  const debut = new Date(jour + 'T00:00:00Z').getTime() - 12 * 3600_000
+  const cours = (await seancesEntre(debut, debut + 36 * 3600_000)).filter((s) => s.eleve === eleve && s.statut === 'prevu' && new Date(s.debut).toISOString().slice(0, 10) === jour)
+  return condition === 'cours-aujourdhui' ? cours.length > 0 : cours.length === 0
+}
+
+async function campagnes() {
+  const maintenant = Date.now()
+  let envoyees = 0
+  const envois = new Set((await lignes('campagne_envoi')).map((e) => e.cle))
+  for (const { donnees: c } of await lignes('campagne_notif')) {
+    if (!c?.actif || c.modele) continue
+    const occ = occurrenceDue(c, maintenant)
+    if (!occ) continue
+    const cleEnvoi = `${c.id}:${occ.cle}`
+    if (envois.has(cleEnvoi)) continue
+    // On réserve l'envoi d'abord : deux traitements simultanés n'enverront pas deux fois.
+    const { error: dejaPris } = await serveur.from('enregistrements').insert({ collection: 'campagne_envoi', cle: cleEnvoi, donnees: { id: cleEnvoi, campagne: c.id, le: new Date().toISOString(), nombre: 0, statut: 'envoye' } })
+    if (dejaPris) continue
+    let n = 0
+    try {
+      const dest = await resoudreCible(c)
+      const jour = dateDans(c.fuseau || 'Europe/Paris', maintenant).d
+      const qui = [...dest.eleves.map((id) => ({ type: 'eleve' as const, id })), ...dest.enseignantes.map((id) => ({ type: 'enseignante' as const, id }))]
+      for (const q of qui) {
+        if (q.type === 'eleve' && !(await remplitCondition(c.condition, q.id, jour))) continue
+        const p = await ligne(q.type === 'eleve' ? 'profil_eleve' : 'profil_enseignante', q.id)
+        const prenom = p?.donnees?.prenom ?? ''
+        const perso = (t: string) => String(t ?? '').replace(/\{prenom\}/g, prenom).replace(/\s+,/g, ',').trim()
+        await notifier({ id: `campagne-${cleEnvoi}-${q.id}`, pour: q, categorie: 'institut', titre: perso(c.titre), detail: perso(c.contenu),
+          lien: (PAGES[c.page] ?? PAGES.accueil)[q.type], action: c.bouton || 'Ouvrir', image: c.illustration && c.illustration !== 'aucune' ? `/notifications/${c.illustration}.png` : undefined, couleur: COULEURS[c.couleur] })
+        n++
+      }
+      await serveur.from('enregistrements').update({ donnees: { id: cleEnvoi, campagne: c.id, le: new Date().toISOString(), nombre: n, statut: n ? 'envoye' : 'aucun-destinataire' } }).eq('collection', 'campagne_envoi').eq('cle', cleEnvoi)
+      // Un envoi « maintenant » ne part qu'une fois : la notification est ensuite suspendue.
+      if (c.frequence === 'maintenant') await serveur.from('enregistrements').update({ donnees: { ...c, actif: false } }).eq('collection', 'campagne_notif').eq('cle', c.id)
+    } catch (e) {
+      await serveur.from('enregistrements').update({ donnees: { id: cleEnvoi, campagne: c.id, le: new Date().toISOString(), nombre: n, statut: 'erreur', detail: String(e).slice(0, 200) } }).eq('collection', 'campagne_envoi').eq('cle', cleEnvoi)
+    }
+    envoyees += n
+  }
+  return { envoyees }
+}
+
 /* ---------- Création des notifications (une seule fois par identifiant) ---------- */
 async function notifier(n: Omit<Notif, 'creeLe'>) {
   const donnees: Notif = { ...n, creeLe: new Date().toISOString() }
@@ -142,7 +248,7 @@ async function clesVapid() {
   return clesVapid()
 }
 
-async function pousser(comptes: string[], contenu: { id: string; titre: string; detail?: string; lien?: string }) {
+async function pousser(comptes: string[], contenu: { id: string; titre: string; detail?: string; lien?: string; image?: string; action?: string }) {
   if (!comptes.length) return 0
   const { data: appareils } = await serveur.from('abonnements_push').select('endpoint, cles').in('compte', comptes)
   if (!appareils?.length) return 0
@@ -199,7 +305,7 @@ async function evenement(collection: string, cle: string, avant?: { statut?: str
   }
   if (collection === 'notification') {
     const n = l.donnees as Notif
-    await pousser(await comptesDe(n.pour.type, n.pour.id), { id: n.id, titre: n.titre, detail: n.detail, lien: n.lien })
+    await pousser(await comptesDe(n.pour.type, n.pour.id), { id: n.id, titre: n.titre, detail: n.detail, lien: n.lien, image: n.image ? APPLICATION + n.image : undefined, action: n.image ? n.action : undefined })
     return
   }
   if (collection === 'message') {
@@ -347,6 +453,7 @@ Deno.serve(async (req) => {
       if (corps.action === 'rappel_soir') return repondre(200, await rappelSoir())
       if (corps.action === 'alertes') return repondre(200, await alertes())
       if (corps.action === 'rappel_cours') return repondre(200, await rappelCours())
+      if (corps.action === 'campagnes') return repondre(200, await campagnes())
       if (corps.action === 'evenement') { await evenement(corps.collection, corps.cle, corps.avant); return repondre(200, { ok: true }) }
       return repondre(400, { erreur: 'action' })
     }
@@ -360,6 +467,11 @@ Deno.serve(async (req) => {
       if (moi?.role !== 'admin' || moi.statut === 'suspendu') return repondre(403, { erreur: 'reserve-admin' })
       const r = await envoyerEmails(corps)
       return repondre(r.statut, r.corps)
+    }
+    if (corps.action === 'campagnes') {
+      const { data: moi } = await serveur.from('comptes').select('role, statut').eq('id', auth.user.id).maybeSingle()
+      if (moi?.role !== 'admin' || moi.statut === 'suspendu') return repondre(403, { erreur: 'reserve-admin' })
+      return repondre(200, await campagnes())
     }
     if (corps.action === 'essai') {
       const n = await pousser([auth.user.id], { id: 'essai', titre: 'Maison Hafidat', detail: 'Les notifications sont bien activées sur cet appareil.', lien: '/' })

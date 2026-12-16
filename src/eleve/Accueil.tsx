@@ -19,6 +19,7 @@ import { lireSuivi } from './Suivi'
 import { alternatifActif, useAlternatifs } from '../programme/alternatifs'
 import EncartSondages from '../sondages/Encart'
 import { ProchainCours } from '../planning/Eleve'
+import EmbarquementNotifs from '../notifs/Embarquement'
 
 const jourLong = () => {
   const s = new Date().toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' })
@@ -78,6 +79,7 @@ export default function Accueil() {
         <p style={{ margin: '12px 0 0', fontSize: 12.5, color: '#F0DCC2' }}>{repos ? `Jour de repos : aucun suivi n’est attendu.${reprise ? ` Reprise ${dateLongue(reprise).toLowerCase()}.` : ''}` : resume}</p>
       </Link>
 
+      <EmbarquementNotifs />
       <EncartSondages />
       <ProchainCours />
 

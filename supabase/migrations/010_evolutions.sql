@@ -200,3 +200,9 @@ begin
   return (d1 = 'photo-eleve' and public.mon_role() = 'eleve' and d2 = public.mon_dossier())
       or (d1 = 'photo-enseignante' and public.mon_role() = 'enseignante' and d2 = public.mon_dossier());
 end $$;
+
+/* ---------- Notifications personnalisées : traitement toutes les 15 minutes ---------- */
+-- Collections « campagne_notif » (écrite par l'administration) et « campagne_envoi » (historique écrit par le serveur) :
+-- réservées à l'administration par la règle générale (aucune autre règle ne les ouvre).
+select cron.unschedule(jobid) from cron.job where jobname = 'mh-campagnes';
+select cron.schedule('mh-campagnes', '*/15 * * * *', $$select public.appeler_automatisations('campagnes')$$);

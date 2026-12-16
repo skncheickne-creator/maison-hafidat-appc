@@ -19,6 +19,9 @@ export type Notif = {
   action?: string
   libelleLu?: string // texte du bouton qui marque comme traitée (par défaut « Marquer comme lue »)
   lue?: boolean
+  /** Notification illustrée (notifications personnalisées de l'administration). */
+  image?: string
+  couleur?: string
 }
 export type NotifVue = Notif & { creeLe: number; lue: boolean; archivee: boolean; expireDans: number }
 export type Categorie = { cle: string; nom: string; couleur: string }
@@ -38,7 +41,7 @@ export function useNotifications(espace: string, initialesFixes: Notif[]) {
   // Notifications envoyées à cette personne par l'administration ou le serveur.
   const moi = moiId(espace === 'enseignante' ? 'amina' : 'maryam')
   const serveur: Notif[] = Object.values(useNotifsServeur()).filter((n) => n.pour.type === espace && n.pour.id === moi)
-    .map((n) => ({ id: n.id, categorie: n.categorie, titre: n.titre, detail: n.detail, lien: n.lien, action: n.action, ilYaMin: Math.max(0, Math.round((Date.now() - new Date(n.creeLe).getTime()) / 60_000)) }))
+    .map((n) => ({ id: n.id, categorie: n.categorie, titre: n.titre, detail: n.detail, lien: n.lien, action: n.action, image: n.image, couleur: n.couleur, ilYaMin: Math.max(0, Math.round((Date.now() - new Date(n.creeLe).getTime()) / 60_000)) }))
   // Une même notification peut venir du serveur et du calcul local (même identifiant) : on n'en garde qu'une.
   initialesFixes = [...serveur, ...initialesFixes].filter((n, i, t) => t.findIndex((x) => x.id === n.id) === i)
   initialesFixes = [...(espace === 'enseignante' ? dynEns : espace === 'eleve' ? dynEleve : []), ...initialesFixes]
@@ -163,12 +166,13 @@ export default function Notifications({ espace, categories, initiales, retour }:
                   <div style={{ display: 'flex', gap: 10, alignItems: 'flex-start' }}>
                   <span aria-label={x.lue ? 'Lue' : 'Non lue'} style={{ marginTop: 7, width: 8, height: 8, borderRadius: 4, flexShrink: 0, background: x.lue ? 'transparent' : 'var(--bordeaux)', border: x.lue ? '1px solid var(--sable-fonce)' : 'none' }} />
                   <div style={{ flex: 1, minWidth: 0 }}>
+                    {x.image && <img src={x.image} alt="" style={{ display: 'block', width: '100%', maxWidth: 420, aspectRatio: '2 / 1', objectFit: 'cover', borderRadius: 10, marginBottom: 8, borderLeft: x.couleur ? `4px solid ${x.couleur}` : undefined, opacity: x.lue ? 0.8 : 1 }} />}
                     <p style={{ margin: 0, fontSize: 15, fontWeight: x.lue ? 400 : 700, opacity: x.lue ? 0.75 : 1 }}>{x.titre}</p>
                     {x.detail && <p className="discret" style={{ margin: '2px 0 0', fontSize: 13 }}>{x.detail}</p>}
                     <div style={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: '4px 14px', marginTop: 6, whiteSpace: 'nowrap' }}>
                       <span className="discret" style={{ fontSize: 12 }}>{quand(x.creeLe)}</span>
                       {x.lien && (
-                        <button type="button" onClick={() => { marquer([x.id]); naviguer(x.lien!) }} style={{ background: 'none', border: 0, padding: 0, color: 'var(--bordeaux)', fontWeight: 700, fontSize: 13 }}>{x.action ?? 'Ouvrir'}</button>
+                        <button type="button" onClick={() => { marquer([x.id]); naviguer(x.lien!) }} style={x.couleur ? { height: 32, padding: '0 12px', border: 0, borderRadius: 7, background: x.couleur, color: '#FFF8EE', fontWeight: 700, fontSize: 13 } : { background: 'none', border: 0, padding: 0, color: 'var(--bordeaux)', fontWeight: 700, fontSize: 13 }}>{x.action ?? 'Ouvrir'}</button>
                       )}
                       {!x.lue && (
                         <button type="button" onClick={() => marquer([x.id])} style={{ background: 'none', border: 0, padding: 0, color: x.libelleLu ? 'var(--encre)' : 'var(--discret)', fontWeight: x.libelleLu ? 700 : 400, fontSize: 12.5 }}>{x.libelleLu ?? 'Marquer comme lue'}</button>
