@@ -9,6 +9,7 @@ import { useSyncExternalStore } from 'react'
 import { cleLocale, demoOu } from '../auth/local'
 import type { Paiement } from '../admin/store'
 import { seancesEntre, type Seance } from '../planning/store'
+import type { CopieFiche } from './fiches'
 
 export type Mode = 'pourcentage' | 'fixe' | 'horaire' | 'seance'
 export const MODES: Record<Mode, string> = { pourcentage: 'Pourcentage des paiements encaissés', fixe: 'Montant fixe mensuel', horaire: 'Tarif horaire', seance: 'Tarif par séance' }
@@ -53,7 +54,7 @@ export interface ReleveEnseignante {
   modalite: string; detail: string[]; remuneration: number; ajustements: Ajustement[]; total: number; dateVersement: string; statut: 'envoye' | 'verse'; envoyeLe: string; verseLe?: string
 }
 
-interface Donnees { modalites: Record<string, Modalites>; releves: Record<string, Releve>; copies: Record<string, ReleveEnseignante> }
+interface Donnees { modalites: Record<string, Modalites>; releves: Record<string, Releve>; copies: Record<string, ReleveEnseignante | CopieFiche> }
 const DEMO: Donnees = {
   modalites: {
     amina: { enseignante: 'amina', mode: 'pourcentage', pourcentage: 70, montantFixe: 0, tauxHoraire: 0, tarifSeance: 0, statutPro: 'Enseignante et responsable pédagogique', jourVersement: 16 },
@@ -80,7 +81,7 @@ export const modalitesDe = (ens: string, d = lire()): Modalites => d.modalites[e
 export const enregistrerModalites = (m: Modalites) => { const d = lire(); ecrire({ ...d, modalites: { ...d.modalites, [m.enseignante]: m } }) }
 export const enregistrerReleve = (r: Releve) => { const d = lire(); ecrire({ ...d, releves: { ...d.releves, [r.id]: r } }) }
 export const supprimerReleve = (id: string) => { const d = lire(); const { [id]: _, ...reste } = d.releves; ecrire({ ...d, releves: reste }) }
-export const enregistrerCopie = (c: ReleveEnseignante) => { const d = lire(); ecrire({ ...d, copies: { ...d.copies, [c.id]: c } }) }
+export const enregistrerCopie = (c: ReleveEnseignante | CopieFiche) => { const d = lire(); ecrire({ ...d, copies: { ...d.copies, [c.id]: c } }) }
 
 export const arrondi = (n: number) => Math.round(n * 100) / 100
 export const euros = (n: number) => `${n.toLocaleString('fr-FR', { minimumFractionDigits: n % 1 ? 2 : 0, maximumFractionDigits: 2 })} €`

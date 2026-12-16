@@ -15,6 +15,7 @@ import { ecouterEquipe, injecterEquipe, lireEquipe } from '../profil/equipe'
 import { ecouterProgrammes, injecterProgrammes, lireProgrammes, type ProgrammeEleve } from '../programme/store'
 import { ecouterProgressions, injecterProgressions, lireProgressions, type Progression } from '../progression/store'
 import { cleSuivi, ecouterSuivis, injecterSuivis, lireSuivis, type CommentaireSuivi, type SuiviJour } from '../suivi/store'
+import { ecouterFiches, injecterFiches, lireFiches, type CopieFiche, type FicheRem, type GroupeVersement } from '../remuneration/fiches'
 import { cleResultat, ecouterEvaluations, injecterEvaluations, lireEvaluations, versionEleve, type Epreuve, type Resultat as ResultatEval } from '../evaluations/store'
 import { ecouterCours, injecterCours, lireCours, type Evaluation, type Fiche, type Point } from '../cours/store'
 import { ecouterBibliotheque, injecterBibliotheque, lireBibliotheque, type Ressource } from '../ressources/store'
@@ -366,8 +367,24 @@ LIAISONS.push(
     // Copie envoyée à l'enseignante : elle ne lit que les siennes (colonne enseignante, règle du serveur).
     collection: 'releve_enseignante', roles: ['admin', 'enseignante'], ecrit: () => false,
     extraire: () => Object.fromEntries(Object.values(lireRemuneration().copies).map((c) => [c.id, { eleve: null, enseignante: c.enseignante, donnees: c }])),
-    injecter: (l) => injecterRemuneration({ copies: Object.fromEntries(l.map((x) => [x.cle, x.donnees as ReleveEnseignante])) }),
+    injecter: (l) => injecterRemuneration({ copies: Object.fromEntries(l.map((x) => [x.cle, x.donnees as ReleveEnseignante | CopieFiche])) }),
     ecouter: ecouterRemuneration,
+  },
+)
+
+LIAISONS.push(
+  {
+    // Groupes de versement et fiches de rémunération complètes : administration seulement (aucune règle ne les ouvre).
+    collection: 'groupe_versement', roles: ['admin'], ecrit: () => false,
+    extraire: () => Object.fromEntries(Object.values(lireFiches().groupes).map((g) => [g.id, { eleve: null, enseignante: null, donnees: g }])),
+    injecter: (l) => injecterFiches({ groupes: Object.fromEntries(l.map((x) => [x.cle, x.donnees as GroupeVersement])) }),
+    ecouter: ecouterFiches,
+  },
+  {
+    collection: 'fiche_remuneration', roles: ['admin'], ecrit: () => false,
+    extraire: () => Object.fromEntries(Object.values(lireFiches().fiches).map((f) => [f.id, { eleve: null, enseignante: null, donnees: f }])),
+    injecter: (l) => injecterFiches({ fiches: Object.fromEntries(l.map((x) => [x.cle, x.donnees as FicheRem])) }),
+    ecouter: ecouterFiches,
   },
 )
 

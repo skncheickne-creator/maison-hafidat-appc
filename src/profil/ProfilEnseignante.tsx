@@ -51,7 +51,7 @@ export function ProfilEnseignantePage() {
       <Rubrique titre="Mon espace professionnel">
         <ul style={{ listStyle: 'none', margin: 0, padding: 0 }}>
           <Ligne vers={`${BASE}/contrat`} icone={Ic.contrat} titre="Mon contrat de travail" detail={`${contrats} document${contrats > 1 ? 's' : ''} confidentiel${contrats > 1 ? 's' : ''}`} />
-          <Ligne vers={`${BASE}/remuneration`} icone={Ic.contrat} titre="Ma rémunération" detail="Relevés mensuels" />
+          <Ligne vers={`${BASE}/remuneration`} icone={Ic.contrat} titre="Mes rémunérations" detail="Prévisions, échéances, versements et fiches" />
           <Ligne vers={`${BASE}/reglement`} icone={IcRegle} titre="Règlement intérieur" detail="Règles, obligations et engagements" />
           <Ligne vers={`${BASE}/calendrier`} icone={Ic.calendrier} titre="Calendrier de l’institut" detail={prochain ? `Prochain : ${prochain.titre}, ${dateCourte(prochain.debut)}` : undefined} />
         </ul>

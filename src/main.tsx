@@ -53,7 +53,8 @@ import Aujourdhui from './enseignante/Aujourdhui'
 import PlanningEnseignante from './enseignante/Planning'
 import PlanningAdmin from './admin/Planning'
 import FormationsAdmin, { FormationAdmin } from './admin/Formations'
-import RemunerationsAdmin, { ReleveAdmin } from './admin/Remunerations'
+import RemunerationsAdmin, { FicheRemAdmin } from './admin/Remunerations'
+import RelevesAnciens, { ReleveAdmin } from './admin/RelevesAnciens'
 import ReglementsAdmin from './admin/Reglements'
 import PageReglement from './reglements/Pages'
 import { MesReleves, MonReleve } from './remuneration/Enseignante'
@@ -245,6 +246,8 @@ createRoot(document.getElementById('root')!).render(
         <Route path="/admin/evaluations" element={<EvaluationsAdmin />} />
         <Route path="/admin/diagnostic" element={<DiagnosticAdmin />} />
         <Route path="/admin/evaluations/:id" element={<EvaluationAdmin />} />
+        <Route path="/admin/remunerations/anciens" element={<RelevesAnciens />} />
+        <Route path="/admin/remunerations/f/:id" element={<FicheRemAdmin />} />
         <Route path="/admin/remunerations/:id" element={<ReleveAdmin />} />
         <Route path="/admin/formations/:id" element={<FormationAdmin />} />
         <Route path="/admin/comptes" element={<ComptesAdmin />} />

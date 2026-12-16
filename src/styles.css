@@ -533,3 +533,65 @@ p a svg { width: 17px; height: 17px; }
 .pl-habituels ul { list-style: none; margin: 8px 0 0; padding: 0; display: grid; gap: 6px; }
 .pl-habituels li { display: flex; flex-wrap: wrap; gap: 4px 12px; align-items: baseline; font-size: 14.5px; }
 .pl-habituels li strong { min-width: 84px; }
+/* Champs de date et d'heure : jamais plus larges que leur colonne (iPhone compris) */
+input[type="date"], input[type="time"], input[type="datetime-local"], input[type="month"] { box-sizing: border-box; max-width: 100%; min-width: 0; -webkit-appearance: none; appearance: none; }
+input[type="date"]::-webkit-date-and-time-value, input[type="time"]::-webkit-date-and-time-value { text-align: left; }
+/* Rémunérations */
+.rem-barre { display: flex; flex-wrap: wrap; gap: 10px; justify-content: space-between; align-items: center; margin-bottom: 16px; }
+.rem-mois { min-width: 150px; text-align: center; font: 600 21px var(--titre); }
+.rem-ens-tete { display: flex; flex-wrap: wrap; gap: 10px; justify-content: space-between; align-items: flex-start; }
+.rem-ens-tete h2 { margin: 0; font: 600 25px/1.15 var(--titre); color: var(--bordeaux); }
+.rem-ens-tete p { margin: 2px 0 0; font-size: 13px; }
+.rem-tuiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 128px), 1fr)); gap: 8px; margin-top: 14px; }
+.rem-tuile { padding: 10px 12px; border-radius: 10px; background: var(--beige); border: 1px solid var(--sable); display: grid; gap: 2px; min-width: 0; }
+.rem-tuile span { font-size: 11.5px; letter-spacing: .04em; color: var(--encre-douce); }
+.rem-tuile strong { font: 600 21px var(--titre); color: var(--encre); white-space: nowrap; }
+.rem-tuile.fort { background: #F7E9E2; border-color: rgba(110, 38, 51, .35); }
+.rem-tuile.fort strong { color: var(--bordeaux); }
+.rem-liste { list-style: none; margin: 12px 0 0; padding: 0; border-top: 1px solid var(--sable); }
+.rem-liste a { display: flex; align-items: center; gap: 12px; padding: 12px 2px; border-bottom: 1px solid var(--sable); color: var(--encre); text-decoration: none; flex-wrap: wrap; }
+.rem-date { width: 46px; flex-shrink: 0; display: grid; text-align: center; font-size: 11.5px; color: var(--encre-douce); text-transform: uppercase; }
+.rem-date strong { font: 600 24px/1 var(--titre); color: var(--bordeaux); }
+.rem-montant { font-weight: 700; white-space: nowrap; }
+.rem-groupe { padding: 12px; border-radius: 10px; background: var(--beige); border: 1px solid var(--sable); display: grid; gap: 10px; }
+.rem-eleves { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 200px), 1fr)); gap: 6px; font-size: 14px; }
+.rem-eleves label { display: flex; gap: 8px; align-items: center; min-width: 0; }
+.rem-table { display: grid; gap: 0; font-size: 14px; }
+.rem-tr { display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(0, 1.2fr) minmax(0, 1.3fr) minmax(0, .7fr) auto; gap: 8px; align-items: center; padding: 8px 0; border-bottom: 1px solid var(--sable); }
+.rem-th { font-size: 11.5px; font-weight: 700; color: var(--encre-douce); letter-spacing: .03em; }
+.rem-tr input, .rem-tr select { height: 36px; border: 1px solid var(--sable-fonce); border-radius: 6px; background: var(--beige-clair); padding: 0 8px; font: 15px var(--texte); min-width: 0; max-width: 100%; }
+.rem-tr input { width: 86px; }
+.rem-ajout { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 140px) auto; gap: 6px; margin-top: 10px; }
+.rem-ajout input { height: 38px; border: 1px solid var(--sable-fonce); border-radius: 6px; background: var(--beige-clair); padding: 0 10px; font: 15px var(--texte); min-width: 0; width: 100%; box-sizing: border-box; }
+.rem-progression { height: 8px; border-radius: 4px; background: var(--sable); overflow: hidden; margin-top: 12px; }
+.rem-progression span { display: block; height: 100%; border-radius: 4px; background: var(--bordeaux); transition: width .6s ease; }
+.rem-chrono { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.rem-chrono li { display: flex; gap: 10px; align-items: baseline; font-size: 14px; }
+.rem-chrono li strong { margin-left: auto; }
+.rem-mois-carte { padding: 18px; border-radius: 14px; background: var(--beige-clair); border: 1px solid var(--sable); }
+.rem-gros { margin: 6px 0 0; display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; }
+.rem-gros strong { font: 600 36px/1 var(--titre); color: var(--bordeaux); }
+.rem-gros span { font-size: 13.5px; color: var(--encre-douce); }
+.rem-chiffres { list-style: none; margin: 12px 0 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 150px), 1fr)); gap: 6px 14px; font-size: 13.5px; color: var(--encre-douce); }
+.rem-chiffres strong { color: var(--encre); }
+.rem-sous { margin: 18px 0 8px; font: 700 12px var(--texte); letter-spacing: .1em; text-transform: uppercase; color: var(--discret); }
+.rem-timeline { list-style: none; margin: 0; padding: 0 0 0 16px; border-left: 2px solid var(--sable); display: grid; gap: 12px; }
+.rem-timeline li { position: relative; }
+.rem-timeline li::before { content: ''; position: absolute; left: -23px; top: 6px; width: 10px; height: 10px; border-radius: 50%; background: var(--beige-clair); border: 2px solid var(--sable-fonce); }
+.rem-timeline li.fait::before { background: var(--bordeaux); border-color: var(--bordeaux); }
+.rem-timeline li.decale::before { border-color: #8A2A22; }
+.rem-timeline a { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; color: var(--encre); text-decoration: none; }
+.rem-tl-date { font-weight: 700; min-width: 92px; }
+.rem-tl-montant { font: 600 19px var(--titre); }
+.rem-tl-note { margin: 3px 0 0; font-size: 12.5px; color: var(--encre-douce); }
+.rem-prochaines { margin-top: 16px; padding: 14px 16px; border-radius: 12px; background: #F7E9E2; }
+.rem-prochaines ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.rem-prochaines li { display: flex; flex-wrap: wrap; gap: 6px 12px; align-items: center; font-size: 14px; }
+.rem-prochaines li strong { font: 600 19px var(--titre); }
+@media (max-width: 699px) {
+  .rem-tr { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  .rem-th { display: none; }
+  .rem-tr > span:first-child { grid-column: 1 / -1; }
+  .rem-ajout { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  .rem-ajout input:first-child { grid-column: 1 / -1; }
+}
