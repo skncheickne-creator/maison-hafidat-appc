@@ -23,7 +23,7 @@ export interface ProfilEleve {
 }
 /** Nom d'une formule d'accompagnement (Bidaya, Thabat, Itqan… ou toute formule créée par l'administration). */
 export type Formule = string
-export interface Abonnement { formule: Formule; seances: number; periodicite: 'Mensuelle' | 'Trimestrielle' | 'Semestrielle' | 'Annuelle'; renouvellement: string; statut: 'À jour' | 'En attente' | 'En retard' }
+export interface Abonnement { formule: Formule; seances: number; periodicite: 'Mensuelle' | 'Trimestrielle' | 'Semestrielle' | 'Annuelle'; renouvellement: string; statut: 'À jour' | 'En attente' | 'En retard'; relancesSuspendues?: boolean }
 export const SEANCES_PAR_FORMULE: Record<Formule, number> = { Bidaya: 1, Thabat: 2, Itqan: 3 }
 
 interface Donnees { eleves: Record<string, ProfilEleve>; abonnements: Record<string, Abonnement>; notifications: Record<string, boolean> }

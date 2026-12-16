@@ -159,7 +159,7 @@ begin
   if (new.collection = 'suivi' and tg_op = 'INSERT')
      or new.collection = 'suivi_commentaire'
      or (new.collection = 'fiche' and (tg_op = 'INSERT' or new.donnees->>'publieeLe' is distinct from old.donnees->>'publieeLe'))
-     or (new.collection in ('notification', 'message') and tg_op = 'INSERT') then
+     or (new.collection in ('notification', 'message', 'evaluation') and tg_op = 'INSERT') then
     perform public.appeler_automatisations('evenement', jsonb_build_object('collection', new.collection, 'cle', new.cle));
   elsif new.collection = 'seance' and (tg_op = 'INSERT'
      or new.donnees->>'statut' is distinct from old.donnees->>'statut'
@@ -222,3 +222,8 @@ end $$;
 -- réservées à l'administration par la règle générale (aucune autre règle ne les ouvre).
 select cron.unschedule(jobid) from cron.job where jobname = 'mh-campagnes';
 select cron.schedule('mh-campagnes', '*/15 * * * *', $$select public.appeler_automatisations('campagnes')$$);
+
+/* ---------- Suivi automatique des paiements : chaque matin à 8 h (heure de Dakar) ---------- */
+-- Réglages (collection « reglage ») et historique (collection « relance ») : réservés à l'administration.
+select cron.unschedule(jobid) from cron.job where jobname = 'mh-paiements';
+select cron.schedule('mh-paiements', '0 8 * * *', $$select public.appeler_automatisations('paiements')$$);

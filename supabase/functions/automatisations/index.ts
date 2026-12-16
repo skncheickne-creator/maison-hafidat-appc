@@ -6,6 +6,7 @@
 //   alertes       9 h : élèves sans suivi depuis 2 jours ou plus (repos exclus) → notification à l'enseignante,
 //                       et récapitulatif par e-mail à l'administration si la clé Brevo est configurée (facultatif)
 //   envoyer-emails   : e-mails écrits dans l'administration (un par destinataire, prénom remplacé, pièces jointes)
+//   paiements     8 h : rappel avant échéance, demande de paiement, relances, alerte à l'administration (une fois par étape)
 //   campagnes     toutes les 15 min (et à la demande de l'administration) : notifications personnalisées programmées
 //   rappel_cours  toutes les 30 min : « ton cours commence dans une heure » à l'élève et à son enseignante
 //   evenement        : nouveau suivi → enseignante ; mot de l'enseignante ou fiche → élève ; message → autres membres ;
@@ -228,6 +229,64 @@ async function campagnes() {
   return { envoyees }
 }
 
+/* ---------- Suivi automatique des paiements ---------- */
+const ecart = (de: string, a: string) => Math.round((new Date(a + 'T12:00:00Z').getTime() - new Date(de + 'T12:00:00Z').getTime()) / 86400_000)
+const dateLongueFr = (d: string) => new Date(d + 'T12:00:00Z').toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' })
+
+async function emailA(email: string, objet: string, texte: string) {
+  const cle = Deno.env.get('BREVO_API_KEY'); if (!cle || !email) return false
+  const r = await fetch('https://api.brevo.com/v3/smtp/email', { method: 'POST', headers: { 'api-key': cle, 'Content-Type': 'application/json', accept: 'application/json' },
+    body: JSON.stringify({ sender: { name: 'Maison Hafidat', email: 'contact@maisonhafidat.com' }, to: [{ email }], subject: objet,
+      htmlContent: `<div style="font-family:Georgia,serif;font-size:16px;line-height:1.6;color:#2b1d17"><p>${echapper(texte)}</p></div><p style="font-family:Georgia,serif;font-size:13px;color:#7a6a5e;margin-top:28px">Maison Hafidat · <a href="${APPLICATION}" style="color:#6e2633">app.maisonhafidat.com</a></p>` }) }).catch(() => null)
+  return !!r?.ok
+}
+
+async function paiements() {
+  const reglage = (await ligne('reglage', 'relances-paiement'))?.donnees
+  if (!reglage?.actif) return { relances: 0, inactif: true }
+  const auj = aujourdhui()
+  const [abos, formules, dossiers, profils] = await Promise.all([lignes('abonnement'), lignes('formule'), lignes('dossier_eleve'), lignes('profil_eleve')])
+  const { data: comptes } = await serveur.from('comptes').select('dossier, email, statut').eq('role', 'eleve')
+  const actifs = new Map<string, string>((comptes ?? []).filter((c: any) => c.statut === 'actif' && c.dossier).map((c: any) => [c.dossier as string, c.email as string]))
+  const statutDossier = new Map(dossiers.map((x) => [x.cle, x.donnees?.statut]))
+  const prenoms = new Map(profils.map((p) => [p.cle, p.donnees?.prenom ?? '']))
+  const tarifs: Record<string, any> = Object.fromEntries(formules.map((f) => [f.cle, f.donnees]))
+  let n = 0; const retards: string[] = []
+  for (const { cle: eleve, donnees: a } of abos) {
+    if (!a?.renouvellement || !actifs.has(eleve) || a.relancesSuspendues || (a.statut === 'À jour' && ecart(auj, a.renouvellement) > reglage.joursAvant)) continue
+    if (['ancienne', 'suspendue'].includes(statutDossier.get(eleve))) continue
+    const jours = ecart(a.renouvellement, auj) // > 0 : échéance dépassée
+    const montantBrut = tarifs[a.formule]?.tarifs?.[a.periodicite] ?? tarifs[a.formule]?.tarif
+    const v: Record<string, string> = { prenom: prenoms.get(eleve) ?? '', formule: a.formule ?? '', montant: montantBrut ? `${Number(montantBrut).toLocaleString('fr-FR')} €` : 'le montant de ton abonnement', echeance: dateLongueFr(a.renouvellement) }
+    const remplir = (t: string) => String(t ?? '').replace(/\{(prenom|formule|montant|echeance)\}/g, (_: string, k: string) => v[k] ?? '')
+    let etape: string | null = null; let statut: string | null = null
+    if (a.statut === 'À jour' && jours === -reglage.joursAvant) etape = 'avant'
+    else if (jours >= 0 && a.statut !== 'À jour') {
+      if (jours >= reglage.relance2) { etape = 'relance2'; statut = 'En retard' }
+      else if (jours >= reglage.relance1) { etape = 'relance1'; statut = 'En retard' }
+      else { etape = 'demande'; statut = 'En attente' }
+      if (jours >= reglage.alerteAdmin) retards.push(`${v.prenom} (${v.montant}, échéance du ${v.echeance})`)
+    } else if (jours >= 0 && a.statut === 'À jour') { etape = 'demande'; statut = 'En attente' } // échéance atteinte : le paiement devient attendu
+    if (!etape) continue
+    const id = `paiement-${eleve}-${a.renouvellement}-${etape}`
+    const { data: deja } = await serveur.from('enregistrements').select('cle').eq('collection', 'relance').eq('cle', id).maybeSingle()
+    if (statut && statut !== a.statut) await serveur.from('enregistrements').update({ donnees: { ...a, statut } }).eq('collection', 'abonnement').eq('cle', eleve)
+    if (deja) continue
+    const m = reglage.messages?.[etape] ?? { titre: 'Maison Hafidat', texte: '' }
+    await notifier({ id, pour: { type: 'eleve', id: eleve }, categorie: 'institut', titre: remplir(m.titre), detail: remplir(m.texte), lien: '/eleve/profil', action: 'Voir mon abonnement' })
+    const parEmail = reglage.email ? await emailA(actifs.get(eleve) ?? '', remplir(m.titre), remplir(m.texte)) : false
+    await serveur.from('enregistrements').insert({ collection: 'relance', cle: id, eleve, donnees: { id, eleve, date: auj, motif: `${({ avant: 'Rappel avant échéance', demande: 'Demande de paiement', relance1: 'Première relance', relance2: 'Deuxième relance' } as Record<string, string>)[etape]} (échéance du ${v.echeance})`, canal: parEmail ? 'Notification et e-mail' : 'Notification', par: 'Automatique' } })
+    n++
+  }
+  if (retards.length) {
+    const idA = `retards-${auj}`
+    await serveur.from('enregistrements').upsert({ collection: 'notification_admin', cle: idA, donnees: { id: idA, titre: `${retards.length} paiement${retards.length > 1 ? 's' : ''} en retard depuis ${reglage.alerteAdmin} jours ou plus`, detail: retards.join(' · '), lien: '/admin/abonnements?filtre=En%20retard', date: auj, lu: false } }, { onConflict: 'collection,cle', ignoreDuplicates: true })
+    const { data: admins } = await serveur.from('comptes').select('email').eq('role', 'admin').eq('statut', 'actif')
+    if (reglage.email) for (const x of admins ?? []) await emailA((x as any).email, 'Paiements en retard', `Paiements en retard depuis ${reglage.alerteAdmin} jours ou plus : ${retards.join(' ; ')}.`)
+  }
+  return { relances: n, retards: retards.length }
+}
+
 /* ---------- Création des notifications (une seule fois par identifiant) ---------- */
 async function notifier(n: Omit<Notif, 'creeLe'>) {
   const donnees: Notif = { ...n, creeLe: new Date().toISOString() }
@@ -333,6 +392,10 @@ async function evenement(collection: string, cle: string, avant?: { statut?: str
     const c = l.donnees
     await notifier({ id: `mot-${eleve}-${c.date}`, pour: { type: 'eleve', id: eleve }, categorie: 'devoirs',
       titre: `${c.par} a commenté ton suivi du ${dateCourte(c.date)}.`, lien: '/eleve/suivi', action: 'Lire' })
+  }
+  if (collection === 'evaluation') {
+    await notifier({ id: `evaluation-${cle}`, pour: { type: 'eleve', id: eleve }, categorie: 'devoirs', titre: 'Ton résultat d’évaluation est disponible.',
+      detail: l.donnees?.titre, lien: '/eleve/coran?onglet=cours&espace=evaluations', action: 'Voir mon résultat' })
   }
   if (collection === 'fiche') {
     await notifier({ id: `fiche-${cle}`, pour: { type: 'eleve', id: eleve }, categorie: 'devoirs', titre: 'Ta fiche de suivi est disponible.',
@@ -454,6 +517,7 @@ Deno.serve(async (req) => {
       if (corps.action === 'alertes') return repondre(200, await alertes())
       if (corps.action === 'rappel_cours') return repondre(200, await rappelCours())
       if (corps.action === 'campagnes') return repondre(200, await campagnes())
+      if (corps.action === 'paiements') return repondre(200, await paiements())
       if (corps.action === 'evenement') { await evenement(corps.collection, corps.cle, corps.avant); return repondre(200, { ok: true }) }
       return repondre(400, { erreur: 'action' })
     }

@@ -20,6 +20,7 @@ import { ecouterBibliotheque, injecterBibliotheque, lireBibliotheque, type Resso
 import { ecouterMessages, injecterMessages, lireMessages, type MessageServeur } from '../messagerie/store'
 import type { DocumentPro } from '../profil/equipe'
 import { ecouterCampagnes, injecterCampagnes, lireCampagnes, type Campagne, type Envoi } from '../notifs/campagnes'
+import { ecouterReglagesRelances, injecterReglagesRelances, lireReglagesRelances, type ReglagesRelances } from '../admin/relancesAuto'
 import { ecouterFormations, injecterFormations, lireFormations, type Formation } from '../formations/store'
 import { ecouterPlanning, injecterPlanning, lirePlanning, type Creneau, type Seance } from '../planning/store'
 import { cleReponse, ecouterSondages, injecterSondages, lireSondages, type Reponse, type Sondage } from '../sondages/store'
@@ -256,6 +257,15 @@ LIAISONS.push(
     ecouter: ecouterCampagnes,
   },
 )
+
+/* ---------- Réglages des relances automatiques de paiement ---------- */
+
+LIAISONS.push({
+  collection: 'reglage', roles: ['admin'], ecrit: () => false, graine: true,
+  extraire: () => ({ 'relances-paiement': { eleve: null, enseignante: null, donnees: lireReglagesRelances() } }),
+  injecter: (l) => { const r = l.find((x) => x.cle === 'relances-paiement'); if (r) injecterReglagesRelances(r.donnees as ReglagesRelances) },
+  ecouter: ecouterReglagesRelances,
+})
 
 /* ---------- Formations et séminaires ---------- */
 

@@ -5,7 +5,8 @@
 import { useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { useMessagerie } from '../commun/messagerieStore'
-import { majAbonnement, useProfils, type Abonnement, type Formule } from '../profil/store'
+import { lireProfils, majAbonnement, useProfils, type Abonnement, type Formule } from '../profil/store'
+import { ETAPES, REGLAGES_DEFAUT, enregistrerReglagesRelances, marquerPaye, suspendreRelances, useReglagesRelances, type Etape, type ReglagesRelances } from './relancesAuto'
 import { conversationsAdmin } from './conversations'
 import { joursAvant } from './Accueil'
 import { aujourdhui, compteActif, formulesActives, maj, nouvelId, toutesFormules, useAdmin, type ConfigFormule, type Paiement } from './store'
@@ -13,7 +14,7 @@ import CadreAdmin, { EnTeteAdmin, Filtres, IA, Note, Recherche, Section, Statut,
 
 const PERIODICITES = ['Mensuelle', 'Trimestrielle', 'Semestrielle', 'Annuelle'] as const
 const STATUT_AB: Record<Abonnement['statut'], { fond: string; encre: string }> = { 'À jour': { fond: '#E1E7D3', encre: '#3F4A26' }, 'En attente': { fond: '#EFE0C6', encre: '#6B4A1F' }, 'En retard': { fond: '#F2D9D3', encre: '#8A2A22' } }
-type Onglet = 'eleves' | 'paiements' | 'relances' | 'formules'
+type Onglet = 'eleves' | 'paiements' | 'relances' | 'automatique' | 'formules'
 
 export default function AbonnementsAdmin() {
   const [params, setParams] = useSearchParams()
@@ -22,7 +23,7 @@ export default function AbonnementsAdmin() {
     <CadreAdmin actif="abonnements">
       <EnTeteAdmin titre="Abonnements et paiements" />
       <nav className="a-onglets" aria-label="Rubriques">
-        {([['eleves', 'Abonnements des élèves'], ['paiements', 'Paiements'], ['relances', 'Relances'], ['formules', 'Formules']] as [Onglet, string][]).map(([k, l]) => (
+        {([['eleves', 'Abonnements des élèves'], ['paiements', 'Paiements'], ['relances', 'Relances'], ['automatique', 'Relances automatiques'], ['formules', 'Formules']] as [Onglet, string][]).map(([k, l]) => (
           <button key={k} type="button" className={onglet === k ? 'actif' : ''} onClick={() => setParams({ onglet: k })}>{l}</button>
         ))}
       </nav>
@@ -30,6 +31,7 @@ export default function AbonnementsAdmin() {
       {onglet === 'paiements' && <Paiements />}
       {onglet === 'relances' && <Relances />}
       {onglet === 'formules' && <Formules />}
+      {onglet === 'automatique' && <RelancesAutomatiques />}
       <Note>Outil de gestion et de suivi : aucun paiement n’est encaissé dans l’application. Les modifications d’abonnement apparaissent aussitôt dans « Mon abonnement » de l’élève.</Note>
     </CadreAdmin>
   )
@@ -105,7 +107,9 @@ function EditeurAbonnement({ id, fermer }: { id: string; fermer: () => void }) {
       </div>
       <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginTop: 14 }}>
         <button type="button" className="a-btn a-petit" onClick={enregistrer}>{ok ? 'Enregistré' : 'Enregistrer'}</button>
+        {abonnements[id].statut !== 'À jour' && <button type="button" className="a-btn a-petit" style={{ background: 'var(--olive)' }} onClick={() => { if (window.confirm(`Marquer l’échéance du ${dateFr(abonnements[id].renouvellement)} comme payée ? Les relances s’arrêtent et ${eleves[id].prenom} reçoit une confirmation.`)) { marquerPaye(id); setA(lireProfils().abonnements[id]) } }}>Payé</button>}
         <NouveauPaiement eleve={id} />
+        <label style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 13 }}><input type="checkbox" checked={!!abonnements[id].relancesSuspendues} onChange={(e) => suspendreRelances(id, e.target.checked)} style={{ width: 16, height: 16, accentColor: 'var(--bordeaux)' }} />Suspendre les relances automatiques pour cette élève</label>
       </div>
     </div>
   )
@@ -269,5 +273,50 @@ function CarteFormule({ nom, config, eleves }: { nom: Formule; config: ConfigFor
       </div>
       <p className="discret" style={{ fontSize: 12, margin: '8px 0 0' }}>S’applique aux nouvelles inscriptions ; les abonnements en cours ne changent pas.</p>
     </form>
+  )
+}
+
+function RelancesAutomatiques() {
+  const r0 = useReglagesRelances()
+  const [r, setR] = useState<ReglagesRelances>(r0)
+  const [ok, setOk] = useState(false)
+  const num = (k: 'joursAvant' | 'relance1' | 'relance2' | 'alerteAdmin', l: string) => (
+    <label className="a-champ">{l}<input type="number" min={0} max={60} value={r[k]} onChange={(e) => setR({ ...r, [k]: Math.max(0, Number(e.target.value) || 0) })} /></label>
+  )
+  return (
+    <div style={{ display: 'grid', gap: 16, marginTop: 16, maxWidth: 820 }}>
+      <Section titre="Fonctionnement">
+        <label style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 15, fontWeight: 700 }}><input type="checkbox" checked={r.actif} onChange={(e) => setR({ ...r, actif: e.target.checked })} style={{ width: 18, height: 18, accentColor: 'var(--bordeaux)' }} />Relances automatiques activées</label>
+        <ol className="discret" style={{ margin: '10px 0 0', paddingLeft: 18, fontSize: 13.5, lineHeight: 1.6 }}>
+          <li>{r.joursAvant} jour{r.joursAvant > 1 ? 's' : ''} avant l’échéance : rappel à l’élève.</li>
+          <li>Le jour de l’échéance : demande de paiement, statut « En attente ».</li>
+          <li>{r.relance1} jours après : première relance, statut « En retard ».</li>
+          <li>{r.relance2} jours après : deuxième relance.</li>
+          <li>{r.alerteAdmin} jours après : alerte à l’administration.</li>
+          <li>Le bouton « Payé » (fiche abonnement de l’élève) arrête tout et envoie la confirmation.</li>
+        </ol>
+        <div className="a-form" style={{ marginTop: 12 }}>
+          {num('joursAvant', 'Rappel avant (jours)')}{num('relance1', 'Première relance (jours après)')}{num('relance2', 'Deuxième relance (jours après)')}{num('alerteAdmin', 'Alerte administration (jours après)')}
+        </div>
+        <label style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 14, marginTop: 10 }}><input type="checkbox" checked={r.email} onChange={(e) => setR({ ...r, email: e.target.checked })} style={{ width: 18, height: 18, accentColor: 'var(--bordeaux)' }} />Envoyer aussi par e-mail (clé Brevo nécessaire)</label>
+      </Section>
+      <Section titre="Messages">
+        <p className="discret" style={{ margin: '0 0 10px', fontSize: 12.5 }}>Variables : {'{prenom}'}, {'{formule}'}, {'{montant}'}, {'{echeance}'}.</p>
+        <div style={{ display: 'grid', gap: 14 }}>
+          {(Object.keys(ETAPES) as Etape[]).map((k) => (
+            <div key={k} style={{ display: 'grid', gap: 6 }}>
+              <span style={{ fontWeight: 700, fontSize: 13.5 }}>{ETAPES[k]}</span>
+              <input aria-label={`Titre : ${ETAPES[k]}`} value={r.messages[k].titre} onChange={(e) => setR({ ...r, messages: { ...r.messages, [k]: { ...r.messages[k], titre: e.target.value } } })} style={{ height: 38, borderRadius: 6, border: '1px solid var(--sable-fonce)', background: 'var(--beige-clair)', padding: '0 10px', font: '14.5px var(--texte)' }} />
+              <textarea aria-label={`Texte : ${ETAPES[k]}`} rows={2} value={r.messages[k].texte} onChange={(e) => setR({ ...r, messages: { ...r.messages, [k]: { ...r.messages[k], texte: e.target.value } } })} style={{ borderRadius: 6, border: '1px solid var(--sable-fonce)', background: 'var(--beige-clair)', padding: '8px 10px', font: '14.5px var(--texte)' }} />
+            </div>
+          ))}
+        </div>
+      </Section>
+      <div style={{ display: 'flex', gap: 8 }}>
+        <button type="button" className="a-btn" onClick={() => { enregistrerReglagesRelances(r); maj(() => ({}), `Relances automatiques ${r.actif ? 'activées' : 'désactivées'}`); setOk(true); window.setTimeout(() => setOk(false), 2000) }}>{ok ? 'Enregistré' : 'Enregistrer'}</button>
+        <button type="button" className="a-btn-discret" onClick={() => setR({ ...REGLAGES_DEFAUT, actif: r.actif })}>Messages par défaut</button>
+      </div>
+      <Note>Les relances partent chaque matin à 8 h (heure de Dakar). Chaque étape n’est envoyée qu’une fois par échéance, jamais en double, et jamais à une élève dont les relances sont suspendues ou dont le paiement est à jour. Aucun prélèvement bancaire : le paiement est confirmé à la main avec « Payé ». L’historique des envois apparaît dans l’onglet « Relances ».</Note>
+    </div>
   )
 }

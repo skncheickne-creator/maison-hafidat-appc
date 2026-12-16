@@ -5,7 +5,7 @@ import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'reac
 import AvatarPerso from '../commun/AvatarPerso'
 import { avatars } from '../commun/AvatarFemme'
 import { useMessagerie } from '../commun/messagerieStore'
-import { useCoursEleve, useCoursEnseignante, CATS_TRAVAIL } from '../cours/store'
+import { useCoursEleve, useCoursEnseignante, CATS_TRAVAIL, enregistrerEvaluation, supprimerEvaluation, type Evaluation } from '../cours/store'
 import { statistiques, arrondiPages } from '../progression/calcul'
 import { progressionDe, useProgression } from '../progression/store'
 import { programmeDe, useProgrammes } from '../programme/store'
@@ -15,7 +15,7 @@ import { useProfils, type Formule } from '../profil/store'
 import { conversationsAdmin } from './conversations'
 import {
   ETATS_INVITATION, STATUTS_ELEVE, envoyerInvitation, etapesInscription, aujourdhui, ajouterEleve, attribuerBinome, majDossierEleve, nouvelId,
-  compteActif, formulesActives, lireAdmin, toutesFormules, useAdmin, type StatutEleve,
+  compteActif, formulesActives, lireAdmin, maj, nomEleve, titreEnseignante, toutesFormules, useAdmin, type StatutEleve,
 } from './store'
 import { BlocCompte, EtapesInscription, inviterPourDe } from './Compte'
 import { MODE_REEL } from '../auth/local'
@@ -332,6 +332,7 @@ function PedagogieEleve({ id }: { id: string }) {
   const manquants = joursManquants(id, 7, ds)
   const dpl = usePlanning()
   const presences = historiqueCours((e) => e === id, dpl)
+  const [evalEdit, setEval] = useState<Evaluation | null>(null)
   const devoirs = fiches[0]?.devoirs ?? []
   const auj = aujourdhui()
   return (
@@ -376,9 +377,23 @@ function PedagogieEleve({ id }: { id: string }) {
         <Section titre="Points à retravailler">
           {points.filter((x) => !x.acquisLe).length ? <ul className="liste">{points.filter((x) => !x.acquisLe).map((x) => <li key={x.id}><span className="a-badge" style={{ background: '#F3E4CC', color: CATS_TRAVAIL[x.cat].couleur, marginRight: 8 }}>{CATS_TRAVAIL[x.cat].nom}</span>{x.texte}</li>)}</ul> : <Vide>Aucun point en cours.</Vide>}
         </Section>
-        <Section titre="Évaluations et résultats">
-          <Tableau colonnes={[{ titre: 'Évaluation', largeur: '1.6fr', mobile: 'titre' }, { titre: 'Date', largeur: '.8fr' }, { titre: 'Résultat', largeur: '.6fr', mobile: 'droite' }]}
-            lignes={evaluations.map((e) => ({ cle: e.id, cellules: [e.titre, dateFr(e.date), <strong>{e.note}/{e.sur}</strong>] }))} vide="Aucune évaluation." />
+        <Section titre="Évaluations et résultats" action={<button type="button" className="a-btn-discret a-petit" onClick={() => setEval(evalEdit ? null : { id: nouvelId('ev'), eleve: id, titre: '', type: 'Bilan de juz', date: aujourdhui(), note: 0, sur: 20, appreciation: '', corrections: [], enseignante: titreEnseignante(d.eleves[id]?.enseignante ?? '') })}>{evalEdit ? 'Fermer' : 'Publier un résultat'}</button>}>
+          {evalEdit && (
+            <form onSubmit={(x) => { x.preventDefault(); if (!evalEdit.titre.trim()) return; enregistrerEvaluation({ ...evalEdit, titre: evalEdit.titre.trim() }); maj(() => ({}), `Résultat publié : ${evalEdit.titre.trim()} (${nomEleve(id)})`); setEval(null) }} style={{ display: 'grid', gap: 10, marginBottom: 14, padding: 12, borderRadius: 8, background: '#EFE3D3' }}>
+              <label className="a-champ">Évaluation<input required value={evalEdit.titre} onChange={(x) => setEval({ ...evalEdit, titre: x.target.value })} placeholder="Ex. : Bilan du juz ‘Amma" /></label>
+              <div className="a-form">
+                <label className="a-champ">Type<input value={evalEdit.type} onChange={(x) => setEval({ ...evalEdit, type: x.target.value })} /></label>
+                <label className="a-champ">Date<input type="date" value={evalEdit.date} onChange={(x) => setEval({ ...evalEdit, date: x.target.value })} /></label>
+                <label className="a-champ">Note<input type="number" min={0} step={0.5} value={evalEdit.note} onChange={(x) => setEval({ ...evalEdit, note: Number(x.target.value) })} /></label>
+                <label className="a-champ">Sur<input type="number" min={1} value={evalEdit.sur} onChange={(x) => setEval({ ...evalEdit, sur: Number(x.target.value) || 20 })} /></label>
+              </div>
+              <label className="a-champ">Appréciation<textarea rows={2} value={evalEdit.appreciation} onChange={(x) => setEval({ ...evalEdit, appreciation: x.target.value })} /></label>
+              <label className="a-champ">Points à corriger (un par ligne)<textarea rows={2} value={evalEdit.corrections.join('\n')} onChange={(x) => setEval({ ...evalEdit, corrections: x.target.value.split('\n') })} /></label>
+              <button type="submit" className="a-btn a-petit" style={{ justifySelf: 'start' }}>Publier pour l’élève</button>
+            </form>
+          )}
+          <Tableau colonnes={[{ titre: 'Évaluation', largeur: '1.6fr', mobile: 'titre' }, { titre: 'Date', largeur: '.8fr' }, { titre: 'Résultat', largeur: '.6fr', mobile: 'droite' }, { titre: '', largeur: '.8fr' }]}
+            lignes={evaluations.map((e) => ({ cle: e.id, cellules: [e.titre, dateFr(e.date), <strong>{e.note}/{e.sur}</strong>, <span style={{ display: 'inline-flex', gap: 4 }}><button type="button" className="a-btn-discret a-petit" onClick={() => setEval({ ...e, corrections: e.corrections.filter(Boolean) })}>Modifier</button><button type="button" className="a-btn-discret a-petit" style={{ color: '#8A2A22' }} onClick={() => { if (window.confirm('Retirer ce résultat ?')) supprimerEvaluation(e.id) }}>Retirer</button></span>] }))} vide="Aucune évaluation." />
         </Section>
       </div>
       <Section titre="Cours, absences et rattrapages" action={<Link to="/admin/planning" style={{ fontSize: 13, color: 'var(--bordeaux)' }}>Planning</Link>}>

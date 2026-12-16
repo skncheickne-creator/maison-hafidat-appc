@@ -151,3 +151,10 @@ export function importerFiches(fiches: Fiche[]) {
   ecrire({ ...d, fiches: [...nouvelles, ...d.fiches] })
   return nouvelles.length
 }
+
+/** Résultat d'évaluation publié par l'administration (visible par l'élève et son enseignante). */
+export function enregistrerEvaluation(e: Evaluation) {
+  const d = lire()
+  ecrire({ ...d, evaluations: d.evaluations.some((x) => x.id === e.id) ? d.evaluations.map((x) => (x.id === e.id ? e : x)) : [e, ...d.evaluations] })
+}
+export function supprimerEvaluation(id: string) { const d = lire(); ecrire({ ...d, evaluations: d.evaluations.filter((x) => x.id !== id) }) }
