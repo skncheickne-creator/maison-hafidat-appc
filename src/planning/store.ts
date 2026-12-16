@@ -7,7 +7,13 @@
 // Lecture : l'élève et son enseignante (règle du serveur) ; l'administration voit tout.
 
 import { useSyncExternalStore } from 'react'
-import { cleLocale, demoOu } from '../auth/local'
+import { MODE_REEL, cleLocale, demoOu } from '../auth/local'
+import { lireProfils } from '../profil/store'
+import { lireEquipe } from '../profil/equipe'
+
+/** Lien de visioconférence par défaut de l'enseignante de l'élève (fiche de l'enseignante). */
+export const enseignanteDe = (eleve: string) => lireProfils().eleves[eleve]?.enseignanteId ?? (MODE_REEL ? '' : 'amina')
+export const lienParDefaut = (eleve: string) => lireEquipe().enseignantes[enseignanteDe(eleve)]?.lienVisio || undefined
 
 export type StatutSeance = 'prevu' | 'effectue' | 'annule' | 'absence-eleve' | 'absence-enseignante' | 'reporte' | 'a-rattraper' | 'rattrape'
 export const STATUTS_SEANCE: Record<StatutSeance, { nom: string; fond: string; encre: string }> = {
@@ -136,12 +142,13 @@ export function seancesEntre(du: string, au: string, d: Donnees = lire(), garder
     if (out[s.id] || (!s.creneau || d.creneaux[s.creneau]?.actif !== false)) out[s.id] = s
   }
   return Object.values(out).filter((s) => { const j = jourLocal(s.debut); return j >= du && j <= au }).sort((a, b) => a.debut.localeCompare(b.debut))
+    .map((s) => (s.lien ? s : { ...s, lien: lienParDefaut(s.eleve) }))
 }
 export const prochainesSeances = (eleve: string, n = 3, d: Donnees = lire()) => {
   const t = aujourdhui(); const now = Date.now()
   return seancesEntre(t, ajouterJours(t, 60), d, (e) => e === eleve).filter((s) => s.statut === 'prevu' && new Date(finDe(s)).getTime() > now).slice(0, n)
 }
-export const rejoignable = (s: Seance) => { const t = Date.now(); return s.statut === 'prevu' && !!s.lien && t >= new Date(s.debut).getTime() - 15 * 60000 && t <= new Date(finDe(s)).getTime() }
+export const rejoignable = (s: Seance) => !!s.lien && peutRejoindre(s)
 export const ajouterJoursA = ajouterJours
 
 /* ---------- Écriture ---------- */
@@ -221,3 +228,55 @@ export function historiqueCours(garder: (eleve: string) => boolean, d: Donnees =
     .map((s) => ({ s, statut: s.statut === 'prevu' ? { nom: 'À renseigner', fond: '#F5E1C8', encre: '#8A5A1C' } : STATUTS_SEANCE[s.statut] }))
 }
 export const libelleCours = (s: Seance) => `${new Date(s.debut).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' })} · ${heureLocale(s.debut)}`
+
+/* ---------- Fuseaux de référence et liens de visioconférence ---------- */
+
+export const FUSEAUX_REFERENCE: [string, string][] = [
+  ['Europe/Paris', 'France'], ['Africa/Dakar', 'Sénégal'], ['Europe/Brussels', 'Belgique'], ['Europe/Zurich', 'Suisse'], ['Europe/London', 'Royaume-Uni'],
+  ['Africa/Casablanca', 'Maroc'], ['Africa/Algiers', 'Algérie'], ['Africa/Tunis', 'Tunisie'], ['Africa/Abidjan', 'Côte d’Ivoire'], ['Africa/Bamako', 'Mali'],
+  ['America/Montreal', 'Québec'], ['Asia/Dubai', 'Émirats arabes unis'], ['Asia/Riyadh', 'Arabie saoudite'],
+]
+export const nomFuseau = (f: string) => FUSEAUX_REFERENCE.find(([k]) => k === f)?.[1] ?? f.split('/').pop()?.replace(/_/g, ' ') ?? f
+/** Convertit l'heure murale d'un créneau dans un autre fuseau (pour une date donnée). */
+export function heureDans(date: string, heure: string, de: string, vers: string) {
+  const iso = instantMural(date, heure, de)
+  return new Intl.DateTimeFormat('fr-FR', { timeZone: vers, hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(new Date(iso))
+}
+export function reinterpreterCreneau(id: string, fuseau: string, garderHeureAffichee: boolean) {
+  const d = lire(); const c = d.creneaux[id]; if (!c) return
+  const heure = garderHeureAffichee ? c.heure : heureDans(aujourdhui(), c.heure, c.fuseau, fuseau)
+  ecrire({ ...d, creneaux: { ...d.creneaux, [id]: { ...c, fuseau, heure } } })
+}
+/** Remplace un lien de visioconférence dans les créneaux et les cours à venir d'une liste d'élèves. */
+export function remplacerLien(eleves: string[], ancien: string | undefined, nouveau: string) {
+  const d = lire(); const ids = new Set(eleves); const maintenant = new Date().toISOString()
+  const pareil = (l?: string) => (ancien ? l === ancien : !l)
+  let n = 0
+  const creneaux = Object.fromEntries(Object.entries(d.creneaux).map(([k, c]) => { if (ids.has(c.eleve) && pareil(c.lien)) { n++; return [k, { ...c, lien: nouveau || undefined }] } return [k, c] }))
+  const seances = Object.fromEntries(Object.entries(d.seances).map(([k, x]) => (ids.has(x.eleve) && x.debut > maintenant && x.statut === 'prevu' && pareil(x.lien) ? [k, { ...x, lien: nouveau || undefined }] : [k, x])))
+  ecrire({ creneaux, seances })
+  return n
+}
+/** Créneaux qui se chevauchent pour la même élève ou pour des élèves de la même enseignante (prochaine occurrence). */
+export function conflits(c: Pick<Creneau, 'eleve' | 'jour' | 'heure' | 'duree' | 'fuseau'> & { id?: string }, memeEnseignante: (eleve: string) => boolean, d: Donnees = lire()) {
+  const t = aujourdhui(); const j = ajouterJours(t, ((c.jour - jourSemaine(t)) + 7) % 7)
+  const debut = new Date(instantMural(j, c.heure, c.fuseau)).getTime(); const fin = debut + c.duree * 60000
+  return Object.values(d.creneaux).filter((x) => x.id !== c.id && x.actif && (!x.fin || x.fin >= t) && (x.eleve === c.eleve || memeEnseignante(x.eleve)) && x.jour === c.jour && (() => {
+    const a = new Date(instantMural(j, x.heure, x.fuseau)).getTime(); return a < fin && a + x.duree * 60000 > debut
+  })())
+}
+
+/** État d'un cours et fenêtre pour le rejoindre : 15 minutes avant le début, jusqu'à 30 minutes après la fin (retard, prolongation). */
+export function etatCours(s: Seance, maintenant = Date.now()): 'avenir' | 'bientot' | 'encours' | 'termine' | 'annule' {
+  if (['annule', 'reporte', 'absence-enseignante'].includes(s.statut)) return 'annule'
+  const debut = new Date(s.debut).getTime(); const fin = debut + s.duree * 60000
+  if (maintenant < debut - 15 * 60000) return 'avenir'
+  if (maintenant < debut) return 'bientot'
+  if (maintenant < fin) return 'encours'
+  return 'termine'
+}
+export const peutRejoindre = (s: Seance, maintenant = Date.now()) => {
+  if (etatCours(s, maintenant) === 'annule') return false
+  const debut = new Date(s.debut).getTime(); const fin = debut + s.duree * 60000
+  return maintenant >= debut - 15 * 60000 && maintenant < fin + 30 * 60000
+}

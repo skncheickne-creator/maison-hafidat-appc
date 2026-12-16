@@ -19,6 +19,7 @@ import { useProgrammes } from '../programme/store'
 import type { CleAvatar } from '../profil/store'
 import { STATUTS_SEANCE, aujourdhui, ajouterJoursA, heureChamp, seancesEntre, usePlanning } from '../planning/store'
 import { EntreeFormations } from '../formations/Pages'
+import { MesCoursDuJour } from '../planning/Cartes'
 
 const jourLong = () => {
   const s = new Date().toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' })
@@ -100,7 +101,7 @@ export default function Aujourdhui() {
 
       </div>
       <div className="col-laterale">
-      <CoursDuJour cours={planning} lienPlanning="/enseignante/planning" />
+      <MesCoursDuJour garder={(e) => mesEleves.some((x) => x.id === e)} nomDe={(s) => mesEleves.find((x) => x.id === s.eleve)?.prenom ?? 'Élève'} lienPlanning="/enseignante/planning" titreTout={{ lien: '/enseignante/planning', texte: 'Mon planning' }} />
       <EntreeFormations role="enseignante" />
 
       <AAccompagner lienTout="/enseignante/eleves" eleves={MODE_REEL ? aAccompagner : [

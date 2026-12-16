@@ -10,6 +10,9 @@ import { avatarsEnseignante, type CleAvatarEnseignante } from '../commun/AvatarF
 export interface ProfilEnseignante {
   id: string; prenom: string; nom: string; fonction: string; avatar: CleAvatarEnseignante; photo?: string
   telephone: string; ville: string; presentation: string
+  /** Fuseau horaire de référence de ses cours (ex. Europe/Paris) et lien de visioconférence par défaut. */
+  fuseau?: string
+  lienVisio?: string
 }
 export type TypeDocument = 'contrat' | 'reglement' | 'document' | 'contrat-eleve' | 'engagement' | 'individuel' | 'commun'
 export const TYPES_DOCUMENT: Record<TypeDocument, string> = {

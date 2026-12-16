@@ -4,7 +4,7 @@ import { useCallback, useMemo, useState } from 'react'
 import { useProfils } from '../profil/store'
 import { useEquipe } from '../profil/equipe'
 import Calendrier from '../planning/Calendrier'
-import { JOURS, STATUTS_SEANCE, ajouterJoursA, arreterCreneau, aujourdhui, enregistrerCreneau, fuseauLocal, heureLocale, jourLocal, seancesEntre, supprimerCreneau, usePlanning, type Creneau } from '../planning/store'
+import { FUSEAUX_REFERENCE, JOURS, STATUTS_SEANCE, ajouterJoursA, arreterCreneau, aujourdhui, conflits, enregistrerCreneau, heureDans, heureLocale, jourLocal, nomFuseau, reinterpreterCreneau, seancesEntre, supprimerCreneau, usePlanning, type Creneau } from '../planning/store'
 import { useAdmin } from './store'
 import CadreAdmin, { EnTeteAdmin, IA, Note, Section, Statut, Tableau } from './ui'
 
@@ -21,6 +21,7 @@ export default function PlanningAdmin() {
 
   const nomEleve = useCallback((id: string) => (eleves[id] ? `${eleves[id].prenom} ${eleves[id].nom}` : id), [eleves])
   const ensDe = useCallback((id: string) => a.eleves[id]?.enseignante ?? eleves[id]?.enseignanteId ?? '', [a.eleves, eleves])
+  const fuseauEns = (eleve: string) => enseignantes[ensDe(eleve)]?.fuseau ?? 'Europe/Paris'
   const nomEns = (id: string) => (enseignantes[id] ? `${enseignantes[id].prenom} ${enseignantes[id].nom ?? ''}`.trim() : 'Enseignante à attribuer')
   const garder = useCallback((e: string) => ens === 'toutes' || ensDe(e) === ens, [ens, ensDe])
   const listeEleves = Object.values(eleves).filter((e) => !a.eleves[e.id] || ['active', 'inscription'].includes(a.eleves[e.id].statut)).sort((x, y) => x.prenom.localeCompare(y.prenom))
@@ -52,11 +53,11 @@ export default function PlanningAdmin() {
               <form onSubmit={(e) => {
                 e.preventDefault()
                 if (!edition.eleve) return
-                enregistrerCreneau({ ...(edition as Creneau), lien: edition.lien?.trim() || undefined, fin: edition.fin || undefined })
+                enregistrerCreneau({ ...(edition as Creneau), fuseau: edition.fuseau ?? fuseauEns(edition.eleve), lien: edition.lien?.trim() || undefined, fin: edition.fin || undefined })
                 setEdition(null)
               }} style={{ display: 'grid', gap: 12, maxWidth: 680 }}>
                 <label className="a-champ">Élève
-                  <select required value={edition.eleve ?? ''} onChange={(e) => setEdition({ ...edition, eleve: e.target.value })}>
+                  <select required value={edition.eleve ?? ''} onChange={(e) => setEdition({ ...edition, eleve: e.target.value, fuseau: edition.id ? edition.fuseau : fuseauEns(e.target.value), lien: edition.lien })}>
                     <option value="" disabled>Choisir une élève</option>
                     {listeEleves.map((e) => <option key={e.id} value={e.id}>{e.prenom} {e.nom} · {nomEns(ensDe(e.id))}</option>)}
                   </select>
@@ -71,7 +72,13 @@ export default function PlanningAdmin() {
                   <label className="a-champ">À partir du<input type="date" required value={edition.debut} onChange={(e) => setEdition({ ...edition, debut: e.target.value })} /></label>
                   <label className="a-champ">Jusqu’au (facultatif)<input type="date" value={edition.fin ?? ''} min={edition.debut} onChange={(e) => setEdition({ ...edition, fin: e.target.value })} /></label>
                 </div>
-                <p className="discret" style={{ margin: 0, fontSize: 12.5 }}>Heure de votre appareil ({edition.fuseau ?? Intl.DateTimeFormat().resolvedOptions().timeZone}). L’élève et l’enseignante voient le cours à leur heure locale.</p>
+                <label className="a-champ">Heure indiquée selon l’heure de<select value={edition.fuseau ?? (edition.eleve ? fuseauEns(edition.eleve) : 'Europe/Paris')} onChange={(e) => setEdition({ ...edition, fuseau: e.target.value })}>{FUSEAUX_REFERENCE.map(([k, n]) => <option key={k} value={k}>{n}</option>)}</select></label>
+                <p className="discret" style={{ margin: 0, fontSize: 12.5 }}>Par défaut, l’heure du pays de l’enseignante : le cours garde cette heure toute l’année, changements d’heure compris. L’élève et l’enseignante le voient à leur heure locale. Sans lien, le lien Meet par défaut de l’enseignante est utilisé.</p>
+                {edition.eleve && edition.heure && (() => {
+                  const f = edition.fuseau ?? fuseauEns(edition.eleve)
+                  const c = conflits({ id: edition.id, eleve: edition.eleve, jour: edition.jour ?? 1, heure: edition.heure, duree: edition.duree ?? 45, fuseau: f }, (x) => ensDe(x) === ensDe(edition.eleve!))
+                  return c.length ? <Note ton="alerte">Attention : ce créneau chevauche {c.map((x) => `${nomEleve(x.eleve)} (${JOURS[x.jour].toLowerCase()} ${x.heure.replace(':', ' h ')})`).join(', ')}.</Note> : null
+                })()}
                 <div style={{ display: 'flex', gap: 8 }}>
                   <button type="submit" className="a-btn">Enregistrer</button>
                   <button type="button" className="a-btn-discret" onClick={() => setEdition(null)}>Annuler</button>
@@ -87,7 +94,15 @@ export default function PlanningAdmin() {
                 cle: c.id,
                 cellules: [
                   nomEleve(c.eleve),
-                  `${JOURS[c.jour]} · ${c.heure.replace(':', ' h ')}${c.fuseau !== fuseauLocal() ? ` (${c.fuseau.split('/').pop()?.replace('_', ' ')})` : ''} · ${c.duree} min${c.lien ? ' · lien' : ''}`,
+                  <span>{JOURS[c.jour]} · {c.heure.replace(':', ' h ')} <span className="discret">heure {nomFuseau(c.fuseau) === 'France' ? 'de France' : `du ${nomFuseau(c.fuseau)}`}</span> · {c.duree} min{c.lien ? '' : ' · lien par défaut'}
+                    {c.fuseau !== fuseauEns(c.eleve) && (
+                      <span style={{ display: 'block', marginTop: 4, fontSize: 12, color: '#8A5A1C' }}>
+                        L’enseignante est en {nomFuseau(fuseauEns(c.eleve))} : ce cours tombe à {heureDans(aujourdhui(), c.heure, c.fuseau, fuseauEns(c.eleve)).replace(':', ' h ')} chez elle.{' '}
+                        <button type="button" className="pl-lien" onClick={() => reinterpreterCreneau(c.id, fuseauEns(c.eleve), true)}>C’était {c.heure.replace(':', ' h ')} heure {nomFuseau(fuseauEns(c.eleve)) === 'France' ? 'de France' : `du ${nomFuseau(fuseauEns(c.eleve))}`}</button>{' · '}
+                        <button type="button" className="pl-lien" onClick={() => reinterpreterCreneau(c.id, fuseauEns(c.eleve), false)}>Garder l’horaire actuel</button>
+                      </span>
+                    )}
+                  </span>,
                   nomEns(ensDe(c.eleve)),
                   termine ? <Statut fond="#EADCDC" encre="#6E2633">Terminé</Statut> : `Depuis le ${new Date(c.debut + 'T12:00:00').toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' })}${c.fin ? ` jusqu’au ${new Date(c.fin + 'T12:00:00').toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' })}` : ''}`,
                   <span style={{ display: 'flex', gap: 4, flexWrap: 'wrap' }}>

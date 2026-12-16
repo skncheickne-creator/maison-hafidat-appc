@@ -14,6 +14,7 @@ import { joursManquants, suivisDe, useSuivis } from '../suivi/store'
 import { SEUIL_ALERTE } from '../suivi/notifs'
 import { useProgrammes } from '../programme/store'
 import ChampTelephone from './Telephone'
+import { FUSEAUX_REFERENCE, remplacerLien } from '../planning/store'
 import { useBrouillon } from '../commun/navigation'
 import { historiqueCours, libelleCours, usePlanning } from '../planning/store'
 
@@ -157,6 +158,7 @@ export function DossierEnseignanteAdmin() {
         <div className="a-deux">
           <Section titre="Informations">
             <FormEnseignante id={id} />
+            <VisioEnseignante id={id} />
           </Section>
           <div>
             <BlocCompte type="enseignante" id={id} />
@@ -236,5 +238,39 @@ function FormEnseignante({ id }: { id: string }) {
       <button type="submit" className="a-btn a-petit" style={{ marginTop: 12 }}>{ok ? 'Enregistré' : 'Enregistrer'}</button>
       <p className="discret" style={{ fontSize: 12, margin: '8px 0 0' }}>Le prénom, le nom et la fonction s’affichent dans le profil de l’enseignante.</p>
     </form>
+  )
+}
+
+/** Lien Google Meet par défaut et fuseau de référence des cours de l'enseignante. */
+function VisioEnseignante({ id }: { id: string }) {
+  const { enseignantes } = useEquipe()
+  const a = useAdmin()
+  const e = enseignantes[id]
+  const [lien, setLien] = useState(e.lienVisio ?? '')
+  const [fuseau, setFuseau] = useState(e.fuseau ?? 'Europe/Paris')
+  const [message, setMessage] = useState<string | null>(null)
+  const eleves = Object.values(a.eleves).filter((x) => x.enseignante === id).map((x) => x.id)
+  const enregistrer = () => {
+    const l = lien.trim()
+    if (l && !/^https:\/\//.test(l)) return setMessage('Le lien doit commencer par https://')
+    const ancien = e.lienVisio
+    majEnseignante(id, { lienVisio: l || undefined, fuseau })
+    let n = 0
+    if (ancien !== (l || undefined) && eleves.length && window.confirm(`Utiliser ce lien pour les cours à venir de ${e.prenom} ?\n\nLes créneaux et cours qui utilisaient ${ancien ? 'l’ancien lien' : 'aucun lien'} recevront le nouveau. Un lien choisi exceptionnellement pour un cours n’est pas modifié.`)) {
+      n = remplacerLien(eleves, ancien, l)
+    }
+    setMessage(`Enregistré.${n ? ` Lien mis à jour dans ${n} créneau${n > 1 ? 'x' : ''}.` : ''}`)
+  }
+  return (
+    <div style={{ marginTop: 22, paddingTop: 18, borderTop: '1px solid var(--sable)' }}>
+      <p style={{ margin: 0, fontWeight: 700, fontSize: 14.5 }}>Cours en visioconférence</p>
+      <div className="a-form" style={{ marginTop: 10 }}>
+        <label className="a-champ large">Lien Google Meet par défaut<input type="url" value={lien} placeholder="https://meet.google.com/abc-defg-hij" onChange={(x) => setLien(x.target.value)} /></label>
+        <label className="a-champ">Heure de référence de ses cours<select value={fuseau} onChange={(x) => setFuseau(x.target.value)}>{FUSEAUX_REFERENCE.map(([k, n]) => <option key={k} value={k}>{n}</option>)}</select></label>
+      </div>
+      <p className="discret" style={{ fontSize: 12, margin: '8px 0 0' }}>Le lien est utilisé pour ses cours, reports et rattrapages, sauf si un autre lien est choisi pour un cours précis. Les créneaux sont saisis à l’heure de son pays ; chacune les voit ensuite à son heure locale, changements d’heure compris.</p>
+      <button type="button" className="a-btn a-petit" style={{ marginTop: 10 }} onClick={enregistrer}>Enregistrer</button>
+      {message && <p role="status" style={{ margin: '8px 0 0', fontSize: 13 }}>{message}</p>}
+    </div>
   )
 }

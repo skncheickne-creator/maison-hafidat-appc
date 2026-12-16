@@ -21,6 +21,8 @@ import EncartSondages from '../sondages/Encart'
 import { ProchainCours } from '../planning/Eleve'
 import EmbarquementNotifs from '../notifs/Embarquement'
 import { EncartDevoirs } from '../devoirs/Pages'
+import { MesCoursDuJour } from '../planning/Cartes'
+import { useMoualima } from '../planning/Eleve'
 
 const jourLong = () => {
   const s = new Date().toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' })
@@ -84,7 +86,7 @@ export default function Accueil() {
 
       <EmbarquementNotifs />
       <EncartSondages />
-      <ProchainCours />
+      <CoursEleve />
       </div>
       <div className="col-laterale">
       <EncartDevoirs />
@@ -113,4 +115,10 @@ export default function Accueil() {
       </div>
     </div>
   )
+}
+
+function CoursEleve() {
+  const moualima = useMoualima()
+  const moi = moiId('maryam')
+  return <MesCoursDuJour garder={(e) => e === moi} nomDe={() => moualima} titreTout={{ lien: '/eleve/coran?onglet=cours', texte: 'Mes cours' }} />
 }

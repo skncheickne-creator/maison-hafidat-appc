@@ -13,7 +13,7 @@ const IconeVideo = () => <svg width="17" height="17" viewBox="0 0 24 24" fill="n
 export function useMoualima() {
   const moi = moiId('maryam')
   const p = useProfils().eleves[moi]
-  const ens = useEquipe().enseignantes[p?.enseignanteId ?? '']
+  const ens = useEquipe().enseignantes[p?.enseignanteId ?? (MODE_REEL ? '' : 'amina')]
   return ens ? `Moualima ${ens.prenom}` : MODE_REEL ? 'Ton enseignante' : demoEleve.moualima
 }
 
