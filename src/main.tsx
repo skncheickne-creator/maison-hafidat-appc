@@ -62,6 +62,8 @@ import { FormulaireContenu, ListeContenus } from './admin/Contenus'
 import Notifications from './commun/Notifications'
 import { categoriesEleve, categoriesEnseignante, notifsEleve, notifsEnseignante } from './donnees/notifications'
 import { installerRetourIntelligent, MemoireDefilement } from './commun/navigation'
+import EvaluationsAdmin, { EvaluationAdmin } from './admin/Evaluations'
+import { EvaluationEleveInstitut } from './evaluations/Eleve'
 import { DetailDevoirEnseignante, DevoirEleve, DevoirsEnseignante, FormulaireDevoir, MesDevoirsPage } from './devoirs/Pages'
 
 // Mises à jour : vérifie souvent si une nouvelle version est en ligne et l’applique aussitôt,
@@ -149,6 +151,7 @@ createRoot(document.getElementById('root')!).render(
           <Route path="coran" element={<MonCoran />} />
           <Route path="devoirs" element={<MesDevoirsPage />} />
           <Route path="devoirs/:id" element={<DevoirEleve />} />
+          <Route path="evaluations/:id" element={<EvaluationEleveInstitut />} />
           <Route path="coran/programme/manuel" element={<EditeurManuel />} />
           <Route path="coran/fiches/:id" element={<PageFiche />} />
           <Route path="coran/evaluations/:id" element={<PageEvaluation />} />
@@ -236,6 +239,8 @@ createRoot(document.getElementById('root')!).render(
         <Route path="/admin/formations" element={<FormationsAdmin />} />
         <Route path="/admin/remunerations" element={<RemunerationsAdmin />} />
         <Route path="/admin/reglements" element={<ReglementsAdmin />} />
+        <Route path="/admin/evaluations" element={<EvaluationsAdmin />} />
+        <Route path="/admin/evaluations/:id" element={<EvaluationAdmin />} />
         <Route path="/admin/remunerations/:id" element={<ReleveAdmin />} />
         <Route path="/admin/formations/:id" element={<FormationAdmin />} />
         <Route path="/admin/comptes" element={<ComptesAdmin />} />

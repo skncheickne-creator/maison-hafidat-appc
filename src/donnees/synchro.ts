@@ -15,6 +15,7 @@ import { ecouterEquipe, injecterEquipe, lireEquipe } from '../profil/equipe'
 import { ecouterProgrammes, injecterProgrammes, lireProgrammes, type ProgrammeEleve } from '../programme/store'
 import { ecouterProgressions, injecterProgressions, lireProgressions, type Progression } from '../progression/store'
 import { cleSuivi, ecouterSuivis, injecterSuivis, lireSuivis, type CommentaireSuivi, type SuiviJour } from '../suivi/store'
+import { cleResultat, ecouterEvaluations, injecterEvaluations, lireEvaluations, versionEleve, type Epreuve, type Resultat as ResultatEval } from '../evaluations/store'
 import { ecouterCours, injecterCours, lireCours, type Evaluation, type Fiche, type Point } from '../cours/store'
 import { ecouterBibliotheque, injecterBibliotheque, lireBibliotheque, type Ressource } from '../ressources/store'
 import { ecouterMessages, injecterMessages, lireMessages, type MessageServeur } from '../messagerie/store'
@@ -288,6 +289,42 @@ LIAISONS.push(
     extraire: () => Object.fromEntries(Object.values(lireDevoirs().rendus).map((r) => [r.devoir, { eleve: r.eleve, enseignante: null, donnees: r }])),
     injecter: (l) => injecterDevoirs({ rendus: Object.fromEntries(l.map((x) => [x.cle, x.donnees as Rendu])) }),
     ecouter: ecouterDevoirs,
+  },
+)
+
+/* ---------- Évaluations de l'institut ---------- */
+
+LIAISONS.push(
+  {
+    // Épreuves complètes (corrigé compris) : administration seulement.
+    collection: 'epreuve', roles: ['admin'], ecrit: () => false,
+    extraire: () => Object.fromEntries(Object.values(lireEvaluations().epreuves).map((x) => [x.id, { eleve: null, enseignante: null, donnees: x }])),
+    injecter: (l) => injecterEvaluations({ epreuves: Object.fromEntries(l.map((x) => [x.cle, x.donnees as Epreuve])) }),
+    ecouter: ecouterEvaluations,
+  },
+  {
+    // Résultats complets, brouillons compris : administration seulement.
+    collection: 'resultat_admin', roles: ['admin'], ecrit: () => false,
+    extraire: () => Object.fromEntries(Object.values(lireEvaluations().resultats).map((x) => [x.id, { eleve: null, enseignante: null, donnees: x }])),
+    injecter: (l) => injecterEvaluations({ resultats: Object.fromEntries(l.map((x) => [x.cle, x.donnees as ResultatEval])) }),
+    ecouter: ecouterEvaluations,
+  },
+  {
+    // Copie par élève (épreuve:élève), calculée par l'administration : lue uniquement par l'élève concernée.
+    collection: 'evaluation_eleve', roles: ['admin', 'eleve'], ecrit: () => false, publierAbsentes: true,
+    extraire: () => {
+      const d = lireEvaluations()
+      return Object.fromEntries(Object.values(d.epreuves).flatMap((e) => e.eleves.map((el) => [cleResultat(e.id, el), { eleve: el, enseignante: null, donnees: versionEleve(e, d.resultats[cleResultat(e.id, el)], el) }])))
+    },
+    injecter: (l) => {
+      if (lireSession().compte?.role === 'admin') return
+      const lignes = l.map((x) => x.donnees as ReturnType<typeof versionEleve>)
+      injecterEvaluations({
+        epreuves: Object.fromEntries(lignes.map((x) => [x.epreuve.id, x.epreuve])),
+        resultats: Object.fromEntries(lignes.filter((x) => x.resultat).map((x) => [x.resultat!.id, x.resultat!])),
+      })
+    },
+    ecouter: ecouterEvaluations,
   },
 )
 

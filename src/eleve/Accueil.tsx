@@ -21,6 +21,7 @@ import EncartSondages from '../sondages/Encart'
 import { ProchainCours } from '../planning/Eleve'
 import EmbarquementNotifs from '../notifs/Embarquement'
 import { EncartDevoirs } from '../devoirs/Pages'
+import { EncartEvaluations } from '../evaluations/Eleve'
 import { MesCoursDuJour } from '../planning/Cartes'
 import { useMoualima } from '../planning/Eleve'
 
@@ -90,6 +91,7 @@ export default function Accueil() {
       </div>
       <div className="col-laterale">
       <EncartDevoirs />
+      <EncartEvaluations />
       <MesDevoirs />
 
 

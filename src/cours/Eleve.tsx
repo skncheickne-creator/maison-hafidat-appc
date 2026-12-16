@@ -9,6 +9,8 @@ import { dateCourte, dateLongue, MOIS } from '../programme/moteur'
 import { CATS_TRAVAIL, useCoursEleve, type CatTravail, type Element } from './store'
 import { moiId } from '../auth/session'
 import { MesCours } from '../planning/Eleve'
+import { EvaluationsInstitut } from '../evaluations/Eleve'
+import { useEvaluations } from '../evaluations/store'
 
 /** Élève connectée (dossier). */
 export const eleveMoi = () => moiId('maryam')
@@ -105,6 +107,8 @@ export function MesPoints() {
 export function OngletCours() {
   const [params, setParams] = useSearchParams()
   const espace = params.get('espace') === 'evaluations' ? 'evaluations' : 'fiches'
+  const evInst = useEvaluations()
+  const aEvaluationsInstitut = Object.values(evInst.epreuves).some((x) => x.eleves.includes(moiId('maryam')))
   const { fiches, points, evaluations } = useCoursEleve(eleveMoi())
   const onglet = (k: 'fiches' | 'evaluations', l: string) => (
     <button type="button" role="tab" aria-selected={espace === k} onClick={() => { const p = new URLSearchParams(params); p.set('espace', k); setParams(p, { replace: true }) }}
@@ -148,6 +152,8 @@ export function OngletCours() {
         </>
       ) : (
         <>
+          <EvaluationsInstitut />
+          {evaluations.length > 0 && aEvaluationsInstitut && <h2 className="titre-rubrique" style={{ fontSize: 20, marginTop: 18 }}>Évaluations de ma Moualima</h2>}
           {evaluations.length > 0 && (
             <section aria-label="Historique des résultats" style={{ marginTop: 16, padding: '16px 16px 14px', borderRadius: 12, background: FOND_DOUX }}>
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-end', gap: 12 }}>
@@ -181,7 +187,7 @@ export function OngletCours() {
               </li>
             ))}
           </ul>
-          {evaluations.length === 0 && <p className="discret" style={{ marginTop: 18, fontFamily: 'var(--titre)', fontStyle: 'italic', fontSize: 18 }}>Aucune évaluation pour le moment.</p>}
+          {evaluations.length === 0 && !aEvaluationsInstitut && <p className="discret" style={{ marginTop: 18, fontFamily: 'var(--titre)', fontStyle: 'italic', fontSize: 18 }}>Aucune évaluation pour le moment.</p>}
         </>
       )}
     </div>
