@@ -7,6 +7,7 @@ import { JUZ_NOMS, SOURATES_FR } from '../donnees/noms'
 import { dateCourte, nomSourate } from '../programme/moteur'
 import { arrondiPages, etatSourate, memorise, pourcent, statistiques, type Compte } from './calcul'
 import { enregistrerObjectif, useProgression, type Objectif } from './store'
+import SaisieLibre from './SaisieLibre'
 
 export const COULEURS = { maitrise: '#6E2633', consolider: '#B9707A', apprentissage: '#DDBF97', fond: '#EAD5B7' }
 export const BEIGE_SOUTENU = '#F3DFC3'
@@ -201,7 +202,7 @@ function CarteObjectif({ cle, titre, o, st, peutModifier }: { cle: 'mois' | 'lon
   )
 }
 
-export default function Tracker({ base, peutModifierObjectifs = true }: { base: string; peutModifierObjectifs?: boolean }) {
+export default function Tracker({ base, peutModifierObjectifs = true, auteur }: { base: string; peutModifierObjectifs?: boolean; auteur?: string }) {
   const prog = useProgression()
   const st = useMemo(() => statistiques(prog.memo), [prog.memo])
   const [params, setParams] = useSearchParams()
@@ -240,6 +241,7 @@ export default function Tracker({ base, peutModifierObjectifs = true }: { base: 
         {vue === 'juz' ? <ParJuz juz={st.juz} base={base} /> : <ParSourate st={st} base={base} />}
         <Legende style={{ marginTop: 14 }} />
       </section>
+      {auteur && <SaisieLibre auteur={auteur} />}
 
       <div style={{ marginTop: 18, display: 'flex', flexDirection: 'column', gap: 12 }}>
         <CarteObjectif cle="mois" titre="Objectif du mois" o={prog.objectifs.mois} st={st} peutModifier={peutModifierObjectifs} />

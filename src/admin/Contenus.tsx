@@ -8,6 +8,7 @@ import { enregistrerFichier, proportionsImage, supprimerFichier, tailleLisible, 
 import { ELEVES, LIBELLES_TYPE, enregistrerRessource, supprimerRessource, triees, useBibliotheque, type Fichier, type Ressource, type TypeContenu } from '../ressources/store'
 import CadreAdmin from './Cadre'
 import { MODE_REEL } from '../auth/local'
+import GenerateurCouverture from './GenerateurCouverture'
 import { LibelleIA } from './AssistantIA'
 
 const petit = { height: 34, padding: '0 12px', borderRadius: 6, border: '1px solid var(--sable-fonce)', background: 'transparent', color: 'var(--encre)', fontSize: 12.5, fontWeight: 700, display: 'inline-flex', alignItems: 'center', textDecoration: 'none' } as const
@@ -89,6 +90,7 @@ export function FormulaireContenu() {
   const [notifier, setNotifier] = useState(nouvelle)
   const [erreurs, setErreurs] = useState<string[]>([])
   const [occupe, setOccupe] = useState(false)
+  const [generateur, setGenerateur] = useState(false)
   const crees = useRef<Set<string>>(new Set())
 
   const importer = async (f: File, image: boolean): Promise<Fichier | null> => {
@@ -149,10 +151,14 @@ export function FormulaireContenu() {
             <label className="champ"><LibelleIA libelle="Description" valeur={description} onChange={(v) => setDescription(v.slice(0, 400))} contexte="Description d’une ressource pédagogique (400 caractères au plus)." /><textarea rows={3} value={description} maxLength={400} onChange={(e) => setDescription(e.target.value)} placeholder="Ce que l’élève va trouver dans cette ressource" /></label>
           </div>)}
 
-          {bloc('Couverture', <div style={{ display: 'flex', gap: 16, alignItems: 'flex-end', flexWrap: 'wrap' }}>
+          {bloc('Couverture', generateur ? (
+            <GenerateurCouverture titre={titre} categorie={(modeCat === 'nouvelle' ? nouvelleCat : categorie) || 'Ressource'} fermer={() => setGenerateur(false)}
+              utiliser={async (f) => { const x = await importer(f, true); if (x) { setCouverture(x); setGenerateur(false) } }} />
+          ) : <div style={{ display: 'flex', gap: 16, alignItems: 'flex-end', flexWrap: 'wrap' }}>
             {couverture && <Couverture f={couverture} style={{ width: 150 }} />}
             <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
               <ChampFichier libelle={couverture ? 'Remplacer la couverture' : 'Importer une couverture'} accepte="image/*" onFichiers={async ([f]) => { const x = await importer(f, true); if (x) setCouverture(x) }} />
+              <button type="button" className="a-btn-contour a-petit" onClick={() => setGenerateur(true)}>{couverture ? 'Créer une nouvelle couverture' : 'Créer une couverture'}</button>
               {couverture && <span className="discret" style={{ fontSize: 12 }}>{couverture.nom}{couverture.ratio ? ` · format ${couverture.ratio > 1.05 ? 'paysage' : couverture.ratio < 0.95 ? 'portrait' : 'carré'}` : ''}</span>}
             </div>
           </div>, 'Elle est affichée entière, dans ses proportions d’origine, sans être recadrée.')}

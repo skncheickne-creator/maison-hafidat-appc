@@ -9,8 +9,8 @@
 //   paiements     8 h : rappel avant échéance, demande de paiement, relances, alerte à l'administration (une fois par étape)
 //   campagnes     toutes les 15 min (et à la demande de l'administration) : notifications personnalisées programmées
 //   rappel_cours  toutes les 30 min : « ton cours commence dans une heure » à l'élève et à son enseignante
-//   rediger          : assistant de rédaction de l'administration (clé ANTHROPIC_API_KEY, facultative)
-//   evenement        : nouveau suivi → enseignante ; mot de l'enseignante ou fiche → élève ; message → autres membres ;
+//   etat             : diagnostic de l'administration (version, réglages présents)
+//   evenement        : nouveau suivi → enseignante ; devoir donné ou corrigé → élève ; devoir rendu → enseignante ; mot de l'enseignante ou fiche → élève ; message → autres membres ;
 //                      cours reporté, annulé, rattrapage prévu, lien changé → élève (et enseignante si l'administration agit) ;
 //                      notification → écran
 //
@@ -21,6 +21,7 @@ import { createClient } from 'npm:@supabase/supabase-js@2'
 import webpush from 'npm:web-push@3.6.7'
 
 const APPLICATION = 'https://app.maisonhafidat.com'
+const VERSION = '2026-12-16 · finalisation'
 const SEUIL_ALERTE = 2
 const serveur = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!, { auth: { persistSession: false, autoRefreshToken: false } })
 
@@ -398,6 +399,23 @@ async function evenement(collection: string, cle: string, avant?: { statut?: str
     await notifier({ id: `evaluation-${cle}`, pour: { type: 'eleve', id: eleve }, categorie: 'devoirs', titre: 'Ton résultat d’évaluation est disponible.',
       detail: l.donnees?.titre, lien: '/eleve/coran?onglet=cours&espace=evaluations', action: 'Voir mon résultat' })
   }
+  if (collection === 'devoir') {
+    const dv = l.donnees
+    const type = (avant as { type?: string } | null)?.type
+    const qui = await titreMoualima(eleve)
+    if (type === 'nouveau') await notifier({ id: `devoir-${cle}`, pour: { type: 'eleve', id: eleve }, categorie: 'devoirs', titre: `Nouveau devoir de ${qui.moualima}.`,
+      detail: dv.titre, lien: `/eleve/devoirs/${cle}`, action: 'Voir le devoir' })
+    if (type === 'correction') await notifier({ id: `devoir-${cle}-correction-${Date.now()}`, pour: { type: 'eleve', id: eleve }, categorie: 'devoirs', titre: `${qui.moualima} a commenté ton devoir.`,
+      detail: dv.titre, lien: `/eleve/devoirs/${cle}`, action: 'Lire' })
+    return
+  }
+  if (collection === 'devoir_rendu' && profil?.enseignante) {
+    const dv = await ligne('devoir', cle)
+    const r = l.donnees
+    await notifier({ id: `rendu-${cle}-${Date.now()}`, pour: { type: 'enseignante', id: profil.enseignante }, categorie: 'devoirs',
+      titre: r.envoyeLe ? `${prenom} a rendu son devoir.` : `${prenom} a terminé son devoir.`, detail: dv?.donnees?.titre, lien: `/enseignante/eleves/${eleve}/devoirs/${cle}`, action: 'Voir' })
+    return
+  }
   if (collection === 'fiche') {
     await notifier({ id: `fiche-${cle}`, pour: { type: 'eleve', id: eleve }, categorie: 'devoirs', titre: 'Ta fiche de suivi est disponible.',
       detail: `Cours du ${dateCourte(l.donnees.date)}`, lien: `/eleve/coran/fiches/${cle}`, action: 'Consulter ma fiche' })
@@ -498,44 +516,6 @@ async function envoyerEmails(corps: { destinataires: Destinataire[]; objet: stri
   return { statut: 200, corps: { envoyes, echecs } }
 }
 
-/* ---------- Assistant de rédaction (administration) ---------- */
-const CONSIGNES: Record<string, string> = {
-  corriger: 'Corrige uniquement l’orthographe, la grammaire, la ponctuation et la typographie française. Ne change ni le sens, ni le ton, ni la longueur.',
-  reformuler: 'Reformule le texte de façon plus claire et plus fluide, sans changer le sens ni rallonger.',
-  raccourcir: 'Raccourcis nettement le texte en gardant l’essentiel.',
-  developper: 'Développe un peu le texte pour qu’il soit plus complet et plus clair, sans délayer.',
-  chaleureux: 'Rends le texte plus chaleureux et bienveillant, sans excès.',
-  professionnel: 'Rends le texte plus professionnel et soigné, en restant humain.',
-  ferme: 'Rends le texte plus ferme et plus clair sur ce qui est attendu, tout en restant respectueux et bienveillant.',
-  simplifier: 'Simplifie le vocabulaire et les phrases pour qu’ils soient compris facilement.',
-  rediger: 'Rédige le texte à partir des idées données.',
-  libre: 'Applique la demande de l’administration.',
-}
-const SYSTEME = `Tu aides l'administration de Maison Hafidat, un institut d'enseignement et de mémorisation du Coran destiné aux femmes, à écrire ses textes (annonces, notifications, e-mails, messages, règlements, relances, descriptions).
-Écris en français, d'une plume naturelle, humaine, bienveillante et professionnelle, adaptée à un institut d'enseignement du Coran pour femmes. Vouvoiement ou tutoiement : garde celui du texte d'origine ; à défaut, tutoie les élèves et vouvoie les enseignantes.
-Évite les formulations artificielles, les répétitions, le ton commercial, les points d'exclamation en série et les émojis (aucun, sauf s'il y en avait déjà). Les formules islamiques usuelles (in sha Allah, qu'Allah te facilite…) sont bienvenues avec mesure.
-Conserve tels quels les éléments entre accolades comme {prenom}, {montant}, {echeance}, {formule}, et la mise en forme **gras**, les listes « - » et les liens [texte](adresse).
-Réponds uniquement avec le texte proposé, sans guillemets, sans titre ni commentaire.`
-
-async function rediger(c: { type?: string; texte?: string; consigne?: string; contexte?: string }) {
-  const cle = Deno.env.get('ANTHROPIC_API_KEY')
-  if (!cle) return { statut: 503, corps: { erreur: 'cle-ia' } }
-  const texte = String(c.texte ?? '').slice(0, 8000), consigne = String(c.consigne ?? '').slice(0, 1000)
-  const demande = [
-    c.contexte ? `Contexte : ${String(c.contexte).slice(0, 300)}` : '',
-    `Consigne : ${CONSIGNES[c.type ?? 'libre'] ?? CONSIGNES.libre}`,
-    consigne ? (c.type === 'rediger' ? `Idées : ${consigne}` : `Demande : ${consigne}`) : '',
-    texte ? `Texte :\n${texte}` : '',
-  ].filter(Boolean).join('\n\n')
-  const r = await fetch('https://api.anthropic.com/v1/messages', {
-    method: 'POST', headers: { 'x-api-key': cle, 'anthropic-version': '2023-06-01', 'content-type': 'application/json' },
-    body: JSON.stringify({ model: Deno.env.get('ANTHROPIC_MODELE') || 'claude-haiku-5-5', max_tokens: 1500, system: SYSTEME, messages: [{ role: 'user', content: demande }] }),
-  }).catch(() => null)
-  if (!r?.ok) { console.error('ia', r?.status, await r?.text().catch(() => '')); return { statut: 502, corps: { erreur: 'ia' } } }
-  const j = await r.json()
-  return { statut: 200, corps: { texte: (j.content ?? []).map((x: any) => x.text ?? '').join('').trim() } }
-}
-
 /* ---------- Point d'entrée ---------- */
 
 const ORIGINES = [APPLICATION, 'http://localhost:5173', 'http://localhost:4173']
@@ -571,11 +551,13 @@ Deno.serve(async (req) => {
       const r = await envoyerEmails(corps)
       return repondre(r.statut, r.corps)
     }
-    if (corps.action === 'rediger') {
+    if (corps.action === 'etat') {
+      // Diagnostic de l'administration : version de la fonction et réglages présents (jamais leur valeur).
       const { data: moi } = await serveur.from('comptes').select('role, statut').eq('id', auth.user.id).maybeSingle()
       if (moi?.role !== 'admin' || moi.statut === 'suspendu') return repondre(403, { erreur: 'reserve-admin' })
-      const r = await rediger(corps)
-      return repondre(r.statut, r.corps)
+      const { data: vapid } = await serveur.from('parametres_serveur').select('cle').in('cle', ['vapid_public', 'vapid_prive'])
+      const { count: appareils } = await serveur.from('abonnements_push').select('endpoint', { count: 'exact', head: true })
+      return repondre(200, { version: VERSION, brevo: !!Deno.env.get('BREVO_API_KEY'), vapid: (vapid ?? []).length === 2, appareils: appareils ?? 0 })
     }
     if (corps.action === 'campagnes') {
       const { data: moi } = await serveur.from('comptes').select('role, statut').eq('id', auth.user.id).maybeSingle()

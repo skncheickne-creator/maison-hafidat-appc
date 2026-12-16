@@ -482,3 +482,5 @@ p a svg { width: 17px; height: 17px; }
 .pl-jour .pl-seance > span:first-child { font-size: 13px !important; }
 .pl-jour .pl-seance > span:nth-child(2) { font-size: 12.5px !important; line-height: 1.3; }
 @media (max-width: 699px) { .pl-jour .pl-seance { gap: 10px !important; } }
+.lien-texte { border: 0; background: none; padding: 6px 0; color: var(--bordeaux); font: 700 13.5px var(--texte); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+.bouton:disabled { opacity: .5; }

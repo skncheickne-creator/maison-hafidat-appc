@@ -9,9 +9,9 @@ Légende : [x] fait et testé · [~] en cours · [ ] à faire
 - [x] 4. Lien Meet par défaut de chaque enseignante (futurs cours, reports, rattrapages, remplacement ponctuel)
 - [x] 3. Fuseaux : heure de référence de l'enseignante pour les créneaux, outil de vérification des 19 créneaux existants, cohérence des vues, doublons
 - [x] 6. Évaluations : création, attribution, tentatives et rattrapages, statuts, import CSV/Excel avec correspondance, publication, espace élève
-- [ ] 7. Assistant de rédaction gratuit (ChatGPT Plus : demande préparée à copier ou ouverte dans ChatGPT)
-- [ ] 8. Mon Coran : saisie en langage naturel (règles + données coraniques), confirmation, saisie manuelle conservée
-- [ ] 9. Couvertures : générateur gratuit, modèles, aperçu, import, remplacement
+- [x] 7. Assistant de rédaction gratuit (ChatGPT Plus : demande préparée à copier ou ouverte dans ChatGPT)
+- [x] 8. Mon Coran : saisie en langage naturel (règles + données coraniques), confirmation, saisie manuelle conservée
+- [x] 9. Couvertures : générateur gratuit, modèles, aperçu, import, remplacement
 - [ ] 11. Page « Diagnostic » de l'administration (scripts, fonction, stockage, notifications, Brevo)
 - [ ] 1, 10, 12. Synchronisation, vérification des 26 points, audit de bout en bout
 - [ ] 11. Guide des interventions techniques restantes

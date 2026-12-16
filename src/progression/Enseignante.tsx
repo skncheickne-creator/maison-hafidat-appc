@@ -61,7 +61,7 @@ export function ProgressionEleve() {
         <Link to={`/enseignante/eleves/${eleve}/fiches`} style={{ fontSize: 13.5, color: 'var(--bordeaux)', fontWeight: 700 }}>Fiches de suivi ›</Link>
         <Link to={`/enseignante/eleves/${eleve}/devoirs`} style={{ fontSize: 13.5, color: 'var(--bordeaux)', fontWeight: 700 }}>Devoirs ›</Link>
       </p>
-      <Tracker base={`/enseignante/eleves/${eleve}`} />
+      <Tracker base={`/enseignante/eleves/${eleve}`} auteur={useAuteur()} />
     </div>
   )
 }
