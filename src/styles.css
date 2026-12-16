@@ -148,6 +148,7 @@ button:focus-visible, a:focus-visible, input:focus-visible, textarea:focus-visib
 .a-titre { font-size: 32px; }
 @media (min-width: 900px) { .a-titre { font-size: 38px; } }
 .a-retour { display: inline-flex; align-items: center; gap: 4px; margin: 0 0 4px -6px; padding: 6px; font-size: 13px; color: var(--discret); text-decoration: none; }
+@media (min-width: 900px) { .a-retour-menu { display: none; } } /* sur ordinateur, le menu latéral suffit */
 .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 
 /* Boutons de l'administration : rectangulaires, angles légèrement arrondis */

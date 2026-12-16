@@ -13,6 +13,9 @@ import { CATEGORIES_BASE, JOURS, PALETTE, ajouterJours, aujourdhuiIso, dateAbreg
   nouvelId, pagesDe, pagesJuz, type Categorie, type Consigne, type Parametres, type Passage, type Tache } from './moteur'
 import { enregistrerProgramme, programmeActuel } from './store'
 import { CarteTache } from './VueProgramme'
+import { enregistrerAlternatif, nomAlternatif, programmeEnEdition } from './alternatifs'
+/** Programme alternatif en cours d'édition (« ?alt=… » dans l'adresse), sinon le programme habituel. */
+const altCourant = () => new URLSearchParams(window.location.search).get('alt')
 
 export const CLE_BROUILLON = 'mh-brouillon-programme'
 type Brouillon = { parametres: Parametres; consignes: Consigne[]; categories: Categorie[] }
@@ -28,7 +31,7 @@ function brouillonInitial(): Brouillon {
     const b = sessionStorage.getItem(CLE_BROUILLON)
     if (b) { sessionStorage.removeItem(CLE_BROUILLON); return JSON.parse(b) }
   } catch { /* rien */ }
-  const p = programmeActuel()
+  const p = programmeEnEdition(altCourant(), programmeActuel())
   if (p.source !== 'demo' && p.consignes.length) return { parametres: p.parametres, consignes: p.consignes, categories: p.categories }
   return { parametres: { ...periodeParDefaut(), repos: [] }, consignes: [], categories: CATEGORIES_BASE }
 }
@@ -363,6 +366,12 @@ export default function EditeurManuel() {
     setTacheOuverte(null)
   }
   const valider = () => {
+    const alt = altCourant()
+    if (alt) {
+      enregistrerAlternatif(alt, { parametres: par, consignes, categories, taches, source: 'manuel' })
+      naviguer('/eleve/coran', { state: { message: `« ${nomAlternatif(alt)} » est enregistré. Ton programme habituel reste inchangé.` } })
+      return
+    }
     enregistrerProgramme({ parametres: par, consignes, categories, taches, source: 'manuel' })
     naviguer('/eleve/coran', { state: { message: 'Ton programme est enregistré. Il apparaît aussi dans ton suivi du jour.' } })
   }
@@ -444,7 +453,7 @@ export default function EditeurManuel() {
         <Link to="/eleve/coran" aria-label="Retour" style={{ ...boutonIcone, marginLeft: -12, color: 'var(--encre)' }}><Retour /></Link>
         <p style={sousTitre}>Étape 1 sur 2</p>
       </header>
-      <h1 className="titre-page" style={{ fontSize: 30 }}>Créer mon programme</h1>
+      <h1 className="titre-page" style={{ fontSize: 30 }}>{altCourant() ? nomAlternatif(altCourant()) ?? 'Programme alternatif' : 'Créer mon programme'}</h1>
 
       <section aria-label="Période et repos" style={{ marginTop: 22, padding: '16px 18px 18px', borderRadius: 16, background: BEIGE_SOUTENU }}>
         <p style={sousTitre}>Période</p>

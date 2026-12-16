@@ -14,7 +14,7 @@ export interface ProfilEnseignante {
 export type TypeDocument = 'contrat' | 'reglement' | 'document' | 'contrat-eleve' | 'engagement' | 'individuel' | 'commun'
 export const TYPES_DOCUMENT: Record<TypeDocument, string> = {
   contrat: 'Contrat de travail', reglement: 'Règlement intérieur', document: 'Document professionnel',
-  'contrat-eleve': 'Contrat d’élève', engagement: 'Document d’engagement', individuel: 'Document administratif individuel', commun: 'Document commun à l’institut',
+  'contrat-eleve': 'Contrat d’accompagnement', engagement: 'Document d’engagement', individuel: 'Document administratif individuel', commun: 'Document commun à l’institut',
 }
 /** Destinataire : 'toutes' (toutes les enseignantes), 'eleves' (toutes les élèves), 'institut' (tout le monde) ou l'identifiant d'une personne. */
 export interface DocumentPro { id: string; titre: string; type: TypeDocument; destinataire: 'toutes' | 'eleves' | 'institut' | string; ref: string; nom: string; taille?: number; majLe: string }

@@ -41,7 +41,7 @@ export async function activerPush(): Promise<{ ok: boolean; message: string }> {
     const { error } = await supabase().from('abonnements_push').upsert({ endpoint: abo.endpoint, compte, cles: j.keys, appareil: navigator.userAgent.slice(0, 200) }, { onConflict: 'endpoint' })
     if (error) throw error
     await appeler('essai')
-    return { ok: true, message: 'Notifications activées : une notification d’essai vient d’être envoyée sur cet appareil.' }
+    return { ok: true, message: 'Les notifications sont activées sur cet appareil.' }
   } catch (e) {
     console.warn('Notifications', e)
     return { ok: false, message: 'L’activation n’a pas abouti. Réessayez dans un instant ; si cela persiste, prévenez l’administration.' }

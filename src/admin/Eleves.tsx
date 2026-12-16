@@ -21,6 +21,7 @@ import { BlocCompte, EtapesInscription, inviterPourDe } from './Compte'
 import { MODE_REEL } from '../auth/local'
 import CadreAdmin, { EnTeteAdmin, Filtres, IA, Note, Recherche, Section, Selecteur, Statut, Tableau, Vide, dateFr, euros } from './ui'
 import ChampTelephone from './Telephone'
+import { useBrouillon } from '../commun/navigation'
 
 const FORMULES: Formule[] = ['Bidaya', 'Thabat', 'Itqan']
 
@@ -92,7 +93,7 @@ export function NouvelleEleve() {
   const naviguer = useNavigate()
   const { enseignantes } = useEquipe()
   const d = useAdmin()
-  const [f, setF] = useState({ prenom: '', nom: '', email: '', telephone: '', pays: 'France', enseignante: '', formule: 'Thabat' as Formule, periodicite: 'Mensuelle', debut: aujourdhui(), statut: 'inscription' as StatutEleve, invitation: 'plus-tard' as 'maintenant' | 'plus-tard' })
+  const [f, setF, effacerBrouillon] = useBrouillon('nouvelle-eleve', { prenom: '', nom: '', email: '', telephone: '', pays: 'France', enseignante: '', formule: 'Thabat' as Formule, periodicite: 'Mensuelle', debut: aujourdhui(), statut: 'inscription' as StatutEleve, invitation: 'plus-tard' as 'maintenant' | 'plus-tard' })
   const [erreur, setErreur] = useState<string | null>(null)
   const set = (k: keyof typeof f) => (e: { target: { value: string } }) => setF({ ...f, [k]: e.target.value })
   const valider = async () => {
@@ -100,6 +101,7 @@ export function NouvelleEleve() {
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(f.email)) return setErreur('Indiquez une adresse e-mail valide.')
     const id = ajouterEleve({ ...f, prenom: f.prenom.trim(), nom: f.nom.trim(), email: f.email.trim(), enseignante: f.enseignante || null })
     if (f.statut !== 'inscription') majDossierEleve(id, { statut: f.statut })
+    effacerBrouillon()
     let message = 'Dossier créé. Vous pourrez envoyer l’invitation depuis ce dossier.'
     if (f.invitation === 'maintenant') {
       if (MODE_REEL) {

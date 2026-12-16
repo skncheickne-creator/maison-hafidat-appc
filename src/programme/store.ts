@@ -14,7 +14,13 @@ export interface ProgrammeEleve {
   taches: Tache[]
   maj: string
   source: 'demo' | 'manuel' | 'assistant'
+  /**
+   * Programme adapté en cours ou prévu (programme alternatif de l'élève), sans son nom ni son motif, qui restent
+   * privés : seulement ce qu'il faut pour le suivi, les rappels et les alertes. Le programme habituel n'est pas modifié.
+   */
+  adapte?: { periodes: PeriodeAdaptee[]; manuel?: PeriodeAdaptee }
 }
+export interface PeriodeAdaptee { debut?: string; fin?: string; repos: number[]; taches: Tache[]; categories: Categorie[] }
 
 const CLE = 'mh-programme-eleve'
 const abonnes = new Set<() => void>()
@@ -86,11 +92,34 @@ export const ecouterProgrammes = (f: () => void) => { abonnes.add(f); return () 
 /** Programme d'une élève donnée (sans changer l'élève ouverte). */
 export const programmeDe = (eleve: string): ProgrammeEleve | undefined => lireTous()[eleve]
 export const useProgrammes = () => useSyncExternalStore((f) => { abonnes.add(f); return () => abonnes.delete(f) }, lireTous, lireTous)
-/** Jour de repos : jour de la semaine choisi comme repos dans le programme, sans tâche prévue ce jour-là. */
-export function estJourDeRepos(eleve: string, date: string, p = programmeDe(eleve)) {
+/** Programme actif d'une élève à une date : programme adapté s'il couvre cette date, sinon le programme habituel. */
+export function programmeActif(eleve: string, date: string, p = programmeDe(eleve)): ProgrammeEleve | undefined {
+  if (!p) return undefined
+  const per = p.adapte?.periodes.find((x) => x.debut && x.fin && x.debut <= date && date <= x.fin) ?? p.adapte?.manuel
+  return per ? { ...p, parametres: { ...p.parametres, repos: per.repos }, taches: per.taches, categories: per.categories.length ? per.categories : p.categories } : p
+}
+/** Jour de repos : jour choisi comme repos dans le programme actif, sans tâche prévue ce jour-là. */
+export function estJourDeRepos(eleve: string, date: string) {
+  const p = programmeActif(eleve, date)
   if (!p) return false
   const j = new Date(date + 'T12:00:00').getDay()
   return p.parametres.repos.includes(j) && !p.taches.some((t) => t.date === date)
+}
+/** Le programme actif prévoit du travail ce jour-là (seuls ces jours demandent un suivi, un rappel ou une alerte). */
+export function prevoitTravail(eleve: string, date: string) {
+  const p = programmeActif(eleve, date)
+  return !!p && !estJourDeRepos(eleve, date) && p.taches.some((t) => t.date === date)
+}
+/** Prochain jour de travail après un jour de repos (date de reprise), dans les 60 jours. */
+export function dateDeReprise(eleve: string, depuis: string) {
+  for (let k = 1; k <= 60; k++) { const d = ajouterJours(depuis, k); if (prevoitTravail(eleve, d)) return d }
+  return null
+}
+/** Remplace le programme adapté visible par l'enseignante (projection des programmes alternatifs). */
+export function majAdapte(eleve: string, adapte: ProgrammeEleve['adapte']) {
+  const t = lireTous()
+  const p = t[eleve] ?? { ...vide, taches: [], consignes: [] }
+  ecrireTous({ ...t, [eleve]: { ...p, adapte } })
 }
 
 export const programmeActuel = lire

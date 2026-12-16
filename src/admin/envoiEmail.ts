@@ -5,14 +5,19 @@ import { supabase } from '../auth/client'
 
 export interface DestinataireEmail { email: string; nom?: string; variables?: Record<string, string> }
 
-export async function envoyerEmails(destinataires: DestinataireEmail[], objet: string, html: string, pieces: { nom: string; ref: string }[] = []): Promise<{ ok: boolean; message: string; envoyes?: number }> {
+let envoiEnCours = false
+
+export async function envoyerEmails(destinataires: DestinataireEmail[], objet: string, html: string, pieces: { nom: string; ref: string }[] = []): Promise<{ ok: boolean; message: string; envoyes?: number; enAttente?: boolean }> {
   const sansAdresse = destinataires.filter((d) => !d.email?.trim()).length
   const avec = destinataires.filter((d) => d.email?.trim())
   if (!avec.length) return { ok: false, message: 'Aucun destinataire n’a d’adresse e-mail dans son dossier.' }
-  const { data, error } = await supabase().functions.invoke('automatisations', { body: { action: 'envoyer-emails', destinataires: avec, objet, html, pieces } })
+  if (envoiEnCours) return { ok: false, enAttente: true, message: 'Un envoi est déjà en cours.' }
+  envoiEnCours = true
+  const { data, error } = await supabase().functions.invoke('automatisations', { body: { action: 'envoyer-emails', destinataires: avec, objet, html, pieces } }).finally(() => { envoiEnCours = false })
   if (error) {
     let code = ''
-    try { code = (await (error as { context?: Response }).context?.json())?.erreur ?? '' } catch { /* réponse illisible */ }
+    try { code = (await (error as { context?: Response }).context?.clone().json())?.erreur ?? '' } catch { /* réponse illisible */ }
+    if (!code) return { ok: false, enAttente: true, message: 'La réponse du serveur n’est pas arrivée : l’e-mail est peut-être parti. Vérifiez une boîte de réception avant de renvoyer.' }
     const messages: Record<string, string> = {
       'cle-brevo': 'L’envoi d’e-mails n’est pas encore activé : la clé API Brevo n’est pas enregistrée dans Supabase (secret BREVO_API_KEY).',
       'pieces-trop-lourdes': 'Les pièces jointes dépassent 10 Mo au total.',

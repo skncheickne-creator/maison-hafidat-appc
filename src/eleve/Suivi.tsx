@@ -4,8 +4,9 @@ import { Retour } from '../commun/Icones'
 import { moiId } from '../auth/session'
 import { commentaireDe, enregistrerSuivi, etatDuJour, suiviDe, useSuivis } from '../suivi/store'
 import { type Etat } from '../donnees/demo'
-import { ajouterJours, aujourdhuiIso, lundiDe } from '../programme/moteur'
-import { categorieDe, estJourDeRepos, tachesDu, useProgramme } from '../programme/store'
+import { ajouterJours, aujourdhuiIso, dateLongue, lundiDe } from '../programme/moteur'
+import { categorieDe, dateDeReprise, estJourDeRepos, tachesDu, useProgramme, type ProgrammeEleve } from '../programme/store'
+import { alternatifActif, useAlternatifs } from '../programme/alternatifs'
 
 // Le suivi du jour est enregistré dans le magasin partagé (Supabase) : l'enseignante le voit aussitôt.
 export function lireSuivi() { return suiviDe(moiId('maryam'), aujourdhuiIso()) ?? null }
@@ -50,6 +51,7 @@ export default function Suivi() {
   const [enregistre, setEnregistre] = useState(false)
   const semaine = useSemaine(eleve)
   const repos = estJourDeRepos(eleve, aujourdhui)
+  const reprise = repos ? dateDeReprise(eleve, aujourdhui) : null
   const retour = commentaireDe(eleve, aujourdhui, useSuivis())
 
   const enregistrer = () => {
@@ -58,7 +60,9 @@ export default function Suivi() {
   }
 
   // Les tâches du jour viennent du programme (Mon Coran › Programme). Sans programme ce jour-là, on garde les deux lignes habituelles.
-  const duJour = tachesDu(aujourdhuiIso())
+  useAlternatifs()
+  const progJour = alternatifActif(moiId('maryam'))?.programme as ProgrammeEleve | undefined // programme actif (alternatif) ou habituel
+  const duJour = tachesDu(aujourdhuiIso(), progJour)
   const choisir = (id: string, cat: string, v: Choix) => {
     const taches = { ...(s.taches ?? {}), [id]: v }
     const premier = (c: string) => { const t = duJour.find((x) => x.cat === c && taches[x.id]); return t ? taches[t.id] : null }
@@ -132,12 +136,12 @@ export default function Suivi() {
       {repos && !existant ? (
         <section style={{ marginTop: 26, padding: '20px 18px', borderRadius: 14, background: '#EFE3D2', textAlign: 'center' }}>
           <h2 className="titre-section" style={{ margin: 0 }}>Jour de repos</h2>
-          <p style={{ margin: '8px 0 0', fontSize: 14.5, lineHeight: 1.55 }}>Aujourd’hui est un jour de repos dans ton programme : aucun suivi n’est attendu. Repose-toi bien, in shaa Allah.</p>
+          <p style={{ margin: '8px 0 0', fontSize: 14.5, lineHeight: 1.55 }}>Aujourd’hui est un jour de repos dans ton programme : aucun suivi n’est attendu. Repose-toi bien, in shaa Allah.{reprise ? ` Reprise ${dateLongue(reprise).toLowerCase()}.` : ''}</p>
         </section>
       ) : <>
       <div style={{ marginTop: 20, display: 'flex', flexDirection: 'column', gap: 18 }}>
         {duJour.length > 0
-          ? duJour.map((t) => { const c = categorieDe(t.cat); return ligneTache(t.id, t.cat, c.nom, c.couleur, [t.titre, t.detail].filter(Boolean).join(' · ')) })
+          ? duJour.map((t) => { const c = categorieDe(t.cat, progJour); return ligneTache(t.id, t.cat, c.nom, c.couleur, [t.titre, t.detail].filter(Boolean).join(' · ')) })
           : <>
             {ligne('revision', 'Révision', '#6E2633', '')}
             {ligne('apprentissage', 'Apprentissage', '#8A5A3C', '')}

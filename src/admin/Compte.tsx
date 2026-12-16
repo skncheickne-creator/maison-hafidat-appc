@@ -28,7 +28,7 @@ function BlocCompteReel({ type, id }: { type: 'eleve' | 'enseignante'; id: strin
   const { eleves } = useProfils()
   const { enseignantes } = useEquipe()
   const comptes = useComptes()
-  const [message, setMessage] = useState<{ ton: 'ok' | 'alerte'; texte: string } | null>(null)
+  const [message, setMessage] = useState<{ ton: 'ok' | 'alerte' | 'info'; texte: string } | null>(null)
   const [occupe, setOccupe] = useState(false)
   const dos = type === 'eleve' ? d.eleves[id] : d.enseignantes[id]
   const reel = dos?.email ? comptes[dos.email.trim().toLowerCase()] : undefined
@@ -37,10 +37,12 @@ function BlocCompteReel({ type, id }: { type: 'eleve' | 'enseignante'; id: strin
   if (!dos) return null
   const p = type === 'eleve' ? eleves[id] : enseignantes[id]
   const nom = `${p?.prenom ?? ''} ${p?.nom ?? ''}`.trim()
-  const flash = (ton: 'ok' | 'alerte', texte: string) => { setMessage({ ton, texte }); if (ton === 'ok') window.setTimeout(() => setMessage(null), 6000) }
-  const lancer = async (f: () => Promise<{ ok: boolean; message?: string }>, succes: string) => {
+  const flash = (ton: 'ok' | 'alerte' | 'info', texte: string) => { setMessage({ ton, texte }); if (ton === 'ok') window.setTimeout(() => setMessage(null), 6000) }
+  const lancer = async (f: () => Promise<{ ok: boolean; message?: string; enAttente?: boolean }>, succes: string) => {
+    if (occupe) return
     setOccupe(true); const r = await f(); setOccupe(false)
-    flash(r.ok ? 'ok' : 'alerte', r.ok ? (r.message ?? succes) : (r.message ?? 'Action impossible.'))
+    // Trois cas distincts : confirmé (vert), en attente de confirmation (neutre), erreur réelle (rouge).
+    flash(r.ok ? 'ok' : r.enAttente ? 'info' : 'alerte', r.ok ? (r.message ?? succes) : (r.message ?? 'Action impossible.'))
   }
   const inviter = () => {
     if (!dos.email) return flash('alerte', 'Ajoutez d’abord une adresse e-mail : elle sert d’identifiant.')

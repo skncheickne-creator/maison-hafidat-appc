@@ -5,7 +5,7 @@
 import { useSyncExternalStore } from 'react'
 import { cleLocale } from '../auth/local'
 import { ajouterJours, aujourdhuiIso } from '../programme/moteur'
-import { estJourDeRepos, programmeDe } from '../programme/store'
+import { estJourDeRepos, prevoitTravail } from '../programme/store'
 
 export type Choix = 'fait' | 'partiel' | 'non-fait'
 export interface SuiviJour {
@@ -70,32 +70,21 @@ export function etatDuJour(eleve: string, date: string, d = lire()): EtatJour {
   if (s) return bilan(s)
   if (estJourDeRepos(eleve, date)) return 'repos'
   if (date >= aujourdhuiIso()) return 'a-venir'
-  const debut = debutAttendu(eleve, d)
-  if (!debut || date < debut) return 'hors'
+  if (!prevoitTravail(eleve, date)) return 'hors' // rien de prévu ce jour-là : aucun suivi attendu
   return 'non-renseigne'
 }
 
-/** Premier jour où un suivi est attendu : début du programme ou premier suivi renseigné. */
-function debutAttendu(eleve: string, d: Donnees) {
-  const premiers = Object.values(d.suivis).filter((s) => s.eleve === eleve).map((s) => s.date).sort()
-  const debutProg = programmeDe(eleve)?.taches.length ? programmeDe(eleve)!.parametres.debut : undefined
-  return [premiers[0], debutProg].filter(Boolean).sort()[0] as string | undefined
-}
-
 /**
- * Jours sans suivi sur les `n` derniers jours, sans compter les jours de repos ni le jour en cours
- * (le suivi d'hier reste modifiable jusqu'à midi : il ne compte comme manquant qu'après).
+ * Jours sans suivi sur les `n` derniers jours, parmi ceux où le programme actif prévoyait du travail : jamais un jour
+ * de repos, ni le jour en cours (le suivi d'hier reste modifiable jusqu'à midi : il ne compte comme manquant qu'après).
  */
 export function joursManquants(eleve: string, n = 7, d = lire()): string[] {
-  const debut = debutAttendu(eleve, d)
-  if (!debut) return []
   const auj = aujourdhuiIso()
   const dernier = new Date().getHours() >= 12 ? ajouterJours(auj, -1) : ajouterJours(auj, -2)
   const jours: string[] = []
   for (let k = 0; k < n; k++) {
     const date = ajouterJours(dernier, -k)
-    if (date < debut) break
-    if (!suiviDe(eleve, date, d) && !estJourDeRepos(eleve, date)) jours.push(date)
+    if (!suiviDe(eleve, date, d) && prevoitTravail(eleve, date)) jours.push(date)
   }
   return jours
 }

@@ -8,14 +8,15 @@ import { eleve, versets } from '../donnees/demo'
 import { MODE_REEL } from '../auth/local'
 import { moiId } from '../auth/session'
 import { useProfils } from '../profil/store'
-import { estJourDeRepos, tachesDu, useProgramme } from '../programme/store'
+import { dateDeReprise, estJourDeRepos, tachesDu, useProgramme, type ProgrammeEleve } from '../programme/store'
 import { useSuivis } from '../suivi/store'
-import { aujourdhuiIso } from '../programme/moteur'
+import { aujourdhuiIso, dateLongue } from '../programme/moteur'
 import AvatarPerso from '../commun/AvatarPerso'
 import { MesDevoirs, MesPoints, MonDernierCours } from '../cours/Eleve'
 import { Couverture } from '../ressources/Bibliotheque'
 import { eleveConnectee, triees, useBibliotheque, visiblePour } from '../ressources/store'
 import { lireSuivi } from './Suivi'
+import { alternatifActif, useAlternatifs } from '../programme/alternatifs'
 
 const jourLong = () => {
   const s = new Date().toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' })
@@ -39,7 +40,9 @@ export default function Accueil() {
   const { notifs, marquer, archiver, supprimer } = useNotifications('eleve', notifsEleve)
   const moi = useProfils().eleves[moiId('maryam')]
   const prenom = MODE_REEL ? moi?.prenom ?? '' : eleve.prenom
-  const duJour = tachesDu(aujourdhuiIso())
+  useAlternatifs()
+  const duJour = tachesDu(aujourdhuiIso(), alternatifActif(moiId('maryam'))?.programme as ProgrammeEleve | undefined)
+  const reprise = repos ? dateDeReprise(moiId('maryam'), aujourdhuiIso()) : null
   const resume = MODE_REEL
     ? (duJour.length ? duJour.map((t) => [t.titre, t.detail].filter(Boolean).join(' ')).join(' · ') : 'Aucune tâche prévue aujourd’hui dans ton programme.')
     : 'Révision : Al-Mulk, pages 562 à 564 · Apprentissage : Al-Qalam 1 à 15'
@@ -70,7 +73,7 @@ export default function Accueil() {
             </span>
           ))}
         </div>
-        <p style={{ margin: '12px 0 0', fontSize: 12.5, color: '#F0DCC2' }}>{repos ? 'Aujourd’hui est un jour de repos : aucun suivi n’est attendu.' : resume}</p>
+        <p style={{ margin: '12px 0 0', fontSize: 12.5, color: '#F0DCC2' }}>{repos ? `Jour de repos : aucun suivi n’est attendu.${reprise ? ` Reprise ${dateLongue(reprise).toLowerCase()}.` : ''}` : resume}</p>
       </Link>
 
       {!MODE_REEL && <section className="section suite" aria-label="Prochain cours" style={{ display: 'flex', alignItems: 'center', gap: 14, padding: '13px 18px', borderRadius: 14, background: '#E9D7BD' }}>

@@ -50,6 +50,7 @@ import Aujourdhui from './enseignante/Aujourdhui'
 import { FormulaireContenu, ListeContenus } from './admin/Contenus'
 import Notifications from './commun/Notifications'
 import { categoriesEleve, categoriesEnseignante, notifsEleve, notifsEnseignante } from './donnees/notifications'
+import { installerRetourIntelligent, MemoireDefilement } from './commun/navigation'
 
 // Mises à jour : vérifie souvent si une nouvelle version est en ligne et l’applique aussitôt,
 // pour que l’application installée sur le téléphone ne reste pas sur une ancienne version.
@@ -109,10 +110,12 @@ const JuzMoi = () => <PageJuz base="/eleve/coran" retour="/eleve/coran?onglet=pr
 const SourateMoi = () => <PageSourate base="/eleve/coran" retour="/eleve/coran?onglet=progression&vue=sourate" auteur={moiPrenom()} />
 
 redirigerLienRecu()
+installerRetourIntelligent()
 ecouterInstallation()
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <BrowserRouter>
+      <MemoireDefilement />
       <Routes>
         <Route path="/" element={<Connexion />} />
         <Route path="/nouveau-mot-de-passe" element={<NouveauMotDePasse />} />

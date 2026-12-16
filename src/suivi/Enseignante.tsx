@@ -8,7 +8,7 @@ import { moiId } from '../auth/session'
 import { useEquipe } from '../profil/equipe'
 import { useProfils } from '../profil/store'
 import { ajouterJours, aujourdhuiIso, dateLongue } from '../programme/moteur'
-import { categorieDe, programmeDe, tachesDu, useProgrammes } from '../programme/store'
+import { categorieDe, programmeActif, programmeDe, tachesDu, useProgrammes } from '../programme/store'
 import { BILANS, commentaireDe, commenterSuivi, etatDuJour, joursManquants, suiviDe, useSuivis, type Choix } from './store'
 
 const CHOIX: Record<Choix, string> = { fait: 'Fait', partiel: 'En partie', 'non-fait': 'Pas fait' }
@@ -66,13 +66,14 @@ export function SuivisEleve() {
           {manquants.length} jour{manquants.length > 1 ? 's' : ''} sans suivi sur les sept derniers (jours de repos exclus).
         </p>
       )}
-      {prog && prog.parametres.repos.length > 0 && <p className="discret" style={{ margin: '10px 0 0', fontSize: 13 }}>Jours de repos : {prog.parametres.repos.map((j) => ['dimanche', 'lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi'][j]).join(', ')}.</p>}
+      {prog && !prog.adapte && prog.parametres.repos.length > 0 && <p className="discret" style={{ margin: '10px 0 0', fontSize: 13 }}>Jours de repos : {prog.parametres.repos.map((j) => ['dimanche', 'lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi'][j]).join(', ')}.</p>}
       <ul style={{ listStyle: 'none', margin: '16px 0 0', padding: 0 }}>
         {jours.map((date) => {
           const s = suiviDe(eleve, date, d)
           const e = etatDuJour(eleve, date, d)
           const b = e === 'fait' || e === 'partiel' || e === 'non-fait' ? BILANS[e] : AUTRES[e]
-          const taches = prog ? tachesDu(date, prog) : []
+          const progJour = programmeActif(eleve, date) // programme actif ce jour-là (adapté ou habituel)
+          const taches = progJour ? tachesDu(date, progJour) : []
           return (
             <li key={date} style={{ padding: '14px 0', borderBottom: '1px solid var(--sable)' }}>
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', gap: 10 }}>
@@ -82,7 +83,7 @@ export function SuivisEleve() {
               {s && (
                 <>
                   <ul style={{ listStyle: 'none', margin: '8px 0 0', padding: 0, fontSize: 14, lineHeight: 1.6 }}>
-                    {taches.filter((t) => s.taches?.[t.id]).map((t) => <li key={t.id}><span style={{ color: categorieDe(t.cat, prog).couleur, fontWeight: 700 }}>{categorieDe(t.cat, prog).nom}</span> · {[t.titre, t.detail].filter(Boolean).join(' · ')} : <strong>{CHOIX[s.taches![t.id]]}</strong></li>)}
+                    {taches.filter((t) => s.taches?.[t.id]).map((t) => <li key={t.id}><span style={{ color: categorieDe(t.cat, progJour).couleur, fontWeight: 700 }}>{categorieDe(t.cat, progJour).nom}</span> · {[t.titre, t.detail].filter(Boolean).join(' · ')} : <strong>{CHOIX[s.taches![t.id]]}</strong></li>)}
                     {!taches.some((t) => s.taches?.[t.id]) && <>
                       {s.revision && <li><strong>Révision</strong> : {CHOIX[s.revision]}</li>}
                       {s.apprentissage && <li><strong>Apprentissage</strong> : {CHOIX[s.apprentissage]}</li>}

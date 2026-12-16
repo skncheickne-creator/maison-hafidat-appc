@@ -82,7 +82,7 @@ Seuls les comptes autorisés à gérer les paiements peuvent modifier les formul
 Les échanges entre une élève et l’administration ne sont jamais visibles par son enseignante.`),
   p('pr-documents', 'Documents et calendrier', 1, 'Déposer un contrat ou un document', `
 1. Menu, **Documents**, « Ajouter un document ».
-2. Choisissez le type (contrat d’élève, contrat de travail, règlement, document individuel ou commun).
+2. Choisissez le type (contrat d’accompagnement, contrat de travail, règlement, document individuel ou commun).
 3. Choisissez qui peut le voir. Un document individuel n’est visible que par la personne concernée et l’administration.
 4. Importez le PDF. Il apparaît aussitôt dans le profil de la personne.
 

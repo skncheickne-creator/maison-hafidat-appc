@@ -18,6 +18,9 @@ import { CLE_BROUILLON, periodeParDefaut } from './EditeurManuel'
 import { comprendreAvecIA } from './ia'
 import { enregistrerProgramme, programmeActuel } from './store'
 import { CarteTache } from './VueProgramme'
+import { enregistrerAlternatif, nomAlternatif, programmeEnEdition } from './alternatifs'
+/** Programme alternatif en cours d'édition (« ?alt=… » dans l'adresse), sinon le programme habituel. */
+const altCourant = () => new URLSearchParams(window.location.search).get('alt')
 
 /* ---------- Ce que l'assistant sait déjà ---------- */
 
@@ -282,8 +285,15 @@ export default function Assistant() {
         const ts = generer(nb.par, cs)
         if (ts.length === 0) sortie.push(msgA(['Il n’y a encore rien à enregistrer. Dis-moi ce que tu veux travailler.']))
         else {
-          enregistrerProgramme({ parametres: nb.par, consignes: cs, categories: nb.devoir ? [...CATEGORIES_BASE, CAT_DEVOIR] : CATEGORIES_BASE, taches: ts, source: 'assistant' })
-          naviguer('/eleve/coran', { state: { message: 'Ton programme est enregistré. Il apparaît aussi dans ton suivi du jour.' } })
+          const nouveau = { parametres: nb.par, consignes: cs, categories: nb.devoir ? [...CATEGORIES_BASE, CAT_DEVOIR] : CATEGORIES_BASE, taches: ts, source: 'assistant' as const }
+          const alt = altCourant()
+          if (alt) {
+            enregistrerAlternatif(alt, nouveau)
+            naviguer('/eleve/coran', { state: { message: `« ${nomAlternatif(alt)} » est enregistré. Ton programme habituel reste inchangé.` } })
+          } else {
+            enregistrerProgramme(nouveau)
+            naviguer('/eleve/coran', { state: { message: 'Ton programme est enregistré. Il apparaît aussi dans ton suivi du jour.' } })
+          }
           return
         }
       }
@@ -327,7 +337,7 @@ export default function Assistant() {
   }
   const modifierALaMain = () => {
     try { sessionStorage.setItem(CLE_BROUILLON, JSON.stringify({ parametres: b.par, consignes, categories })) } catch { /* rien */ }
-    naviguer('/eleve/coran/programme/manuel')
+    naviguer('/eleve/coran/programme/manuel' + (altCourant() ? `?alt=${altCourant()}` : ''))
   }
   const changerPeriode = (m: Partial<Parametres>) => setB({ ...b, par: { ...b.par, ...m } })
 
@@ -344,7 +354,7 @@ export default function Assistant() {
           <Link to="/eleve/coran" aria-label="Retour" style={{ width: 44, height: 44, display: 'flex', alignItems: 'center', justifyContent: 'center', marginLeft: -10, color: 'var(--encre)' }}><Retour /></Link>
           <div style={{ flex: 1 }}>
             <h1 className="titre-page" style={{ fontSize: 24 }}>Assistant coranique</h1>
-            <p className="discret" style={{ margin: 0, fontSize: 11.5 }}>IA Cloudflare · calculs sur le mushaf de Médine</p>
+            <p className="discret" style={{ margin: 0, fontSize: 11.5 }}>{altCourant() ? `Pour « ${nomAlternatif(altCourant())} »` : 'IA Cloudflare · calculs sur le mushaf de Médine'}</p>
           </div>
         </div>
         <div style={{ marginTop: 10, display: 'grid', gridTemplateColumns: 'auto 1fr auto 1fr', alignItems: 'center', gap: 8, fontSize: 12.5, color: 'var(--encre-douce)' }}>

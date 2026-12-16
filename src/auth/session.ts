@@ -112,16 +112,43 @@ const ERREURS: Record<string, string> = {
   'soi-meme': 'Vous ne pouvez pas suspendre votre propre accès.',
 }
 
-/** Appelle la fonction serveur « inviter » (Edge Function Supabase, qui détient la clé secrète). */
-export async function actionCompte(corps: { action: 'inviter' | 'suspendre' | 'reactiver'; email: string; role?: Role; prenom?: string; nom?: string; dossier?: string }): Promise<{ ok: boolean; message?: string }> {
+const enCours = new Map<string, Promise<{ ok: boolean; message?: string; enAttente?: boolean }>>()
+
+/**
+ * Appelle la fonction serveur « Inviter » (Edge Function Supabase, qui détient la clé secrète).
+ * Si la réponse du serveur ne revient pas (coupure, délai, serveur saturé) alors que l'action a pu réussir,
+ * on relit l'état réel du compte au lieu d'afficher une fausse erreur. Un deuxième clic pendant l'envoi est ignoré.
+ */
+export function actionCompte(corps: { action: 'inviter' | 'suspendre' | 'reactiver'; email: string; role?: Role; prenom?: string; nom?: string; dossier?: string }) {
+  const cle = `${corps.action}:${corps.email.trim().toLowerCase()}`
+  const deja = enCours.get(cle)
+  if (deja) return deja
+  const p = executerAction(corps).finally(() => enCours.delete(cle))
+  enCours.set(cle, p)
+  return p
+}
+
+async function executerAction(corps: { action: 'inviter' | 'suspendre' | 'reactiver'; email: string; role?: Role; prenom?: string; nom?: string; dossier?: string }): Promise<{ ok: boolean; message?: string; enAttente?: boolean }> {
   if (!authConfiguree) return { ok: false, message: 'Le service de comptes n’est pas configuré.' }
+  const email = corps.email.trim().toLowerCase()
+  const debut = Date.now()
   const { data, error } = await supabase().functions.invoke('Inviter', { body: corps })
-  if (error) {
-    let code = ''
-    try { code = (await (error as { context?: Response }).context?.json())?.erreur ?? '' } catch { /* réponse illisible */ }
+  if (!error) { await chargerComptes(); return { ok: true, message: (data as { message?: string })?.message } }
+
+  let code = ''
+  try { code = (await (error as { context?: Response }).context?.clone().json())?.erreur ?? '' } catch { /* réponse illisible */ }
+  if (code) {
     if (/rate limit/i.test(code)) return { ok: false, message: 'Trop d’e-mails envoyés en peu de temps. Réessayez dans une heure.' }
-    return { ok: false, message: ERREURS[code] ?? (code ? `Envoi impossible : ${code}` : 'Le service d’invitation ne répond pas. Vérifiez qu’il est bien déployé dans Supabase.') }
+    return { ok: false, message: ERREURS[code] ?? `Envoi impossible : ${code}` }
   }
+  // Réponse perdue : on vérifie dans la base ce qui s'est réellement passé.
+  await new Promise((r) => setTimeout(r, 1500))
   await chargerComptes()
-  return { ok: true, message: (data as { message?: string })?.message }
+  const c = comptes[email]
+  const recent = (iso: string | null) => !!iso && new Date(iso).getTime() >= debut - 60_000
+  if (corps.action === 'inviter' && c && (recent(c.invite_le) || c.statut === 'actif'))
+    return { ok: true, message: c.statut === 'actif' ? 'Le compte est relié à cette fiche.' : `Invitation envoyée à ${email}.` }
+  if (corps.action === 'suspendre' && c?.statut === 'suspendu') return { ok: true }
+  if (corps.action === 'reactiver' && c && c.statut !== 'suspendu') return { ok: true }
+  return { ok: false, enAttente: true, message: 'La réponse du serveur n’est pas encore arrivée. L’action a peut-être abouti : vérifiez le statut dans un instant avant de recommencer.' }
 }

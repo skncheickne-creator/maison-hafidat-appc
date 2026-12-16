@@ -72,7 +72,7 @@ export function EditeurEmail() {
   const [verif, setVerif] = useState(false)
   const [programmer, setProgrammer] = useState(!!existant?.programmeLe)
   const [message, setMessage] = useState<string | null>(null)
-  const [envoi, setEnvoi] = useState<{ cours: boolean; erreur?: string }>({ cours: false })
+  const [envoi, setEnvoi] = useState<{ cours: boolean; erreur?: string; attente?: boolean }>({ cours: false })
   const editeur = useRef<HTMLDivElement>(null)
   const fichier = useRef<HTMLInputElement>(null)
   useEffect(() => { if (editeur.current) editeur.current.innerHTML = e.corps }, []) // eslint-disable-line react-hooks/exhaustive-deps
@@ -102,7 +102,7 @@ export function EditeurEmail() {
     ]
     const r = await envoyerEmails(liste, e.objet, e.corps, e.pieces.filter((p) => p.ref).map((p) => ({ nom: p.nom, ref: p.ref! })))
     if (r.ok) { enregistrer('envoye', r.message); setEnvoi({ cours: false }); setVerif(false) }
-    else setEnvoi({ cours: false, erreur: r.message })
+    else setEnvoi({ cours: false, erreur: r.message, attente: r.enAttente })
   }
   const btnOutil = { width: 36, height: 34, border: 0, background: 'none', borderRadius: 4, cursor: 'pointer', color: 'var(--encre)', font: '15px var(--texte)' } as const
 
@@ -170,7 +170,7 @@ export function EditeurEmail() {
                 <button type="button" className="a-btn" disabled={!SERVICE_EMAIL_CONFIGURE || envoi.cours} onClick={() => void envoyer()}>{envoi.cours ? 'Envoi…' : `Envoyer à ${nb} destinataire${nb > 1 ? 's' : ''}`}</button>
                 {!MODE_REEL && <BadgeEtat etat="service" />}
               </div>
-              {envoi.erreur && <Note ton="alerte">{envoi.erreur}</Note>}
+              {envoi.erreur && <Note ton={envoi.attente ? 'info' : 'alerte'}>{envoi.erreur}</Note>}
               <p className="discret" style={{ fontSize: 12.5, margin: '8px 0 0' }}>{MODE_REEL ? 'Envoyé depuis contact@maisonhafidat.com, un e-mail par personne. Les pièces jointes sont limitées à 10 Mo au total.' : 'L’envoi sera possible dès que le service d’e-mails aura été configuré et testé.'}</p>
             </div>
           </Section>

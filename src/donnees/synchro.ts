@@ -19,6 +19,7 @@ import { ecouterCours, injecterCours, lireCours, type Evaluation, type Fiche, ty
 import { ecouterBibliotheque, injecterBibliotheque, lireBibliotheque, type Ressource } from '../ressources/store'
 import { ecouterMessages, injecterMessages, lireMessages, type MessageServeur } from '../messagerie/store'
 import type { DocumentPro } from '../profil/equipe'
+import { ecouterAlternatifs, injecterAlternatifs, lireAlternatifs, type ProgrammeAlternatif } from '../programme/alternatifs'
 import { ecouterNotifsServeur, injecterNotifsServeur, lireNotifsServeur, type NotifServeur } from '../notifs/store'
 
 interface Ligne { collection: string; cle: string; eleve: string | null; enseignante: string | null; donnees: unknown }
@@ -222,6 +223,16 @@ LIAISONS.push(
     ecouter: ecouterEquipe,
   },
 )
+
+/* ---------- Programmes alternatifs (privés : seule l'élève les lit, ni l'enseignante ni l'administration) ---------- */
+
+LIAISONS.push({
+  collection: 'programme_prive', roles: ['eleve'], cree: true,
+  ecrit: (role, cle, moi) => role === 'eleve' && cle === moi,
+  extraire: () => Object.fromEntries(Object.entries(lireAlternatifs()).map(([e, l]) => [e, { eleve: e, enseignante: null, donnees: l }])),
+  injecter: (l) => injecterAlternatifs(Object.fromEntries(l.map((x) => [x.cle, x.donnees as ProgrammeAlternatif[]]))),
+  ecouter: ecouterAlternatifs,
+})
 
 /* ---------- État ---------- */
 

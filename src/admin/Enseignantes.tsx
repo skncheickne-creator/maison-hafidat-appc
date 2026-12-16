@@ -14,6 +14,7 @@ import { joursManquants, suivisDe, useSuivis } from '../suivi/store'
 import { SEUIL_ALERTE } from '../suivi/notifs'
 import { useProgrammes } from '../programme/store'
 import ChampTelephone from './Telephone'
+import { useBrouillon } from '../commun/navigation'
 
 const ACTIVE = { fond: '#E1E7D3', encre: '#3F4A26' }, SUSPENDUE = { fond: '#F2D9D3', encre: '#8A2A22' }
 
@@ -55,7 +56,7 @@ export default function ListeEnseignantesAdmin() {
 
 export function NouvelleEnseignante() {
   const naviguer = useNavigate()
-  const [f, setF] = useState({ prenom: '', nom: '', fonction: 'Enseignante de Coran', email: '', telephone: '', ville: '', jours: '' })
+  const [f, setF, effacerBrouillon] = useBrouillon('nouvelle-enseignante', { prenom: '', nom: '', fonction: 'Enseignante de Coran', email: '', telephone: '', ville: '', jours: '' })
   const [invitation, setInvitation] = useState<'maintenant' | 'plus-tard'>('maintenant')
   const [erreur, setErreur] = useState<string | null>(null)
   const set = (k: keyof typeof f) => (e: { target: { value: string } }) => setF({ ...f, [k]: e.target.value })
@@ -64,6 +65,7 @@ export function NouvelleEnseignante() {
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(f.email)) return setErreur('Indiquez une adresse e-mail valide.')
     const id = ajouterEnseignante({ prenom: f.prenom.trim(), nom: f.nom.trim(), fonction: f.fonction, telephone: f.telephone, ville: f.ville })
     maj((d) => ({ enseignantes: { ...d.enseignantes, [id]: { id, email: f.email.trim(), statut: 'active', arriveeLe: aujourdhui(), invitation: { etat: 'a-envoyer' }, notes: [], jours: f.jours } } }), `Enseignante ajoutée : ${f.prenom} ${f.nom}`)
+    effacerBrouillon()
     const envoyerPuisOuvrir = async () => {
       let message = 'Dossier créé. Vous pourrez envoyer l’invitation depuis ce dossier.'
       if (invitation === 'maintenant') {

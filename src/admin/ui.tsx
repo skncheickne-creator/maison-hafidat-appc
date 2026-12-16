@@ -159,7 +159,7 @@ export function EnTeteAdmin({ titre, surtitre, retour, actions, etat, children }
   return (
     <header style={{ marginBottom: 18 }}>
       {retour && <Link to={retour} className="a-retour">{IA.retour}<span>{surtitre ?? 'Retour'}</span></Link>}
-      {!retour && surtitre && <p className="discret" style={{ margin: 0, fontSize: 13 }}>{surtitre}</p>}
+      {!retour && <Link to="/admin/menu" className="a-retour a-retour-menu">{IA.retour}<span>{surtitre ?? 'Retour'}</span></Link>}
       <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'flex-end', justifyContent: 'space-between', gap: 12 }}>
         <h1 className="titre-page a-titre">{titre}</h1>
         {actions && <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>{actions}</div>}

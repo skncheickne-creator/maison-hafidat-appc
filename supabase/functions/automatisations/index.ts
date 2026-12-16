@@ -2,7 +2,7 @@
 // Appelée par la base (tâches planifiées et événements, protégée par un jeton généré dans la base)
 // et par l'application (clé publique des notifications, notification d'essai, protégées par la connexion).
 //
-//   rappel_soir  20 h : rappel aux élèves qui n'ont pas renseigné leur suivi (jamais un jour de repos)
+//   rappel_soir  20 h : rappel aux élèves qui n'ont pas renseigné leur suivi, les jours où leur programme actif prévoit du travail
 //   alertes       9 h : élèves sans suivi depuis 2 jours ou plus (repos exclus) → notification à l'enseignante,
 //                       et récapitulatif par e-mail à l'administration si la clé Brevo est configurée (facultatif)
 //   envoyer-emails   : e-mails écrits dans l'administration (un par destinataire, prénom remplacé, pièces jointes)
@@ -43,21 +43,28 @@ async function lignes(collection: string, filtre?: (q: any) => any): Promise<Lig
 const ligne = async (collection: string, cle: string) =>
   (await serveur.from('enregistrements').select('collection, cle, eleve, enseignante, donnees').eq('collection', collection).eq('cle', cle).maybeSingle()).data as Ligne | null
 
-/* ---------- Jours de repos et suivis manquants (même règle que l'application) ---------- */
+/* ---------- Programme actif, jours de repos et suivis manquants (même règle que l'application) ---------- */
+// Un programme alternatif (adapté) couvre certaines dates ou est activé à la main : il remplace alors le programme
+// habituel pour les tâches et les jours de repos. Un suivi n'est attendu que les jours où le programme actif prévoit du travail.
+function programmeActif(prog: any, date: string) {
+  if (!prog) return null
+  const per = (prog.adapte?.periodes ?? []).find((x: any) => x.debut && x.fin && x.debut <= date && date <= x.fin) ?? prog.adapte?.manuel
+  return per ? { ...prog, parametres: { ...prog.parametres, repos: per.repos ?? [] }, taches: per.taches ?? [] } : prog
+}
 function estRepos(prog: any, date: string) {
-  return !!prog && (prog.parametres?.repos ?? []).includes(jourSemaine(date)) && !(prog.taches ?? []).some((t: any) => t.date === date)
+  const p = programmeActif(prog, date)
+  return !!p && (p.parametres?.repos ?? []).includes(jourSemaine(date)) && !(p.taches ?? []).some((t: any) => t.date === date)
+}
+function prevoitTravail(prog: any, date: string) {
+  const p = programmeActif(prog, date)
+  return !!p && !estRepos(prog, date) && (p.taches ?? []).some((t: any) => t.date === date)
 }
 function joursManquants(suivis: Set<string>, prog: any, n = 7): string[] {
-  const premiers = [...suivis].sort()
-  const debutProg = prog?.taches?.length ? prog.parametres?.debut : undefined
-  const debut = [premiers[0], debutProg].filter(Boolean).sort()[0]
-  if (!debut) return []
   const dernier = new Date().getUTCHours() >= 12 ? ajouterJours(aujourdhui(), -1) : ajouterJours(aujourdhui(), -2)
   const jours: string[] = []
   for (let k = 0; k < n; k++) {
     const d = ajouterJours(dernier, -k)
-    if (d < debut) break
-    if (!suivis.has(d) && !estRepos(prog, d)) jours.push(d)
+    if (!suivis.has(d) && prevoitTravail(prog, d)) jours.push(d)
   }
   return jours
 }
@@ -168,7 +175,7 @@ async function rappelSoir() {
   const auj = aujourdhui()
   let n = 0
   for (const e of await elevesActives()) {
-    if (e.suivis.has(auj) || estRepos(e.prog, auj)) continue // déjà renseigné, ou jour de repos : aucun rappel
+    if (e.suivis.has(auj) || !prevoitTravail(e.prog, auj)) continue // déjà renseigné, jour de repos ou rien de prévu : aucun rappel
     await notifier({ id: `rappel-${e.id}-${auj}`, pour: { type: 'eleve', id: e.id }, categorie: 'rappels',
       titre: `${e.prenom}, pense à renseigner ton suivi du jour.`, detail: 'Il ne te prend qu’une minute, qu’Allah te facilite.', lien: '/eleve/suivi', action: 'Renseigner mon suivi' })
     n++
