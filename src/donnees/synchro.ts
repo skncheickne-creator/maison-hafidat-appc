@@ -21,6 +21,7 @@ import { ecouterMessages, injecterMessages, lireMessages, type MessageServeur } 
 import type { DocumentPro } from '../profil/equipe'
 import { ecouterCampagnes, injecterCampagnes, lireCampagnes, type Campagne, type Envoi } from '../notifs/campagnes'
 import { ecouterReglagesRelances, injecterReglagesRelances, lireReglagesRelances, type ReglagesRelances } from '../admin/relancesAuto'
+import { ecouterRemuneration, injecterRemuneration, lireRemuneration, type Modalites, type Releve, type ReleveEnseignante } from '../remuneration/store'
 import { ecouterFormations, injecterFormations, lireFormations, type Formation } from '../formations/store'
 import { ecouterPlanning, injecterPlanning, lirePlanning, type Creneau, type Seance } from '../planning/store'
 import { cleReponse, ecouterSondages, injecterSondages, lireSondages, type Reponse, type Sondage } from '../sondages/store'
@@ -266,6 +267,31 @@ LIAISONS.push({
   injecter: (l) => { const r = l.find((x) => x.cle === 'relances-paiement'); if (r) injecterReglagesRelances(r.donnees as ReglagesRelances) },
   ecouter: ecouterReglagesRelances,
 })
+
+/* ---------- Rémunération des enseignantes ---------- */
+
+LIAISONS.push(
+  {
+    collection: 'remuneration', roles: ['admin'], ecrit: () => false,
+    extraire: () => Object.fromEntries(Object.values(lireRemuneration().modalites).map((m) => [m.enseignante, { eleve: null, enseignante: null, donnees: m }])),
+    injecter: (l) => injecterRemuneration({ modalites: Object.fromEntries(l.map((x) => [x.cle, x.donnees as Modalites])) }),
+    ecouter: ecouterRemuneration,
+  },
+  {
+    // Relevé complet (part de l'institut comprise) : administration seulement.
+    collection: 'releve', roles: ['admin'], ecrit: () => false,
+    extraire: () => Object.fromEntries(Object.values(lireRemuneration().releves).map((r) => [r.id, { eleve: null, enseignante: null, donnees: r }])),
+    injecter: (l) => injecterRemuneration({ releves: Object.fromEntries(l.map((x) => [x.cle, x.donnees as Releve])) }),
+    ecouter: ecouterRemuneration,
+  },
+  {
+    // Copie envoyée à l'enseignante : elle ne lit que les siennes (colonne enseignante, règle du serveur).
+    collection: 'releve_enseignante', roles: ['admin', 'enseignante'], ecrit: () => false,
+    extraire: () => Object.fromEntries(Object.values(lireRemuneration().copies).map((c) => [c.id, { eleve: null, enseignante: c.enseignante, donnees: c }])),
+    injecter: (l) => injecterRemuneration({ copies: Object.fromEntries(l.map((x) => [x.cle, x.donnees as ReleveEnseignante])) }),
+    ecouter: ecouterRemuneration,
+  },
+)
 
 /* ---------- Formations et séminaires ---------- */
 

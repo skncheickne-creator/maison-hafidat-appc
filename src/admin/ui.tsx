@@ -72,6 +72,7 @@ export const RUBRIQUES: Rubrique[] = [
   { cle: 'emails', nom: 'E-mails', lien: '/admin/emails', icone: IA.email, groupe: 'Communication', permission: 'emails', etat: 'service', detail: 'Rédaction, modèles, brouillons et programmation' },
   { cle: 'sondages', nom: 'Sondages', lien: '/admin/sondages', icone: IA.annonce, groupe: 'Communication', etat: 'partiel', detail: 'Questions aux élèves, résultats et participation' },
   { cle: 'annonces', nom: 'Annonces', lien: '/admin/annonces', icone: IA.annonce, groupe: 'Communication', etat: 'demo', detail: 'Annonces pour l’institut ou certains groupes' },
+  { cle: 'remunerations', nom: 'Rémunérations', lien: '/admin/remunerations', icone: IA.abonnements, groupe: 'Gestion de l’institut', permission: 'paiements', etat: 'partiel', detail: 'Modalités et relevés mensuels des enseignantes' },
   { cle: 'notifications-perso', nom: 'Notifications', lien: '/admin/notifications-perso', icone: IA.annonce, groupe: 'Communication', etat: 'serveur', detail: 'Notifications personnalisées, programmées et illustrées' },
   { cle: 'automatisations', nom: 'Messages automatiques', lien: '/admin/automatisations', icone: IA.auto, groupe: 'Communication', permission: 'automatisations', etat: 'serveur', detail: 'Rappels, relances et alertes' },
 
