@@ -17,6 +17,7 @@ import { joursManquants, useSuivis } from '../suivi/store'
 import { SEUIL_ALERTE } from '../suivi/notifs'
 import { useProgrammes } from '../programme/store'
 import type { CleAvatar } from '../profil/store'
+import { STATUTS_SEANCE, aujourdhui, ajouterJoursA, heureChamp, seancesEntre, usePlanning } from '../planning/store'
 
 const jourLong = () => {
   const s = new Date().toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' })
@@ -37,18 +38,6 @@ const diapos: Diapo[] = [
   ...versets.map((v) => ({ type: 'texte-sacre' as const, ...v })),
   ...(MODE_REEL ? [] : [{ type: 'info' as const, titre: 'Support Maison Hafidat', texte: 'Lundi 17 h · une heure pour vos questions' }]),
 ]
-
-// Planning fictif : cours d’aujourd’hui et des jours suivants (dates relatives à aujourd’hui).
-const jour = (decalage: number) => { const d = new Date(); d.setDate(d.getDate() + decalage); return d }
-const prochainLundi = (() => { const d = new Date(); d.setDate(d.getDate() + ((8 - d.getDay()) % 7 || 7)); return d })()
-const planning: Cours[] = MODE_REEL ? [] : [
-  { id: 'c1', date: jour(0), heure: '10:00', dureeMin: 60, eleve: 'Khadija', detail: 'Révision · Juz ‘Amma', statut: 'prevu', meet: 'https://meet.google.com/' },
-  { id: 'c2', date: jour(0), heure: '14:30', dureeMin: 60, eleve: 'Imane', detail: 'Reporté au lundi', statut: 'reporte' },
-  { id: 'c3', date: jour(0), heure: '18:00', dureeMin: 60, eleve: 'Nour', detail: 'Apprentissage · Al-Insân', statut: 'prevu', meet: 'https://meet.google.com/' },
-  { id: 'c4', date: prochainLundi, heure: '14:30', dureeMin: 60, eleve: 'Imane', detail: 'Révision · cours reporté', statut: 'prevu', meet: 'https://meet.google.com/' },
-  { id: 'c5', date: prochainLundi, heure: '18:00', dureeMin: 60, eleve: 'Maryam', detail: 'Apprentissage · Al-Qalam', statut: 'prevu', meet: 'https://meet.google.com/' }
-]
-const coursDuJour = planning.filter((c) => c.date.toDateString() === new Date().toDateString())
 
 const alertesInitiales = MODE_REEL ? [] : [
   { id: 'e-s1', eleve: 'Maryam', date: '9 décembre' },
@@ -72,6 +61,17 @@ export default function Aujourdhui() {
   // Nouveaux suivis : notifications « suivis » non lues (suivis renseignés et alertes de jours manquants).
   const nouveauxSuivis = notifs.filter((x) => x.categorie === 'suivis' && !x.lue).length
   const mesEleves = useMesEleves()
+  const dp = usePlanning()
+  // Cours réels : aujourd'hui et les deux semaines suivantes, pour ses élèves.
+  const planning: Cours[] = seancesEntre(aujourdhui(), ajouterJoursA(aujourdhui(), 14), dp, (e) => mesEleves.some((x) => x.id === e)).map((c) => {
+    const e = mesEleves.find((x) => x.id === c.eleve)
+    return {
+      id: c.id, date: new Date(c.debut), heure: heureChamp(c.debut), dureeMin: c.duree, eleve: e?.prenom ?? 'Élève', meet: c.lien,
+      detail: c.statut !== 'prevu' ? STATUTS_SEANCE[c.statut].nom : c.rattrapageDe ? `Rattrapage · ${c.duree} min` : c.remplace ? `Cours reporté · ${c.duree} min` : `${c.duree} min`,
+      statut: c.statut === 'prevu' ? 'prevu' : c.statut === 'reporte' ? 'reporte' : 'annule',
+    }
+  })
+  const coursDuJour = planning.filter((c) => c.date.toDateString() === new Date().toDateString())
   const ds = useSuivis(); useProgrammes()
   const aAccompagner = mesEleves.map((e) => ({ e, n: joursManquants(e.id, 7, ds).length })).filter((x) => x.n >= SEUIL_ALERTE)
     .map(({ e, n }) => ({ id: e.id, prenom: e.prenom, raison: `${n} jours sans suivi cette semaine (jours de repos non comptés)`, lien: `/enseignante/eleves/${e.id}/suivis`, action: 'Voir ses suivis', avatar: avatars[(e.avatar as CleAvatar)] ?? avatars.sable }))

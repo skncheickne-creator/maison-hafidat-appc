@@ -18,6 +18,7 @@ import { eleveConnectee, triees, useBibliotheque, visiblePour } from '../ressour
 import { lireSuivi } from './Suivi'
 import { alternatifActif, useAlternatifs } from '../programme/alternatifs'
 import EncartSondages from '../sondages/Encart'
+import { ProchainCours } from '../planning/Eleve'
 
 const jourLong = () => {
   const s = new Date().toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' })
@@ -78,22 +79,7 @@ export default function Accueil() {
       </Link>
 
       <EncartSondages />
-      {!MODE_REEL && <section className="section suite" aria-label="Prochain cours" style={{ display: 'flex', alignItems: 'center', gap: 14, padding: '13px 18px', borderRadius: 14, background: '#E9D7BD' }}>
-        <div style={{ width: 46, textAlign: 'center', borderRight: '1px solid rgba(110,38,51,0.18)', paddingRight: 12, flexShrink: 0 }}>
-          <p style={{ margin: 0, fontSize: 11, textTransform: 'uppercase', letterSpacing: '0.1em', color: 'var(--encre-douce)' }}>Lun.</p>
-          <p style={{ margin: 0, fontFamily: 'var(--titre)', fontSize: 30, fontWeight: 600, lineHeight: 1, color: 'var(--bordeaux)' }}>14</p>
-        </div>
-        <div style={{ flex: 1, minWidth: 0 }}>
-          <h2 className="titre-rubrique" style={{ fontSize: 18, color: 'var(--bordeaux)', whiteSpace: 'nowrap' }}>Prochain cours</h2>
-          <p style={{ margin: '2px 0 0', fontSize: 15.5, fontWeight: 700, lineHeight: 1.2 }}>18 h 00</p>
-          <p style={{ margin: '1px 0 0', fontSize: 13.5, color: 'var(--encre-douce)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{eleve.moualima}</p>
-        </div>
-        <a href="https://meet.google.com/" target="_blank" rel="noreferrer"
-          style={{ display: 'inline-flex', alignItems: 'center', gap: 7, height: 40, padding: '0 14px', borderRadius: 8, background: 'var(--bordeaux)', color: 'var(--beige)', fontSize: 13.5, fontWeight: 700, textDecoration: 'none', flexShrink: 0 }}>
-          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><rect x="3" y="6" width="12.5" height="12" rx="2.5" /><path d="M15.5 10.5 21 7.5v9l-5.5-3" /></svg>
-          Rejoindre
-        </a>
-      </section>}
+      <ProchainCours />
 
       <MesDevoirs />
 

@@ -6,7 +6,8 @@ import { Link, useSearchParams } from 'react-router-dom'
 import { useCoursTous } from '../cours/store'
 import { useEquipe } from '../profil/equipe'
 import { useProfils } from '../profil/store'
-import { STATUTS_PRESENCE, useAdmin, type StatutPresence } from './store'
+import { useAdmin } from './store'
+import { STATUTS_SEANCE, historiqueCours, jourLocal, libelleCours, usePlanning, type StatutSeance } from '../planning/store'
 import { BILANS, bilan, commentaireDe, joursManquants, suivisDe, useSuivis, type SuiviJour } from '../suivi/store'
 import { SEUIL_ALERTE } from '../suivi/notifs'
 import { useProgrammes } from '../programme/store'
@@ -27,7 +28,8 @@ export default function PedagogieAdmin() {
   const [eleve, setEleve] = useState(params.get('eleve') ?? 'toutes')
   const [ens, setEns] = useState(params.get('enseignante') ?? 'toutes')
   const [periode, setPeriode] = useState('30')
-  const [presence, setPresence] = useState<StatutPresence | 'tous'>('tous')
+  const [presence, setPresence] = useState<StatutSeance | 'tous'>('tous')
+  const dpl = usePlanning()
   const depuis = periode === 'tout' ? '0000' : new Date(Date.now() - Number(periode) * 86400000).toISOString().slice(0, 10)
   const ensDeNom = (nom: string) => Object.values(enseignantes).find((e) => nom.includes(e.prenom))?.id
   const filtre = <T extends { eleve: string; date: string }>(xs: T[], ensDe: (x: T) => string | undefined) => xs
@@ -85,14 +87,21 @@ export default function PedagogieAdmin() {
 
       {vue === 'presences' && (
         <>
-          <Filtres label="Statut du cours" valeur={presence} onChange={setPresence} options={[['tous', 'Tous'], ...(Object.keys(STATUTS_PRESENCE) as StatutPresence[]).map((k) => [k, STATUTS_PRESENCE[k].nom, d.presences.filter((c) => c.statut === k).length] as [StatutPresence, string, number])]} />
-          <Tableau colonnes={[{ titre: 'Cours', largeur: '1fr', mobile: 'titre' }, { titre: 'Statut', largeur: '1fr', mobile: 'droite' }, { titre: 'Élève', largeur: '1fr' }, { titre: 'Enseignante', largeur: '.9fr' }, { titre: 'Précision', largeur: '1.4fr' }]}
-            lignes={filtre(d.presences, (c) => c.enseignante).filter((c) => presence === 'tous' || c.statut === presence).map((c) => ({ cle: c.id, cellules: [`${dateFr(c.date)} · ${c.heure}`, <Statut fond={STATUTS_PRESENCE[c.statut].fond} encre={STATUTS_PRESENCE[c.statut].encre}>{STATUTS_PRESENCE[c.statut].nom}</Statut>, nomE(c.eleve), enseignantes[c.enseignante]?.prenom ?? c.enseignante, c.motif ?? ''] }))}
-            vide="Aucun cours sur cette période." />
+          {(() => {
+            const tous = filtre(historiqueCours(() => true, dpl).map((x) => ({ ...x, eleve: x.s.eleve, date: jourLocal(x.s.debut), enseignante: d.eleves[x.s.eleve]?.enseignante ?? '' })), (c) => c.enseignante)
+            return (
+              <>
+                <Filtres label="Statut du cours" valeur={presence} onChange={setPresence} options={[['tous', 'Tous'], ...(Object.keys(STATUTS_SEANCE) as StatutSeance[]).filter((k) => k !== 'prevu').map((k) => [k, STATUTS_SEANCE[k].nom, tous.filter((c) => c.s.statut === k).length] as [StatutSeance, string, number])]} />
+                <Tableau colonnes={[{ titre: 'Cours', largeur: '1fr', mobile: 'titre' }, { titre: 'Statut', largeur: '1fr', mobile: 'droite' }, { titre: 'Élève', largeur: '1fr' }, { titre: 'Enseignante', largeur: '.9fr' }, { titre: 'Précision', largeur: '1.4fr' }]}
+                  lignes={tous.filter((c) => presence === 'tous' || c.s.statut === presence).slice(0, 200).map(({ s: c, statut, enseignante }) => ({ cle: c.id, cellules: [libelleCours(c), <Statut fond={statut.fond} encre={statut.encre}>{statut.nom}</Statut>, nomE(c.eleve), enseignantes[enseignante]?.prenom ?? '—', c.note ?? ''] }))}
+                  vide="Aucun cours sur cette période." />
+              </>
+            )
+          })()}
         </>
       )}
 
-      <Note>{vue === 'presences' ? 'Présences : enregistrées sur cet appareil pour l’instant ; leur partage arrive avec le planning des cours.' : vue === 'suivis' ? `Les jours de repos du programme de chaque élève ne sont jamais comptés comme manquants. Le suivi d’un jour reste modifiable jusqu’au lendemain midi.` : 'Mêmes données que les espaces élève et enseignante.'}</Note>
+      <Note>{vue === 'presences' ? 'Cours de l’année écoulée, tirés du planning partagé. Les cours passés sans statut apparaissent « À renseigner ».' : vue === 'suivis' ? `Les jours de repos du programme de chaque élève ne sont jamais comptés comme manquants. Le suivi d’un jour reste modifiable jusqu’au lendemain midi.` : 'Mêmes données que les espaces élève et enseignante.'}</Note>
     </CadreAdmin>
   )
 }

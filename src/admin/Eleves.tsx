@@ -14,7 +14,7 @@ import { documentsEleve, useEquipe, TYPES_DOCUMENT } from '../profil/equipe'
 import { useProfils, type Formule } from '../profil/store'
 import { conversationsAdmin } from './conversations'
 import {
-  ETATS_INVITATION, STATUTS_ELEVE, envoyerInvitation, etapesInscription, STATUTS_PRESENCE, aujourdhui, ajouterEleve, attribuerBinome, majDossierEleve, nouvelId,
+  ETATS_INVITATION, STATUTS_ELEVE, envoyerInvitation, etapesInscription, aujourdhui, ajouterEleve, attribuerBinome, majDossierEleve, nouvelId,
   compteActif, useAdmin, type StatutEleve,
 } from './store'
 import { BlocCompte, EtapesInscription, inviterPourDe } from './Compte'
@@ -22,6 +22,7 @@ import { MODE_REEL } from '../auth/local'
 import CadreAdmin, { EnTeteAdmin, Filtres, IA, Note, Recherche, Section, Selecteur, Statut, Tableau, Vide, dateFr, euros } from './ui'
 import ChampTelephone from './Telephone'
 import { useBrouillon } from '../commun/navigation'
+import { historiqueCours, libelleCours, usePlanning } from '../planning/store'
 
 const FORMULES: Formule[] = ['Bidaya', 'Thabat', 'Itqan']
 
@@ -330,7 +331,8 @@ function PedagogieEleve({ id }: { id: string }) {
   const ds = useSuivis()
   const suivis = suivisDe(id, ds)
   const manquants = joursManquants(id, 7, ds)
-  const presences = d.presences.filter((s) => s.eleve === id).sort((a, b) => b.date.localeCompare(a.date))
+  const dpl = usePlanning()
+  const presences = historiqueCours((e) => e === id, dpl)
   const devoirs = fiches[0]?.devoirs ?? []
   const auj = aujourdhui()
   return (
@@ -380,11 +382,11 @@ function PedagogieEleve({ id }: { id: string }) {
             lignes={evaluations.map((e) => ({ cle: e.id, cellules: [e.titre, dateFr(e.date), <strong>{e.note}/{e.sur}</strong>] }))} vide="Aucune évaluation." />
         </Section>
       </div>
-      <Section titre="Présences, absences et retards">
+      <Section titre="Cours, absences et rattrapages" action={<Link to="/admin/planning" style={{ fontSize: 13, color: 'var(--bordeaux)' }}>Planning</Link>}>
         <Tableau colonnes={[{ titre: 'Cours', largeur: '1fr', mobile: 'titre' }, { titre: 'Statut', largeur: '1fr', mobile: 'droite' }, { titre: 'Précision', largeur: '1.6fr' }]}
-          lignes={presences.map((c) => ({ cle: c.id, cellules: [`${dateFr(c.date)} · ${c.heure}`, <Statut fond={STATUTS_PRESENCE[c.statut].fond} encre={STATUTS_PRESENCE[c.statut].encre}>{STATUTS_PRESENCE[c.statut].nom}</Statut>, c.motif ?? ''] }))} vide="Aucun cours enregistré." />
+          lignes={presences.slice(0, 30).map(({ s: c, statut }) => ({ cle: c.id, cellules: [libelleCours(c), <Statut fond={statut.fond} encre={statut.encre}>{statut.nom}</Statut>, c.note ?? (c.rattrapageDe ? 'Rattrapage' : '')] }))} vide="Aucun cours passé." />
       </Section>
-      <Note>Fiches, devoirs, points, évaluations, progression et programme sont lus en direct dans les mêmes données que les espaces élève et enseignante. Les suivis quotidiens et les présences affichés ici sont encore des données de démonstration propres à l’administration.</Note>
+      <Note>Fiches, devoirs, points, évaluations, progression et programme sont lus en direct dans les mêmes données que les espaces élève et enseignante. Les cours viennent du planning partagé avec l’élève et son enseignante.</Note>
     </>
   )
 }

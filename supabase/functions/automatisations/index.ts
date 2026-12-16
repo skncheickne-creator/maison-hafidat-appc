@@ -6,7 +6,9 @@
 //   alertes       9 h : élèves sans suivi depuis 2 jours ou plus (repos exclus) → notification à l'enseignante,
 //                       et récapitulatif par e-mail à l'administration si la clé Brevo est configurée (facultatif)
 //   envoyer-emails   : e-mails écrits dans l'administration (un par destinataire, prénom remplacé, pièces jointes)
+//   rappel_cours  toutes les 30 min : « ton cours commence dans une heure » à l'élève et à son enseignante
 //   evenement        : nouveau suivi → enseignante ; mot de l'enseignante ou fiche → élève ; message → autres membres ;
+//                      cours reporté, annulé, rattrapage prévu, lien changé → élève (et enseignante si l'administration agit) ;
 //                      notification → écran
 //
 // Secrets : SUPABASE_URL et SUPABASE_SERVICE_ROLE_KEY sont fournis par Supabase. BREVO_API_KEY est facultatif.
@@ -69,6 +71,57 @@ function joursManquants(suivis: Set<string>, prog: any, n = 7): string[] {
   return jours
 }
 
+/* ---------- Planning des cours (même calcul que l'application) ---------- */
+function decalage(fuseau: string, instant: number) {
+  try {
+    const p = Object.fromEntries(new Intl.DateTimeFormat('en-US', { timeZone: fuseau, hourCycle: 'h23', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit' })
+      .formatToParts(new Date(instant)).map((x) => [x.type, x.value]))
+    return (Date.UTC(+p.year, +p.month - 1, +p.day, +p.hour, +p.minute, +p.second) - instant) / 60000
+  } catch { return 0 }
+}
+function instantMural(date: string, heure: string, fuseau: string) {
+  const [a, m, j] = date.split('-').map(Number); const [h, mi] = heure.split(':').map(Number)
+  const brut = Date.UTC(a, m - 1, j, h, mi)
+  let t = brut - decalage(fuseau, brut) * 60000
+  t = brut - decalage(fuseau, t) * 60000
+  return new Date(t).toISOString()
+}
+const jourIso = (d: string) => { const j = jourSemaine(d); return j === 0 ? 7 : j }
+/** Séances (calculées et enregistrées) qui commencent entre deux instants. */
+async function seancesEntre(de: number, a: number) {
+  const [creneaux, enregistrees] = await Promise.all([lignes('creneau'), lignes('seance')])
+  const out = new Map<string, any>()
+  for (const { donnees: c } of creneaux) {
+    if (!c.actif) continue
+    for (let j = ajouterJours(new Date(de).toISOString().slice(0, 10), -1); j <= ajouterJours(new Date(a).toISOString().slice(0, 10), 1); j = ajouterJours(j, 1)) {
+      if (jourIso(j) !== c.jour || j < c.debut || (c.fin && j > c.fin)) continue
+      out.set(`${c.id}:${j}`, { id: `${c.id}:${j}`, eleve: c.eleve, debut: instantMural(j, c.heure, c.fuseau), duree: c.duree, lien: c.lien, statut: 'prevu' })
+    }
+  }
+  for (const { donnees: x } of enregistrees) out.set(x.id, x)
+  return [...out.values()].filter((x) => { const t = new Date(x.debut).getTime(); return t > de && t <= a })
+}
+const titreMoualima = async (eleve: string) => {
+  const p = await ligne('profil_eleve', eleve)
+  const e = p?.enseignante ? await ligne('profil_enseignante', p.enseignante) : null
+  return { prenom: p?.donnees?.prenom ?? 'Ton élève', enseignante: p?.enseignante ?? null, moualima: e ? `Moualima ${e.donnees?.prenom}` : 'ton enseignante' }
+}
+
+async function rappelCours() {
+  const maintenant = Date.now()
+  let n = 0
+  for (const s of await seancesEntre(maintenant + 45 * 60000, maintenant + 75 * 60000)) {
+    if (s.statut !== 'prevu') continue
+    const qui = await titreMoualima(s.eleve)
+    await notifier({ id: `cours-${s.id}-eleve`, pour: { type: 'eleve', id: s.eleve }, categorie: 'rappels', titre: `Ton cours avec ${qui.moualima} commence dans une heure.`,
+      detail: s.lien ? 'Le lien de connexion est sur ta page d’accueil.' : undefined, lien: '/eleve', action: 'Voir mon cours' })
+    if (qui.enseignante) await notifier({ id: `cours-${s.id}-enseignante`, pour: { type: 'enseignante', id: qui.enseignante }, categorie: 'rappels',
+      titre: `Cours avec ${qui.prenom} dans une heure.`, lien: '/enseignante/planning', action: 'Voir mon planning' })
+    n++
+  }
+  return { rappels: n }
+}
+
 /* ---------- Création des notifications (une seule fois par identifiant) ---------- */
 async function notifier(n: Omit<Notif, 'creeLe'>) {
   const donnees: Notif = { ...n, creeLe: new Date().toISOString() }
@@ -120,9 +173,30 @@ async function nomDePartie(p: string) {
   return type === 'eleve' ? (l?.donnees?.prenom ?? 'une élève') : `Moualima ${l?.donnees?.prenom ?? ''}`.trim()
 }
 
-async function evenement(collection: string, cle: string) {
+async function evenement(collection: string, cle: string, avant?: { statut?: string; debut?: string; lien?: string } | null) {
   const l = await ligne(collection, cle)
   if (!l) return
+  if (collection === 'seance') {
+    const s = l.donnees
+    const { data: auteur } = await serveur.from('enregistrements').select('maj_par').eq('collection', 'seance').eq('cle', cle).maybeSingle()
+    const { data: c } = auteur?.maj_par ? await serveur.from('comptes').select('role').eq('id', auteur.maj_par).maybeSingle() : { data: null }
+    const parAdmin = c?.role === 'admin'
+    const qui = await titreMoualima(s.eleve)
+    const quand = `${dateCourte(new Date(s.debut).toISOString().slice(0, 10))}`
+    const pourEleve = (suffixe: string, titre: string, detail?: string) => notifier({ id: `seance-${cle}-${suffixe}`, pour: { type: 'eleve', id: s.eleve }, categorie: 'rappels', titre, detail, lien: '/eleve/coran?onglet=cours', action: 'Voir mes cours' })
+    const pourEnseignante = (suffixe: string, titre: string) => (parAdmin && qui.enseignante ? notifier({ id: `seance-${cle}-${suffixe}-e`, pour: { type: 'enseignante', id: qui.enseignante }, categorie: 'rappels', titre, lien: '/enseignante/planning', action: 'Voir mon planning' }) : Promise.resolve())
+    const nouveau = !avant
+    if (nouveau && s.remplace) { await pourEleve('report', `Ton cours avec ${qui.moualima} est déplacé.`, `Nouvelle date : ${quand}. L’heure exacte est dans ton application.`); await pourEnseignante('report', `Cours de ${qui.prenom} déplacé au ${quand}.`) }
+    else if (nouveau && s.rattrapageDe) { await pourEleve('rattrapage', `Un cours de rattrapage est prévu avec ${qui.moualima}.`, `Le ${quand}. L’heure exacte est dans ton application.`); await pourEnseignante('rattrapage', `Rattrapage prévu avec ${qui.prenom} le ${quand}.`) }
+    else if (nouveau && !s.creneau && s.statut === 'prevu') { await pourEleve('ajout', `Un cours a été ajouté avec ${qui.moualima}.`, `Le ${quand}.`); await pourEnseignante('ajout', `Cours ajouté avec ${qui.prenom} le ${quand}.`) }
+    if (s.statut !== (avant?.statut ?? 'prevu')) {
+      if (s.statut === 'annule' || s.statut === 'absence-enseignante') { await pourEleve(s.statut, `Ton cours du ${quand} n’aura pas lieu.`, 'Un rattrapage te sera proposé si besoin.'); await pourEnseignante(s.statut, `Cours de ${qui.prenom} du ${quand} : ${s.statut === 'annule' ? 'annulé' : 'absence de l’enseignante'}.`) }
+      if (s.statut === 'absence-eleve' && parAdmin) await pourEnseignante(s.statut, `${qui.prenom} : absence signalée pour le cours du ${quand}.`)
+    }
+    // Lien changé (une séance d'un créneau n'est enregistrée la première fois que pour un changement : ici, son lien).
+    if (s.lien && s.statut === 'prevu' && ((avant && avant.lien !== s.lien) || (nouveau && s.creneau))) await pourEleve(`lien-${Date.now()}`, `Le lien de ton cours du ${quand} a changé.`, 'Le nouveau lien est dans ton application.')
+    return
+  }
   if (collection === 'notification') {
     const n = l.donnees as Notif
     await pousser(await comptesDe(n.pour.type, n.pour.id), { id: n.id, titre: n.titre, detail: n.detail, lien: n.lien })
@@ -272,7 +346,8 @@ Deno.serve(async (req) => {
       if (!data || data.valeur !== jeton) return repondre(403, { erreur: 'jeton' })
       if (corps.action === 'rappel_soir') return repondre(200, await rappelSoir())
       if (corps.action === 'alertes') return repondre(200, await alertes())
-      if (corps.action === 'evenement') { await evenement(corps.collection, corps.cle); return repondre(200, { ok: true }) }
+      if (corps.action === 'rappel_cours') return repondre(200, await rappelCours())
+      if (corps.action === 'evenement') { await evenement(corps.collection, corps.cle, corps.avant); return repondre(200, { ok: true }) }
       return repondre(400, { erreur: 'action' })
     }
 

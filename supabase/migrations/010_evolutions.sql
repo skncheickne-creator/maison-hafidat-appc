@@ -1,4 +1,4 @@
--- Maison Hafidat · 010 · Programmes alternatifs privés, sondages et cartes de binôme
+-- Maison Hafidat · 010 · Évolutions de décembre 2026 : programmes alternatifs privés, sondages, binômes, planning des cours
 -- À exécuter une fois dans Supabase › SQL Editor (après 007). Ne supprime aucune donnée.
 --
 -- programme_prive : les programmes alternatifs de l'élève (motif compris). Lus et écrits par elle seule :
@@ -8,6 +8,8 @@
 -- sondage_reponse : chaque élève écrit et lit sa propre réponse ; l'administration les lit toutes.
 -- carte_binome   : ce que l'élève a choisi de montrer à son binôme (présentation, objectifs, disponibilités…),
 --                   lu par elle et par son binôme uniquement ; jamais le nom, la photo ni le reste du profil.
+-- creneau, seance : planning des cours. Lus par l'élève et son enseignante ; l'administration écrit tout,
+--                   l'enseignante renseigne les cours de ses élèves (statut, report, rattrapage, lien).
 -- resultats_sondage(id) : pourcentages pour les destinataires quand l'administration les a rendus visibles,
 --                   sans aucun nom.
 
@@ -51,7 +53,7 @@ grant execute on function public.peut_ecrire_message(jsonb) to authenticated;
 drop policy if exists "lecture" on public.enregistrements;
 create policy "lecture" on public.enregistrements for select to authenticated using (
   ((select public.est_admin()) and collection not in ('message', 'programme_prive'))
-  or (collection in ('profil_eleve', 'abonnement', 'programme', 'progression', 'suivi', 'suivi_commentaire', 'fiche', 'point', 'evaluation')
+  or (collection in ('profil_eleve', 'abonnement', 'programme', 'progression', 'suivi', 'suivi_commentaire', 'fiche', 'point', 'evaluation', 'creneau', 'seance')
       and (eleve = (select public.mon_dossier()) or enseignante = (select public.mon_dossier())))
   or (collection = 'note_privee' and enseignante = (select public.mon_dossier()))
   or (collection = 'profil_enseignante' and (cle = (select public.mon_dossier()) or cle = (select public.mon_enseignante())))
@@ -77,7 +79,7 @@ drop policy if exists "creation" on public.enregistrements;
 create policy "creation" on public.enregistrements for insert to authenticated with check (
   ((select public.est_admin()) and collection not in ('message', 'programme_prive', 'sondage_reponse'))
   or (collection in ('programme', 'progression', 'suivi') and eleve = (select public.mon_dossier()))
-  or (collection in ('programme', 'progression', 'suivi_commentaire', 'fiche', 'note_privee', 'point', 'evaluation')
+  or (collection in ('programme', 'progression', 'suivi_commentaire', 'fiche', 'note_privee', 'point', 'evaluation', 'seance')
       and public.enseignante_de(eleve) = (select public.mon_dossier()))
   or (collection = 'signalement' and enseignante = (select public.mon_dossier())
       and (eleve is null or public.enseignante_de(eleve) = (select public.mon_dossier())))
@@ -97,7 +99,7 @@ create policy "modification" on public.enregistrements for update to authenticat
     or (collection = 'profil_eleve' and eleve = (select public.mon_dossier()))
     or (collection = 'profil_enseignante' and cle = (select public.mon_dossier()))
     or (collection in ('programme', 'progression', 'suivi') and eleve = (select public.mon_dossier()))
-    or (collection in ('programme', 'progression', 'suivi_commentaire', 'fiche', 'note_privee', 'point', 'evaluation')
+    or (collection in ('programme', 'progression', 'suivi_commentaire', 'fiche', 'note_privee', 'point', 'evaluation', 'seance')
         and public.enseignante_de(eleve) = (select public.mon_dossier()))
     or (collection in ('programme_prive', 'sondage_reponse', 'carte_binome') and (select public.mon_role()) = 'eleve' and eleve = (select public.mon_dossier()))
   )
@@ -106,7 +108,7 @@ create policy "modification" on public.enregistrements for update to authenticat
     or (collection = 'profil_eleve' and eleve = (select public.mon_dossier()))
     or (collection = 'profil_enseignante' and cle = (select public.mon_dossier()))
     or (collection in ('programme', 'progression', 'suivi') and eleve = (select public.mon_dossier()))
-    or (collection in ('programme', 'progression', 'suivi_commentaire', 'fiche', 'note_privee', 'point', 'evaluation')
+    or (collection in ('programme', 'progression', 'suivi_commentaire', 'fiche', 'note_privee', 'point', 'evaluation', 'seance')
         and public.enseignante_de(eleve) = (select public.mon_dossier()))
     or (collection in ('programme_prive', 'sondage_reponse', 'carte_binome') and (select public.mon_role()) = 'eleve' and eleve = (select public.mon_dossier()))
   );
@@ -133,3 +135,26 @@ begin
 end $$;
 revoke execute on function public.resultats_sondage(text) from public, anon;
 grant execute on function public.resultats_sondage(text) to authenticated;
+
+/* ---------- Planning : notifications des changements et rappel une heure avant le cours ---------- */
+
+create or replace function public.evenement_enregistrement() returns trigger
+language plpgsql security definer set search_path = '' as $$
+begin
+  if (new.collection = 'suivi' and tg_op = 'INSERT')
+     or new.collection = 'suivi_commentaire'
+     or (new.collection = 'fiche' and (tg_op = 'INSERT' or new.donnees->>'publieeLe' is distinct from old.donnees->>'publieeLe'))
+     or (new.collection in ('notification', 'message') and tg_op = 'INSERT') then
+    perform public.appeler_automatisations('evenement', jsonb_build_object('collection', new.collection, 'cle', new.cle));
+  elsif new.collection = 'seance' and (tg_op = 'INSERT'
+     or new.donnees->>'statut' is distinct from old.donnees->>'statut'
+     or new.donnees->>'debut' is distinct from old.donnees->>'debut'
+     or new.donnees->>'lien' is distinct from old.donnees->>'lien') then
+    perform public.appeler_automatisations('evenement', jsonb_build_object('collection', new.collection, 'cle', new.cle,
+      'avant', case when tg_op = 'UPDATE' then jsonb_build_object('statut', old.donnees->>'statut', 'debut', old.donnees->>'debut', 'lien', old.donnees->>'lien') end));
+  end if;
+  return null;
+end $$;
+
+select cron.unschedule(jobid) from cron.job where jobname = 'mh-rappel-cours';
+select cron.schedule('mh-rappel-cours', '*/30 * * * *', $$select public.appeler_automatisations('rappel_cours')$$);

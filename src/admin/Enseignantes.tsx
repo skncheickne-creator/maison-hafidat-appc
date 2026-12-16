@@ -5,7 +5,7 @@ import { Link, useLocation, useNavigate, useParams } from 'react-router-dom'
 import AvatarPerso from '../commun/AvatarPerso'
 import { ajouterEnseignante, documentsPour, majEnseignante, useEquipe, TYPES_DOCUMENT } from '../profil/equipe'
 import { useProfils } from '../profil/store'
-import { envoyerInvitation, STATUTS_PRESENCE, aujourdhui, compteActif, majDossierEleve, majDossierEnseignante, maj, nouvelId, useAdmin } from './store'
+import { envoyerInvitation, aujourdhui, compteActif, majDossierEleve, majDossierEnseignante, maj, nouvelId, useAdmin } from './store'
 import { ChoixInvitation, NotesPrivees, useEcrire } from './Eleves'
 import { BlocCompte, inviterPourDe } from './Compte'
 import { MODE_REEL } from '../auth/local'
@@ -15,6 +15,7 @@ import { SEUIL_ALERTE } from '../suivi/notifs'
 import { useProgrammes } from '../programme/store'
 import ChampTelephone from './Telephone'
 import { useBrouillon } from '../commun/navigation'
+import { historiqueCours, libelleCours, usePlanning } from '../planning/store'
 
 const ACTIVE = { fond: '#E1E7D3', encre: '#3F4A26' }, SUSPENDUE = { fond: '#F2D9D3', encre: '#8A2A22' }
 
@@ -122,7 +123,8 @@ export function DossierEnseignanteAdmin() {
   const sesEleves = Object.values(d.eleves).filter((x) => x.enseignante === id && x.statut !== 'ancienne')
   const sansEnseignante = Object.values(d.eleves).filter((x) => x.enseignante !== id && (x.statut === 'active' || x.statut === 'inscription'))
   const sesElevesSuivi = sesEleves.filter((x) => x.statut === 'active' || x.statut === 'inscription')
-  const cours = d.presences.filter((c) => c.enseignante === id).sort((a, b) => b.date.localeCompare(a.date))
+  const dpl = usePlanning()
+  const cours = historiqueCours((x) => d.eleves[x]?.enseignante === id, dpl)
   const s = dos.statut === 'suspendue' ? SUSPENDUE : ACTIVE
 
   return (
@@ -187,16 +189,16 @@ export function DossierEnseignanteAdmin() {
         <>
           <Section titre="Planning">
             <p style={{ margin: 0, fontSize: 14.5 }}>{dos.jours || 'Jours non renseignés.'}</p>
-            <Note>Le planning détaillé des cours sera relié à l’agenda des enseignantes avec le serveur.</Note>
+            <Note>Les cours de ses élèves se gèrent dans le <Link to="/admin/planning" style={{ color: 'var(--bordeaux)' }}>planning des cours</Link>.</Note>
           </Section>
           <Section titre="Supervision des suivis" action={<Link to={`/admin/pedagogie?enseignante=${id}`} style={{ fontSize: 13, color: 'var(--bordeaux)' }}>Tout voir</Link>}>
             <Tableau colonnes={[{ titre: 'Élève', largeur: '1fr', mobile: 'titre' }, { titre: 'Dernier suivi', largeur: '.8fr' }, { titre: 'Sur 7 jours', largeur: '1fr', mobile: 'droite' }]}
               lignes={sesElevesSuivi.map((x) => { const m = joursManquants(x.id, 7, dsE).length; const der = suivisDe(x.id, dsE)[0]; return { cle: x.id, lien: `/admin/eleves/${x.id}`, cellules: [eleves[x.id]?.prenom ?? x.id, der ? dateFr(der.date) : '—', m ? <Statut fond={m >= SEUIL_ALERTE ? '#F2D9D3' : '#EFE0C6'} encre={m >= SEUIL_ALERTE ? '#8A2A22' : '#6B4A1F'}>{m} jour{m > 1 ? 's' : ''} sans suivi</Statut> : <Statut fond="#E1E7D3" encre="#3F4A26">À jour</Statut>] } })} vide="Aucune élève attribuée." />
             <p className="discret" style={{ fontSize: 12, margin: '8px 0 0' }}>Les jours de repos du programme ne sont pas comptés.</p>
           </Section>
-          <Section titre="Cours réalisés">
+          <Section titre="Cours passés">
             <Tableau colonnes={[{ titre: 'Cours', largeur: '1fr', mobile: 'titre' }, { titre: 'Élève', largeur: '1fr' }, { titre: 'Statut', largeur: '1fr', mobile: 'droite' }]}
-              lignes={cours.map((c) => ({ cle: c.id, cellules: [`${dateFr(c.date)} · ${c.heure}`, eleves[c.eleve]?.prenom ?? c.eleve, <Statut fond={STATUTS_PRESENCE[c.statut].fond} encre={STATUTS_PRESENCE[c.statut].encre}>{STATUTS_PRESENCE[c.statut].nom}</Statut>] }))} vide="Aucun cours enregistré." />
+              lignes={cours.slice(0, 30).map(({ s: c, statut }) => ({ cle: c.id, cellules: [libelleCours(c), eleves[c.eleve]?.prenom ?? c.eleve, <Statut fond={statut.fond} encre={statut.encre}>{statut.nom}</Statut>] }))} vide="Aucun cours passé." />
           </Section>
         </>
       )}

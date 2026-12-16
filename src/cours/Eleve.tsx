@@ -8,6 +8,7 @@ import { Retour } from '../commun/Icones'
 import { dateCourte, dateLongue, MOIS } from '../programme/moteur'
 import { CATS_TRAVAIL, useCoursEleve, type CatTravail, type Element } from './store'
 import { moiId } from '../auth/session'
+import { MesCours } from '../planning/Eleve'
 
 /** Élève connectée (dossier). */
 export const eleveMoi = () => moiId('maryam')
@@ -114,7 +115,8 @@ export function OngletCours() {
 
   return (
     <div style={{ marginTop: 16 }}>
-      <div role="tablist" aria-label="Cours" style={{ display: 'flex' }}>{onglet('fiches', 'Fiches de suivi')}{onglet('evaluations', 'Évaluations')}</div>
+      <MesCours />
+      <div role="tablist" aria-label="Cours" style={{ display: 'flex', marginTop: 18 }}>{onglet('fiches', 'Fiches de suivi')}{onglet('evaluations', 'Évaluations')}</div>
 
       {espace === 'fiches' ? (
         <>

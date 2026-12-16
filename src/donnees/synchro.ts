@@ -19,6 +19,7 @@ import { ecouterCours, injecterCours, lireCours, type Evaluation, type Fiche, ty
 import { ecouterBibliotheque, injecterBibliotheque, lireBibliotheque, type Ressource } from '../ressources/store'
 import { ecouterMessages, injecterMessages, lireMessages, type MessageServeur } from '../messagerie/store'
 import type { DocumentPro } from '../profil/equipe'
+import { ecouterPlanning, injecterPlanning, lirePlanning, type Creneau, type Seance } from '../planning/store'
 import { cleReponse, ecouterSondages, injecterSondages, lireSondages, type Reponse, type Sondage } from '../sondages/store'
 import { ecouterAlternatifs, injecterAlternatifs, lireAlternatifs, type ProgrammeAlternatif } from '../programme/alternatifs'
 import { ecouterNotifsServeur, injecterNotifsServeur, lireNotifsServeur, type NotifServeur } from '../notifs/store'
@@ -235,6 +236,26 @@ LIAISONS.push({
   injecter: (l) => injecterAlternatifs(Object.fromEntries(l.map((x) => [x.cle, x.donnees as ProgrammeAlternatif[]]))),
   ecouter: ecouterAlternatifs,
 })
+
+/* ---------- Planning des cours ---------- */
+
+LIAISONS.push(
+  {
+    // Créneaux récurrents : écrits par l'administration ; lus par l'élève et son enseignante.
+    collection: 'creneau', roles: ['admin', 'eleve', 'enseignante'], ecrit: () => false,
+    extraire: () => Object.fromEntries(Object.values(lirePlanning().creneaux).map((c) => [c.id, { eleve: c.eleve, enseignante: null, donnees: c }])),
+    injecter: (l) => injecterPlanning({ creneaux: Object.fromEntries(l.map((x) => [x.cle, x.donnees as Creneau])) }),
+    ecouter: ecouterPlanning,
+  },
+  {
+    // Séances : l'administration et l'enseignante de l'élève les renseignent (statut, report, rattrapage, lien).
+    collection: 'seance', roles: ['admin', 'eleve', 'enseignante'], cree: true,
+    ecrit: (role, _c, _m, eleve) => role === 'enseignante' && eleve !== null,
+    extraire: () => Object.fromEntries(Object.values(lirePlanning().seances).map((x) => [x.id, { eleve: x.eleve, enseignante: null, donnees: x }])),
+    injecter: (l) => injecterPlanning({ seances: Object.fromEntries(l.map((x) => [x.cle, x.donnees as Seance])) }),
+    ecouter: ecouterPlanning,
+  },
+)
 
 /* ---------- Cartes de binôme ---------- */
 

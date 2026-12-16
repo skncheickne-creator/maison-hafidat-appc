@@ -48,6 +48,8 @@ import { Contacts, Conversation, ListeMessagerie } from './commun/Messagerie'
 import { annuaireEleve, annuaireEquipe, contactsDeDepart, contactsDeDepartEleve } from './donnees/annuaire'
 import { conversationsEleve, conversationsEnseignante } from './donnees/messagerie'
 import Aujourdhui from './enseignante/Aujourdhui'
+import PlanningEnseignante from './enseignante/Planning'
+import PlanningAdmin from './admin/Planning'
 import { FormulaireContenu, ListeContenus } from './admin/Contenus'
 import Notifications from './commun/Notifications'
 import { categoriesEleve, categoriesEnseignante, notifsEleve, notifsEnseignante } from './donnees/notifications'
@@ -166,7 +168,7 @@ createRoot(document.getElementById('root')!).render(
           <Route path="profil/mot-de-passe" element={<PageMotDePasseEnseignante />} />
           <Route path="profil/guide" element={<GuideEnseignante />} />
           <Route path="profil/signaler" element={<PageSignaler />} />
-          <Route path="planning" element={<Bientot phase={3} />} />
+          <Route path="planning" element={<PlanningEnseignante />} />
           <Route path="messages" element={<ListeMessagerie espace="enseignante" conversations={conversationsEnseignante} onglets={[{ cle: 'enseignantes', nom: 'Enseignantes' }, { cle: 'eleves', nom: 'Élèves' }]} base="/enseignante/messages" annuaire={annuaireEquipe} contactsDeDepart={contactsDeDepart} lienContacts="/enseignante/contacts" />} />
           <Route path="contacts" element={<Contacts espace="enseignante" conversations={conversationsEnseignante} annuaire={annuaireEquipe} contactsDeDepart={contactsDeDepart} base="/enseignante/messages" />} />
           <Route path="notifications" element={<Notifications espace="enseignante" categories={categoriesEnseignante} initiales={notifsEnseignante} retour="/enseignante" />} />
@@ -196,6 +198,7 @@ createRoot(document.getElementById('root')!).render(
         <Route path="/admin/automatisations" element={<AutomatisationsAdmin />} />
         <Route path="/admin/automatisations/:id" element={<EditeurAutomatisation />} />
         <Route path="/admin/calendrier" element={<CalendrierAdmin />} />
+        <Route path="/admin/planning" element={<PlanningAdmin />} />
         <Route path="/admin/comptes" element={<ComptesAdmin />} />
         <Route path="/admin/journal" element={<JournalAdmin />} />
         <Route path="/admin/notifications" element={<NotificationsAdmin />} />
