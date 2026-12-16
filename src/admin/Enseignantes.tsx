@@ -2,6 +2,7 @@
 
 import { useState } from 'react'
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom'
+import { DocsProEnseignante } from '../contrats/Pages'
 import AvatarPerso from '../commun/AvatarPerso'
 import { ajouterEnseignante, documentsPour, majEnseignante, useEquipe, TYPES_DOCUMENT } from '../profil/equipe'
 import { useProfils } from '../profil/store'
@@ -113,7 +114,7 @@ export function DossierEnseignanteAdmin() {
   const { eleves, abonnements } = useProfils()
   const location = useLocation()
   const ecrire = useEcrire()
-  const [onglet, setOnglet] = useState<Onglet>('profil')
+  const [onglet, setOnglet] = useState<Onglet>(() => (new URLSearchParams(location.search).get('onglet') === 'documents' ? 'documents' : 'profil'))
   const [message, setMessage] = useState<string | null>((location.state as { message?: string } | null)?.message ?? null)
   const [ajout, setAjout] = useState('')
   const dsE = useSuivis(); useProgrammes()
@@ -205,8 +206,9 @@ export function DossierEnseignanteAdmin() {
         </>
       )}
 
+      {onglet === 'documents' && <DocsProEnseignante ens={id} />}
       {onglet === 'documents' && (
-        <Section titre="Contrat et documents professionnels" action={<Link to={`/admin/documents?pour=${id}`} style={{ fontSize: 13, color: 'var(--bordeaux)' }}>Ajouter</Link>}>
+        <Section titre="Documents déposés (PDF)" action={<Link to={`/admin/documents?pour=${id}`} style={{ fontSize: 13, color: 'var(--bordeaux)' }}>Ajouter</Link>}>
           <Tableau colonnes={[{ titre: 'Document', largeur: '2fr', mobile: 'titre' }, { titre: 'Type', largeur: '1fr' }, { titre: 'Mis à jour', largeur: '.8fr' }]}
             lignes={documentsPour(documents, id).map((x) => ({ cle: x.id, cellules: [x.titre, TYPES_DOCUMENT[x.type], dateFr(x.majLe)] }))} vide="Aucun document." />
         </Section>

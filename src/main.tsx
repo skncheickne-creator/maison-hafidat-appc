@@ -65,6 +65,7 @@ import { categoriesEleve, categoriesEnseignante, notifsEleve, notifsEnseignante 
 import { installerRetourIntelligent, MemoireDefilement } from './commun/navigation'
 import EvaluationsAdmin, { EvaluationAdmin } from './admin/Evaluations'
 import DiagnosticAdmin from './admin/Diagnostic'
+import { EditeurDocPro } from './contrats/Pages'
 import { EvaluationEleveInstitut } from './evaluations/Eleve'
 import { MonPlanningEleve } from './planning/Eleve'
 import { DetailDevoirEnseignante, DevoirEleve, DevoirsEnseignante, FormulaireDevoir, MesDevoirsPage } from './devoirs/Pages'
@@ -222,6 +223,7 @@ createRoot(document.getElementById('root')!).render(
         <Route path="/admin/enseignantes" element={<ListeEnseignantesAdmin />} />
         <Route path="/admin/enseignantes/nouvelle" element={<NouvelleEnseignante />} />
         <Route path="/admin/enseignantes/:id" element={<DossierEnseignanteAdmin />} />
+        <Route path="/admin/enseignantes/:id/documents/:doc" element={<EditeurDocPro />} />
         <Route path="/admin/pedagogie" element={<PedagogieAdmin />} />
         <Route path="/admin/contacts" element={<ContactsAdmin />} />
         <Route path="/admin/messages" element={<MessagesAdmin />} />

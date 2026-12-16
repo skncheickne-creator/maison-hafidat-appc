@@ -15,6 +15,7 @@ import { ecouterEquipe, injecterEquipe, lireEquipe } from '../profil/equipe'
 import { ecouterProgrammes, injecterProgrammes, lireProgrammes, type ProgrammeEleve } from '../programme/store'
 import { ecouterProgressions, injecterProgressions, lireProgressions, type Progression } from '../progression/store'
 import { cleSuivi, ecouterSuivis, injecterSuivis, lireSuivis, type CommentaireSuivi, type SuiviJour } from '../suivi/store'
+import { ecouterDocsPro, injecterDocsPro, lireDocsPro, type CopieDocPro, type DocPro } from '../contrats/store'
 import { ecouterFiches, injecterFiches, lireFiches, type CopieFiche, type FicheRem, type GroupeVersement } from '../remuneration/fiches'
 import { cleResultat, ecouterEvaluations, injecterEvaluations, lireEvaluations, versionEleve, type Epreuve, type Resultat as ResultatEval } from '../evaluations/store'
 import { ecouterCours, injecterCours, lireCours, type Evaluation, type Fiche, type Point } from '../cours/store'
@@ -385,6 +386,23 @@ LIAISONS.push(
     extraire: () => Object.fromEntries(Object.values(lireFiches().fiches).map((f) => [f.id, { eleve: null, enseignante: null, donnees: f }])),
     injecter: (l) => injecterFiches({ fiches: Object.fromEntries(l.map((x) => [x.cle, x.donnees as FicheRem])) }),
     ecouter: ecouterFiches,
+  },
+)
+
+LIAISONS.push(
+  {
+    // Contrats et fiches de travail en préparation : administration seulement.
+    collection: 'document_pro', roles: ['admin'], ecrit: () => false,
+    extraire: () => Object.fromEntries(Object.values(lireDocsPro().documents).map((x) => [x.id, { eleve: null, enseignante: null, donnees: x }])),
+    injecter: (l) => injecterDocsPro({ documents: Object.fromEntries(l.map((x) => [x.cle, x.donnees as DocPro])) }),
+    ecouter: ecouterDocsPro,
+  },
+  {
+    // Document envoyé : lu uniquement par l'enseignante concernée (règle du script 11).
+    collection: 'document_enseignante', roles: ['admin', 'enseignante'], ecrit: () => false,
+    extraire: () => Object.fromEntries(Object.values(lireDocsPro().copies).map((c) => [c.id, { eleve: null, enseignante: c.enseignante, donnees: c }])),
+    injecter: (l) => injecterDocsPro({ copies: Object.fromEntries(l.map((x) => [x.cle, x.donnees as CopieDocPro])) }),
+    ecouter: ecouterDocsPro,
   },
 )
 

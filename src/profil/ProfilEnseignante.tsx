@@ -1,6 +1,7 @@
 // Profil de l'enseignante : même présentation que le profil élève.
 // Mon profil · Mon espace professionnel (contrat, règlement, calendrier) · Mes paramètres.
 
+import { MesDocumentsPro } from '../contrats/Pages'
 import { lazy, Suspense, useEffect, useRef, useState } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import AvatarFemme, { avatarsEnseignante, type CleAvatarEnseignante } from '../commun/AvatarFemme'
@@ -152,18 +153,20 @@ function DocumentLigne({ d, ouvert, basculer }: { d: DocumentPro; ouvert: boolea
   )
 }
 
-function PageDocumentsPro({ titre, intro, types }: { titre: string; intro: string; types: TypeDocument[] }) {
+function PageDocumentsPro({ titre, intro, types, suite }: { titre: string; intro: string; types: TypeDocument[]; suite?: React.ReactNode }) {
   const { documents } = useEquipe()
   const docs = documentsPour(documents, moiDossier()).filter((d) => types.includes(d.type))
   return (
     <div className="ecran ecran-etroit">
       <EnTete titre={titre} retour={BASE} />
       <p className="discret" style={{ margin: '6px 0 0', fontSize: 13.5 }}>{intro}</p>
+      {suite}
+      {docs.length > 0 && suite ? <h2 className="titre-rubrique" style={{ fontSize: 19, marginTop: 22 }}>Documents déposés</h2> : null}
       <ListeDocuments docs={docs} />
     </div>
   )
 }
-export const PageContratEnseignante = () => <PageDocumentsPro titre="Mon contrat de travail" intro="Vos documents professionnels, visibles uniquement par vous et la direction." types={['contrat', 'document', 'individuel', 'commun']} />
+export const PageContratEnseignante = () => <PageDocumentsPro titre="Mes contrats et documents" intro="Vos documents professionnels, visibles uniquement par vous et la direction." types={['contrat', 'document', 'individuel', 'commun']} suite={<MesDocumentsPro />} />
 export function PageReglementEnseignante() {
   const { documents } = useEquipe()
   const pdf = documentsPour(documents, moiDossier()).filter((d) => d.type === 'reglement')

@@ -41,7 +41,7 @@ export async function genererPdf(d: DocumentPdf): Promise<Blob> {
   const pdf = await PDFDocument.create()
   pdf.registerFontkit(fontkit as never)
   // Cormorant : intégrée entière (le découpage de cette police fait perdre des lettres).
-  const titre = await pdf.embedFont(polices['CormorantGaramond-SemiBold'], { subset: false })
+  const titre = await pdf.embedFont(polices['CormorantGaramond-SemiBold'], { subset: false, features: { liga: false, clig: false, dlig: false, rlig: false } })
   const f = {
     titre, italique: titre,
     texte: await pdf.embedFont(polices['Lato-Regular'], { subset: true }),

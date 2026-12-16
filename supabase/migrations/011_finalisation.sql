@@ -8,6 +8,8 @@
 --     Documents dans evaluation/<épreuve>/ (élèves concernées) et evaluation-corrige/<épreuve>/ (seulement si le corrigé est montré).
 --  3. Notifications : devoir donné ou commenté → élève ; devoir rendu ou terminé → enseignante.
 --  4. Diagnostic : fonction etat_installation(), réservée à l'administration, lue par la page « Diagnostic ».
+--  5. Contrats et fiches de travail envoyés (collection « document_enseignante ») : lus uniquement par l'enseignante concernée.
+--     Fiches de rémunération, groupes de versement et documents en préparation : administration seulement.
 
 /* ---------- 0. Correction : enregistrement de nouvelles lignes ----------
    La règle « creation » du script 10 interrogeait la table depuis sa propre règle (réponses aux sondages), ce que
@@ -50,6 +52,7 @@ drop policy if exists "lecture finalisation" on public.enregistrements;
 create policy "lecture finalisation" on public.enregistrements for select to authenticated using (
   (collection in ('devoir', 'devoir_rendu') and (eleve = (select public.mon_dossier()) or enseignante = (select public.mon_dossier())))
   or (collection = 'evaluation_eleve' and (select public.mon_role()) = 'eleve' and eleve = (select public.mon_dossier()))
+  or (collection = 'document_enseignante' and (select public.mon_role()) = 'enseignante' and enseignante = (select public.mon_dossier()))
 );
 
 drop policy if exists "creation finalisation" on public.enregistrements;
