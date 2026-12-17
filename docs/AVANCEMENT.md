@@ -34,3 +34,11 @@ Le script 11 corrige cette règle. Vérifié sur une base PostgreSQL 16 locale a
 - [x] 1. Contrats et fiches de travail (plusieurs par enseignante, versions, duplication, élèves automatiques, envoi)
 - [x] 6. Vrais PDF A4 (pdf-lib, polices et logo intégrés), « Télécharger en PDF » et « Imprimer » ; champs de date contenus
 - Script 11 complété (lecture des documents envoyés) : vérifié sur PostgreSQL 16 local.
+
+## Demande du 17 décembre (points 10 à 13 + planning élève)
+- [x] 10. Accompagnements : l'éditeur gardait l'état de l'élève précédente (cause du changement de formule) ; corrigé, fusion sur la dernière version, confirmation après réponse du serveur, formule introuvable signalée sans remplacement automatique
+- [x] Synchronisation : un rafraîchissement n'écrase plus une modification en attente ; envoi immédiat à la fermeture ou mise en arrière-plan
+- [x] 11. Créneaux en cartes (nom, jour et heures, enseignante, date, actions sur une ligne dédiée)
+- [x] 12. Fuseaux : second horaire discret, onglet « Horaires à vérifier », confirmation définitive, heure de référence de l'enseignante par défaut
+- [x] 13. Contrôle visuel 375/390/430 px avec noms longs, 135 pages et fenêtres : aucun chevauchement ni débordement restant
+- [x] Planning élève : rubrique dans la barre de navigation, carte « Mon prochain cours » après « Mon suivi du jour », toujours visible

@@ -54,7 +54,7 @@ export function ProgressionEleve() {
         <Link to="/enseignante/eleves" aria-label="Retour" style={{ width: 44, height: 44, display: 'flex', alignItems: 'center', justifyContent: 'center', marginLeft: -12, color: 'var(--encre)' }}><Retour /></Link>
         <p className="etiquette" style={{ margin: 0 }}>Mes élèves</p>
       </header>
-      <h1 className="titre-page">Progression de {prenom}</h1>
+      <h1 className="titre-page" style={{ marginTop: 6 }}>Progression de {prenom}</h1>
       <p className="discret" style={{ margin: '6px 0 0', fontSize: 13 }}>Vos mises à jour apparaissent aussitôt chez {prenom}, avec votre nom.</p>
       <p style={{ display: 'flex', gap: 18, flexWrap: 'wrap', margin: '10px 0 0' }}>
         <Link to={`/enseignante/eleves/${eleve}/suivis`} style={{ fontSize: 13.5, color: 'var(--bordeaux)', fontWeight: 700 }}>Suivis quotidiens ›</Link>

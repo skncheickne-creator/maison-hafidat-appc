@@ -102,7 +102,7 @@ export function MonPlanningEleve() {
   const jourNom = (s: Seance) => { const x = new Date(s.debut).toLocaleDateString('fr-FR', { weekday: 'long' }); return x.charAt(0).toUpperCase() + x.slice(1) }
   return (
     <div className="ecran" style={{ maxWidth: 1100 }}>
-      <EnTete rubrique="Planning" titre="Mon planning" retour="/eleve" />
+      <EnTete titre="Mon planning" retour="/eleve" />
       <p className="discret" style={{ margin: '4px 0 0', fontSize: 13.5 }}>Avec {moualima} · heures de ton appareil</p>
       {habituels.length > 0 && (
         <section aria-label="Mes cours habituels" className="pl-habituels">
@@ -110,6 +110,7 @@ export function MonPlanningEleve() {
           <ul>{habituels.map((s) => <li key={s.creneau}><strong>{jourNom(s)}</strong><span>{heureLocale(s.debut)} – {heureLocale(finDe(s))}</span><span className="discret">{s.duree} min</span></li>)}</ul>
         </section>
       )}
+      {!habituels.length && !proches.length && <p className="pl-habituels" style={{ fontSize: 15 }}>Aucun cours programmé pour le moment.</p>}
       <div style={{ marginTop: 18 }}>
         <Calendrier garder={garder} nomEleve={() => moualima} par="Élève" lecture />
       </div>

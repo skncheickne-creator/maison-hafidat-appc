@@ -85,9 +85,9 @@ export default function Accueil() {
         <p style={{ margin: '12px 0 0', fontSize: 12.5, color: '#F0DCC2' }}>{repos ? `Jour de repos : aucun suivi n’est attendu.${reprise ? ` Reprise ${dateLongue(reprise).toLowerCase()}.` : ''}` : resume}</p>
       </Link>
 
+      <CoursEleve />
       <EmbarquementNotifs />
       <EncartSondages />
-      <CoursEleve />
       </div>
       <div className="col-laterale">
       <EncartDevoirs />
@@ -122,5 +122,5 @@ export default function Accueil() {
 function CoursEleve() {
   const moualima = useMoualima()
   const moi = moiId('maryam')
-  return <MesCoursDuJour garder={(e) => e === moi} nomDe={() => moualima} titreTout={{ lien: '/eleve/planning', texte: 'Mon planning' }} />
+  return <MesCoursDuJour garder={(e) => e === moi} nomDe={() => moualima} titreTout={{ lien: '/eleve/planning', texte: 'Mon planning' }} toujours />
 }

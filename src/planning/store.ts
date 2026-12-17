@@ -38,6 +38,8 @@ export interface Creneau {
   fin?: string
   actif: boolean
   creeLe: string
+  /** L'administration a confirmé que l'heure et son fuseau sont justes : plus aucun avertissement. */
+  fuseauConfirme?: boolean
 }
 
 export interface Historique { le: string; par: string; action: string }
@@ -245,8 +247,11 @@ export function heureDans(date: string, heure: string, de: string, vers: string)
 export function reinterpreterCreneau(id: string, fuseau: string, garderHeureAffichee: boolean) {
   const d = lire(); const c = d.creneaux[id]; if (!c) return
   const heure = garderHeureAffichee ? c.heure : heureDans(aujourdhui(), c.heure, c.fuseau, fuseau)
-  ecrire({ ...d, creneaux: { ...d.creneaux, [id]: { ...c, fuseau, heure } } })
+  ecrire({ ...d, creneaux: { ...d.creneaux, [id]: { ...c, fuseau, heure, fuseauConfirme: true } } })
 }
+export function confirmerFuseau(id: string) { const d = lire(); const c = d.creneaux[id]; if (c) ecrire({ ...d, creneaux: { ...d.creneaux, [id]: { ...c, fuseauConfirme: true } } }) }
+/** Heure de fin « HH:MM » d'un créneau, dans son propre fuseau. */
+export const finCreneau = (c: Creneau) => { const [h, m] = c.heure.split(':').map(Number); const t = h * 60 + m + c.duree; return `${String(Math.floor(t / 60) % 24).padStart(2, '0')}:${String(t % 60).padStart(2, '0')}` }
 /** Remplace un lien de visioconférence dans les créneaux et les cours à venir d'une liste d'élèves. */
 export function remplacerLien(eleves: string[], ancien: string | undefined, nouveau: string) {
   const d = lire(); const ids = new Set(eleves); const maintenant = new Date().toISOString()

@@ -41,12 +41,20 @@ export function CarteCours({ s, nom, avecDate, lienPlanning }: { s: Seance; nom:
 }
 
 /** Cours du jour, ou à défaut le prochain cours. `garder` choisit les élèves, `nomDe` le nom à afficher. */
-export function MesCoursDuJour({ garder, nomDe, lienPlanning, titreTout }: { garder: (eleve: string) => boolean; nomDe: (s: Seance) => string; lienPlanning?: string; titreTout?: { lien: string; texte: string } }) {
+export function MesCoursDuJour({ garder, nomDe, lienPlanning, titreTout, toujours }: { garder: (eleve: string) => boolean; nomDe: (s: Seance) => string; lienPlanning?: string; titreTout?: { lien: string; texte: string }; toujours?: boolean }) {
   const d = usePlanning(); useMinute()
   const t = aujourdhui()
   const duJour = seancesEntre(t, t, d, garder)
   const prochain = duJour.length ? undefined : seancesEntre(ajouterJoursA(t, 1), ajouterJoursA(t, 60), d, garder).find((s) => s.statut === 'prevu')
-  if (!duJour.length && !prochain) return null
+  if (!duJour.length && !prochain) return toujours ? (
+    <section className="section" aria-label="Mon prochain cours">
+      <div className="entete-rubrique">
+        <h2 className="titre-rubrique">Mon prochain cours</h2>
+        {titreTout && <Link to={titreTout.lien} className="lien-rubrique">{titreTout.texte}</Link>}
+      </div>
+      <p className="carte-cours" style={{ margin: '12px 0 0', fontSize: 15, color: 'var(--encre-douce)' }}>Aucun cours programmé pour le moment.</p>
+    </section>
+  ) : null
   return (
     <section className="section" aria-label={duJour.length ? 'Mes cours du jour' : 'Mon prochain cours'}>
       <div className="entete-rubrique">

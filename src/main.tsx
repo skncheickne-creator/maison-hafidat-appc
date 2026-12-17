@@ -96,6 +96,7 @@ function EspaceEleve() {
       <Barre label="Navigation principale" espace="Espace élève" masquerSurMobile={plein} onglets={[
         { vers: '/eleve', libelle: 'Accueil', icone: <Maison />, fin: true },
         { vers: '/eleve/coran', libelle: 'Mon Coran', icone: <Livre /> },
+        { vers: '/eleve/planning', libelle: 'Planning', icone: <Calendrier /> },
         { vers: '/eleve/ressources', libelle: 'Ressources', icone: <Etagere /> },
         { vers: '/eleve/messages', libelle: 'Messages', icone: <Bulle /> },
         { vers: '/eleve/profil', libelle: 'Profil', icone: <Personne /> }
