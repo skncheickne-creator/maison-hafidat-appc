@@ -39,9 +39,20 @@ async function diagnostiquer(): Promise<Ligne[]> {
   }
   const { data: f, error: ef } = await sb.functions.invoke('automatisations', { body: { action: 'etat' } })
   if (ef || !f) {
-    let code = ''
-    try { code = (await (ef as { context?: Response })?.context?.clone().json())?.erreur ?? '' } catch { /* réponse illisible */ }
-    l.push({ nom: 'Fonction serveur « automatisations »', etat: 'non', detail: code === 'action' ? 'Ancienne version installée.' : 'Injoignable ou ancienne version.', action: 'Remplacer le code de la fonction par le fichier 7 (voir le guide).' })
+    // Détail précis de la réponse, pour savoir s'il s'agit d'une ancienne version, d'une erreur ou d'un problème d'accès.
+    let code = ''; let statut = 0; let texte = ''
+    const rep = (ef as { context?: unknown })?.context
+    if (rep instanceof Response) {
+      statut = rep.status
+      try { texte = (await rep.clone().text()).slice(0, 160); code = JSON.parse(texte)?.erreur ?? '' } catch { /* réponse non lisible */ }
+    } else texte = String((ef as Error)?.message ?? '').slice(0, 160)
+    const detail = code === 'action' ? 'Ancienne version installée : le nouveau code n’est pas encore déployé.'
+      : statut === 401 ? 'La fonction répond mais refuse la connexion (401). Vérifiez que « Verify JWT » est bien désactivé.'
+        : statut === 403 ? 'La fonction répond mais refuse l’accès (403) : ce compte n’est pas reconnu comme administration.'
+          : statut >= 500 ? `La fonction a rencontré une erreur (${statut}). Consultez l’onglet « Logs » de la fonction dans Supabase.`
+            : statut ? `Réponse inattendue (${statut}${code ? ` · ${code}` : ''}).`
+              : `Fonction injoignable${texte ? ` : ${texte}` : ''}.`
+    l.push({ nom: 'Fonction serveur « automatisations »', etat: 'non', detail, action: code === 'action' || statut === 404 ? 'Dans Supabase › Edge Functions › automatisations › Code : coller le fichier 7 puis cliquer sur « Deploy updates ».' : undefined })
   } else {
     const x = f as { version: string; brevo: boolean; vapid: boolean }
     l.push({ nom: 'Fonction serveur « automatisations »', etat: x.version === VERSION_ATTENDUE ? 'ok' : 'non', detail: `Version ${x.version}${x.version === VERSION_ATTENDUE ? '' : ` (attendue : ${VERSION_ATTENDUE})`}.` })
