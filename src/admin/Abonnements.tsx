@@ -5,6 +5,7 @@
 import { useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { useMessagerie } from '../commun/messagerieStore'
+import { useEnregistrement, LIBELLES_ENREGISTREMENT } from '../donnees/useEnregistrement'
 import { lireProfils, majAbonnement, useProfils, type Abonnement, type Formule } from '../profil/store'
 import { ETAPES, REGLAGES_DEFAUT, enregistrerReglagesRelances, marquerPaye, suspendreRelances, useReglagesRelances, type Etape, type ReglagesRelances } from './relancesAuto'
 import { conversationsAdmin } from './conversations'
@@ -59,7 +60,7 @@ function AbonnementsEleves() {
         ['tous', 'Tous', ids.length], ['renouveler', 'À renouveler (14 jours)', ids.filter(renouveler).length],
         ['En attente', 'Paiement en attente', ids.filter((id) => abonnements[id].statut === 'En attente').length], ['En retard', 'En retard', ids.filter((id) => abonnements[id].statut === 'En retard').length],
       ]} />
-      {ouvert && abonnements[ouvert] && <EditeurAbonnement id={ouvert} fermer={() => ouvrir(null)} />}
+      {ouvert && abonnements[ouvert] && <EditeurAbonnement key={ouvert} id={ouvert} fermer={() => ouvrir(null)} />}
       <div className="a-tableau" role="table" style={{ ['--cols' as string]: '1.3fr .8fr .9fr .9fr 1fr' }}>
         <div className="a-tete" role="row">{['Élève', 'Formule', 'Paiement', 'Renouvellement', 'Statut'].map((t) => <span key={t} role="columnheader">{t}</span>)}</div>
         {liste.map((id) => {
@@ -85,13 +86,17 @@ function EditeurAbonnement({ id, fermer }: { id: string; fermer: () => void }) {
   const { eleves, abonnements } = useProfils()
   const [a, setA] = useState<Abonnement>(abonnements[id])
   const [debut, setDebut] = useState(d.eleves[id]?.debutAbonnement ?? aujourdhui())
-  const [ok, setOk] = useState(false)
+  const { etat, enregistrer: confirmer } = useEnregistrement()
   const nom = `${eleves[id].prenom} ${eleves[id].nom}`
-  const enregistrer = () => {
-    majAbonnement(id, a)
+  const enregistre = abonnements[id]
+  const modifie = JSON.stringify(a) !== JSON.stringify(enregistre) || debut !== (d.eleves[id]?.debutAbonnement ?? debut)
+  const inconnue = !d.formules[a.formule]
+  const enregistrer = () => confirmer(() => {
+    // Seuls les champs modifiés ici sont appliqués, sur la version la plus récente (paiement, relances…).
+    const actuel = lireProfils().abonnements[id] ?? a
+    majAbonnement(id, { ...actuel, formule: a.formule, seances: a.seances, periodicite: a.periodicite, renouvellement: a.renouvellement, statut: a.statut })
     maj((x) => ({ eleves: { ...x.eleves, [id]: { ...x.eleves[id], debutAbonnement: debut } } }), `Abonnement de ${nom} : ${a.formule}, ${a.periodicite.toLowerCase()}, ${a.statut.toLowerCase()}`)
-    setOk(true); window.setTimeout(() => setOk(false), 2000)
-  }
+  })
   return (
     <div className="a-carte" style={{ marginTop: 14 }}>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', gap: 10 }}>
@@ -99,18 +104,21 @@ function EditeurAbonnement({ id, fermer }: { id: string; fermer: () => void }) {
         <button type="button" onClick={fermer} className="a-btn-discret a-petit">Fermer</button>
       </div>
       <div className="a-form" style={{ marginTop: 12 }}>
-        <label className="a-champ">Formule<select value={a.formule} onChange={(e) => { const f = e.target.value as Formule; setA({ ...a, formule: f, seances: d.formules[f]?.seances ?? a.seances }) }}>{[...new Set([a.formule, ...formulesActives(d)])].map((f) => <option key={f}>{f}</option>)}</select></label>
+        <label className="a-champ">Formule<select value={a.formule} onChange={(e) => { const f = e.target.value as Formule; setA({ ...a, formule: f, seances: d.formules[f]?.seances ?? a.seances }) }}>{[...new Set([a.formule, ...formulesActives(d)])].map((f) => <option key={f} value={f}>{f}{!d.formules[f] ? ' (formule introuvable)' : d.formules[f].statut && d.formules[f].statut !== 'active' ? ' (désactivée)' : ''}</option>)}</select></label>
         <label className="a-champ">Séances par semaine<input type="number" min={1} max={7} value={a.seances} onChange={(e) => setA({ ...a, seances: Math.max(1, Math.min(7, Number(e.target.value) || 1)) })} /></label>
         <label className="a-champ">Périodicité<select value={a.periodicite} onChange={(e) => setA({ ...a, periodicite: e.target.value as Abonnement['periodicite'] })}>{PERIODICITES.map((p) => <option key={p}>{p}</option>)}</select></label>
         <label className="a-champ">Date de début<input type="date" value={debut} onChange={(e) => setDebut(e.target.value)} /></label>
         <label className="a-champ">Renouvellement<input type="date" value={a.renouvellement} onChange={(e) => e.target.value && setA({ ...a, renouvellement: e.target.value })} /></label>
         <label className="a-champ">Statut du paiement<select value={a.statut} onChange={(e) => setA({ ...a, statut: e.target.value as Abonnement['statut'] })}>{(['À jour', 'En attente', 'En retard'] as const).map((s) => <option key={s}>{s}</option>)}</select></label>
       </div>
+      {inconnue && <p role="alert" style={{ margin: '10px 0 0', fontSize: 13, color: '#8A2A22' }}>La formule « {a.formule} » n’existe plus dans la liste des formules. Elle est conservée telle quelle : choisissez la bonne formule puis enregistrez.</p>}
+      {modifie && etat !== 'encours' && <p style={{ margin: '10px 0 0', fontSize: 13, color: '#8A5A1C' }}>Modifications non enregistrées.</p>}
+      {etat === 'erreur' && <p role="alert" style={{ margin: '10px 0 0', fontSize: 13, color: '#8A2A22' }}>{LIBELLES_ENREGISTREMENT.erreur}</p>}
       <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginTop: 14 }}>
-        <button type="button" className="a-btn a-petit" onClick={enregistrer}>{ok ? 'Enregistré' : 'Enregistrer'}</button>
-        {abonnements[id].statut !== 'À jour' && <button type="button" className="a-btn a-petit" style={{ background: 'var(--olive)' }} onClick={() => { if (window.confirm(`Marquer l’échéance du ${dateFr(abonnements[id].renouvellement)} comme payée ? Les relances s’arrêtent et ${eleves[id].prenom} reçoit une confirmation.`)) { marquerPaye(id); setA(lireProfils().abonnements[id]) } }}>Payé</button>}
+        <button type="button" className="a-btn a-petit" disabled={etat === 'encours'} onClick={() => void enregistrer()}>{etat === 'encours' ? 'Enregistrement…' : etat === 'ok' ? 'Enregistré' : 'Enregistrer'}</button>
+        {abonnements[id].statut !== 'À jour' && <button type="button" className="a-btn a-petit" style={{ background: 'var(--olive)' }} disabled={modifie} title={modifie ? 'Enregistrez d’abord vos modifications' : undefined} onClick={() => { if (window.confirm(`Marquer l’échéance du ${dateFr(abonnements[id].renouvellement)} comme payée ? Les relances s’arrêtent et ${eleves[id].prenom} reçoit une confirmation.`)) { marquerPaye(id); setA(lireProfils().abonnements[id]); void confirmer(() => undefined) } }}>Payé</button>}
         <NouveauPaiement eleve={id} />
-        <label style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 13 }}><input type="checkbox" checked={!!abonnements[id].relancesSuspendues} onChange={(e) => suspendreRelances(id, e.target.checked)} style={{ width: 16, height: 16, accentColor: 'var(--bordeaux)' }} />Suspendre les relances automatiques pour cette élève</label>
+        <label style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 13 }}><input type="checkbox" checked={!!abonnements[id].relancesSuspendues} onChange={(e) => { suspendreRelances(id, e.target.checked); setA((x) => ({ ...x, relancesSuspendues: e.target.checked })); void confirmer(() => undefined) }} style={{ width: 16, height: 16, accentColor: 'var(--bordeaux)' }} />Suspendre les relances automatiques pour cette élève</label>
       </div>
     </div>
   )
@@ -126,7 +134,7 @@ function NouveauPaiement({ eleve }: { eleve?: string }) {
     <form className="a-carte" style={{ flexBasis: '100%', background: 'var(--beige-clair)', marginTop: 4 }} onSubmit={(e) => {
       e.preventDefault(); if (!p.eleve || !p.montant) return
       maj((x) => ({ paiements: [{ ...p, id: nouvelId('p') }, ...x.paiements] }), `Paiement enregistré : ${eleves[p.eleve]?.prenom}, ${euros(p.montant)}`)
-      if (p.statut === 'recu' && abonnements[p.eleve]?.statut !== 'À jour') majAbonnement(p.eleve, { ...abonnements[p.eleve], statut: 'À jour' })
+      { const actuel = lireProfils().abonnements[p.eleve]; if (p.statut === 'recu' && actuel && actuel.statut !== 'À jour') majAbonnement(p.eleve, { ...actuel, statut: 'À jour' }) }
       setOuvert(false)
     }}>
       <div className="a-form">
@@ -152,7 +160,7 @@ function Paiements() {
   const liste = d.paiements.filter((p) => (vue === 'attente' ? p.statut === 'attente' : p.statut === 'recu')).sort((a, b) => b.date.localeCompare(a.date))
   const recu = (p: Paiement) => {
     maj((x) => ({ paiements: x.paiements.map((y) => (y.id === p.id ? { ...y, statut: 'recu' as const } : y)) }), `Paiement reçu : ${eleves[p.eleve]?.prenom}, ${euros(p.montant)}`)
-    if (abonnements[p.eleve] && !d.paiements.some((y) => y.id !== p.id && y.eleve === p.eleve && y.statut === 'attente')) majAbonnement(p.eleve, { ...abonnements[p.eleve], statut: 'À jour' })
+    { const actuel = lireProfils().abonnements[p.eleve]; if (actuel && !d.paiements.some((y) => y.id !== p.id && y.eleve === p.eleve && y.statut === 'attente')) majAbonnement(p.eleve, { ...actuel, statut: 'À jour' }) }
   }
   return (
     <>

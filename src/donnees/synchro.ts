@@ -8,6 +8,7 @@
 // est une ligne à part, jamais lisible par l'élève), points à retravailler, évaluations.
 
 import { supabase } from '../auth/client'
+import { MODE_REEL } from '../auth/local'
 import { lireSession, marquerDonneesPretes, type Role } from '../auth/session'
 import { ecouterAdmin, injecterAdmin, lireAdmin } from '../admin/store'
 import { ecouterCartes, ecouterProfils, injecterCartes, injecterProfils, lireCartes, lireProfils, vueBinome, type CarteBinome, type ProfilEleve } from '../profil/store'
@@ -502,9 +503,13 @@ async function toutLire(): Promise<Ligne[]> {
   }
 }
 
-async function charger() {
+async function charger(abandonner: () => boolean = () => false) {
   const lignes = await toutLire()
+  if (abandonner()) return
   for (const l of actives()) {
+    // Modifications locales pas encore envoyées dans cette collection : on garde la version locale.
+    const connu = instantanes.get(l.collection)
+    if (connu && Object.entries(l.extraire()).some(([k, v]) => connu[k] !== empreinte(v))) continue
     const siennes = lignes.filter((x) => x.collection === l.collection)
     if (l.graine && !siennes.length) {
       // Réglages encore absents du serveur : ceux de l'application seront envoyés (administration seulement).
@@ -520,9 +525,9 @@ async function charger() {
 
 /* ---------- Envoi ---------- */
 
-async function envoyer() {
+async function envoyer(): Promise<boolean> {
   const compte = lireSession().compte
-  if (!compte) return
+  if (!compte) return false
   const admin = compte.role === 'admin'
   let echec = false
   for (const l of actives()) {
@@ -558,6 +563,7 @@ async function envoyer() {
   }
   signalerErreur(echec)
   if (echec) planifier(10_000) // nouvel essai
+  return !echec
 }
 
 function planifier(delai = 600) {
@@ -565,7 +571,7 @@ function planifier(delai = 600) {
   window.clearTimeout(minuteur)
   minuteur = window.setTimeout(() => {
     enAttente = false
-    enCours = (enCours ?? Promise.resolve()).then(envoyer).catch((e) => { console.warn(e); signalerErreur(true); planifier(10_000) })
+    enCours = (enCours ?? Promise.resolve()).then(() => envoyer()).then(() => undefined).catch((e) => { console.warn(e); signalerErreur(true); planifier(10_000) })
   }, delai)
 }
 
@@ -573,7 +579,20 @@ function planifier(delai = 600) {
 async function rafraichir() {
   if (enAttente || !lireSession().compte) return
   await enCours
-  try { await charger() } catch (e) { console.warn('Rafraîchissement', e) }
+  // Une modification faite pendant l'attente ne doit jamais être écrasée par la copie du serveur.
+  if (enAttente) return
+  try { await charger(() => enAttente) } catch (e) { console.warn('Rafraîchissement', e) }
+}
+
+/** Envoie tout de suite les modifications en attente et indique si le serveur les a réellement enregistrées.
+ *  Démonstration : rien n'est envoyé, l'enregistrement local suffit. */
+export async function enregistrerMaintenant(): Promise<boolean> {
+  if (!MODE_REEL) return true
+  if (!demarree || !lireSession().compte) return false
+  window.clearTimeout(minuteur); enAttente = false
+  const tache = (enCours ?? Promise.resolve()).then(() => envoyer())
+  enCours = tache.then(() => undefined).catch(() => undefined)
+  try { return await tache } catch { signalerErreur(true); planifier(10_000); return false }
 }
 
 /** Appelée à l'ouverture d'un espace par une personne connectée. Lève une erreur si le chargement échoue (nouvel essai possible). */
@@ -585,7 +604,11 @@ export async function demarrerSynchro() {
   const vues = new Set<(f: () => void) => () => void>(actives().map((l) => l.ecouter))
   vues.forEach((ecouter) => ecouter(() => planifier()))
   window.addEventListener('focus', () => { void rafraichir() })
-  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') void rafraichir() })
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible') void rafraichir()
+    else if (enAttente) void enregistrerMaintenant() // application mise en arrière-plan ou fermée : envoi immédiat
+  })
+  window.addEventListener('pagehide', () => { if (enAttente) void enregistrerMaintenant() })
   marquerDonneesPretes()
   // Élève : publie dès l'ouverture ce qui n'existe pas encore côté serveur (par exemple sa carte de binôme).
   if (lireSession().compte?.role === 'eleve') planifier()

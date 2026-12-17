@@ -201,7 +201,7 @@ export function DossierEleveAdmin() {
         <Link to={`/admin/avertissements/nouveau?type=eleve&id=${id}`} className="a-btn-discret a-petit">{IA.avertissement}Avertissement</Link>
       </div>
       {message && <Note ton="ok">{message}</Note>}
-      {dossier.statut === 'inscription' && <EtapesInscription id={id} />}
+      {dossier.statut === 'inscription' && <EtapesInscription key={id} id={id} />}
 
       <nav className="a-onglets" aria-label="Dossier" style={{ marginTop: 18 }}>
         {([['profil', 'Profil et inscription'], ['pedagogie', 'Pédagogie'], ['documents', 'Documents et relances'], ['notes', 'Notes privées']] as [Onglet, string][]).map(([k, l]) => (
@@ -213,7 +213,7 @@ export function DossierEleveAdmin() {
         <div className="a-deux">
           <div>
             <Section titre="Coordonnées">
-              <ChampsCoordonnees id={id} />
+              <ChampsCoordonnees key={id} id={id} />
               <p className="discret" style={{ fontSize: 12, margin: '8px 0 0' }}>Coordonnées visibles uniquement par les comptes autorisés à gérer les élèves.</p>
             </Section>
             <BlocCompte type="eleve" id={id} />
@@ -228,7 +228,7 @@ export function DossierEleveAdmin() {
                 </dd>
                 <dt>Inscrite le</dt><dd>{dateFr(dossier.inscritLe)}</dd>
                 <dt>Créneaux</dt><dd>{dossier.creneaux || '—'}</dd>
-                <dt>Formule</dt><dd>{a ? `${a.formule} · ${a.seances} séance${a.seances > 1 ? 's' : ''} / semaine` : '—'}</dd>
+                <dt>Formule</dt><dd>{a ? `${a.formule} · ${a.seances} séance${a.seances > 1 ? 's' : ''} / semaine` : '—'}{a && !d.formules[a.formule] ? <span style={{ display: 'block', color: '#8A2A22', fontSize: 12.5 }}>Formule introuvable dans la liste</span> : null} <Link to={`/admin/abonnements?eleve=${id}`} style={{ color: 'var(--bordeaux)', fontSize: 13, fontWeight: 700 }}>Modifier</Link></dd>
                 <dt>Paiement</dt><dd>{a ? `${a.periodicite} · ${a.statut}` : '—'}</dd>
                 <dt>Début</dt><dd>{dateFr(dossier.debutAbonnement)}</dd>
                 <dt>Renouvellement</dt><dd>{a ? dateFr(a.renouvellement) : '—'}</dd>
