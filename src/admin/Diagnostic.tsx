@@ -3,7 +3,7 @@
 
 import { useEffect, useState, type ReactNode } from 'react'
 import { MODE_REEL } from '../auth/local'
-import { supabase } from '../auth/client'
+import { supabase, PROJET } from '../auth/client'
 import { etatPush } from '../notifs/push'
 import { lireErreursSynchro } from '../donnees/synchro'
 import CadreAdmin, { EnTeteAdmin, Note, Section } from './ui'
@@ -15,6 +15,69 @@ const TACHES: Record<string, string> = {
   'mh-campagnes': 'Notifications programmées', 'mh-paiements': 'Rappels de paiement',
 }
 const VERSION_ATTENDUE = '2026-12-16 · finalisation'
+
+type EtatFonction = { version: string; brevo: boolean; vapid: boolean }
+const NOM_FONCTION = 'Fonction serveur « automatisations » (depuis cet appareil)'
+
+/** Appel direct de la fonction, en deux temps, pour nommer la cause exacte d'un échec :
+ *  1. avec votre connexion (comme le fait l'application) ;
+ *  2. si la requête n'a pas pu partir, sans connexion : la fonction doit alors répondre « non-connecte ». */
+async function sonderFonction(sb: ReturnType<typeof supabase>): Promise<{ ligne: Ligne; etat?: EtatFonction }> {
+  const url = `${PROJET.url.replace(/\/+$/, '')}/functions/v1/automatisations`
+  const appel = async (jeton?: string) => {
+    const ctrl = new AbortController(); const minuteur = window.setTimeout(() => ctrl.abort(), 15000)
+    try {
+      const r = await fetch(url, { method: 'POST', signal: ctrl.signal, body: JSON.stringify({ action: 'etat' }),
+        headers: { 'Content-Type': 'application/json', apikey: PROJET.cle, ...(jeton ? { Authorization: `Bearer ${jeton}` } : {}) } })
+      const texte = await r.text()
+      let corps: Record<string, unknown> = {}
+      try { corps = JSON.parse(texte) } catch { /* réponse non JSON */ }
+      return { statut: r.status, corps, texte: texte.slice(0, 160) }
+    } catch (e) {
+      return { echec: (e as Error)?.name === 'AbortError' ? 'délai de 15 secondes dépassé' : String((e as Error)?.message ?? e) }
+    } finally { window.clearTimeout(minuteur) }
+  }
+  const { data: s, error: es } = await sb.auth.getSession()
+  const jeton = s.session?.access_token
+  if (es || !jeton) return { ligne: { nom: NOM_FONCTION, etat: 'inconnu', detail: `Session illisible sur cet appareil${es ? ` : ${es.message}` : ''}. Déconnectez-vous puis reconnectez-vous.` } }
+  const r = await appel(jeton)
+  if ('echec' in r) {
+    const r2 = await appel()
+    const joignable = !('echec' in r2) && r2.statut === 401
+    return { ligne: { nom: NOM_FONCTION, etat: 'non', detail: joignable
+      ? `La fonction est en ligne et répond, mais la demande portant votre connexion n'a pas abouti (${r.echec}). Cause probable : la fonction s'interrompt en traitant votre demande — l'onglet « Logs » de la fonction dans Supabase en donne le détail.`
+      : `La fonction n'a pas pu être jointe depuis cet appareil (${r.echec}${'echec' in r2 ? '' : ` ; sans connexion : réponse ${r2.statut}`}). Vérifiez la connexion Internet de l'appareil, un bloqueur de contenu ou un VPN.` } }
+  }
+  const code = String(r.corps.erreur ?? '')
+  if (r.statut === 200 && typeof r.corps.version === 'string') {
+    const e = r.corps as unknown as EtatFonction
+    return { etat: e, ligne: { nom: NOM_FONCTION, etat: e.version === VERSION_ATTENDUE ? 'ok' : 'non', detail: `Version ${e.version}${e.version === VERSION_ATTENDUE ? '' : ` (attendue : ${VERSION_ATTENDUE})`}.` } }
+  }
+  const detail = code === 'action' ? 'Ancienne version installée : elle ne connaît pas le diagnostic.'
+    : r.statut === 401 ? `La fonction ne reconnaît pas votre connexion (401${code ? ` · ${code}` : ''}). Déconnectez-vous puis reconnectez-vous ; si cela persiste, vérifiez que « Verify JWT » est désactivé.`
+      : r.statut === 403 ? 'La fonction répond mais ce compte n’est pas reconnu comme administration (403).'
+        : `Réponse ${r.statut}${code ? ` · ${code}` : ''}${!code && r.texte ? ` : ${r.texte}` : ''}.`
+  return { ligne: { nom: NOM_FONCTION, etat: 'non', detail } }
+}
+
+/** Vérification indépendante du navigateur : la base appelle elle-même la fonction, comme pour les rappels et les notifications. */
+async function verifierDepuisLaBase(sb: ReturnType<typeof supabase>): Promise<Ligne> {
+  const nom = 'Automatisations (appel réel depuis la base)'
+  const { data: essaiId, error } = await sb.rpc('verifier_automatisations')
+  if (error) {
+    const absent = /verifier_automatisations|PGRST202|Could not find/i.test(`${error.code} ${error.message}`)
+    return { nom, etat: absent ? 'non' : 'inconnu', detail: absent ? 'Vérification disponible après le script SQL 12.' : `Vérification impossible : ${error.message}`, action: absent ? 'Exécuter le script SQL 12 dans Supabase › SQL Editor.' : undefined }
+  }
+  await new Promise((ok) => window.setTimeout(ok, 5000)) // la base envoie l'appel juste après sa demande
+  const { data } = await sb.rpc('reponses_automatisations', { essai: essaiId ?? null })
+  const rep = ((data ?? []) as { statut: number | null; delai: boolean; erreur: string; le: string; est_essai: boolean }[])
+  const essai = rep.find((x) => x.est_essai)
+  const derniere = essai ?? rep[0]
+  if (!derniere) return { nom, etat: 'inconnu', detail: 'Aucune réponse enregistrée pour le moment : touchez « Vérifier à nouveau » dans une minute.' }
+  const quand = new Date(derniere.le).toLocaleString('fr-FR', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })
+  if (derniere.statut === 200) return { nom, etat: 'ok', detail: `La base joint la fonction : réponse 200 (${quand}). Rappels et notifications automatiques opérationnels.` }
+  return { nom, etat: 'non', detail: `Dernière réponse de la fonction à la base : ${derniere.delai ? 'délai dépassé' : derniere.statut ?? 'aucune'}${derniere.erreur ? ` · ${derniere.erreur}` : ''} (${quand}).` }
+}
 
 async function diagnostiquer(): Promise<Ligne[]> {
   const l: Ligne[] = []
@@ -38,28 +101,14 @@ async function diagnostiquer(): Promise<Ligne[]> {
     }
     l.push({ nom: 'Appareils abonnés aux notifications', etat: x.appareils > 0 ? 'ok' : 'inconnu', detail: `${x.appareils} appareil${x.appareils > 1 ? 's' : ''}.` })
   }
-  const { data: f, error: ef } = await sb.functions.invoke('automatisations', { body: { action: 'etat' } })
-  if (ef || !f) {
-    // Détail précis de la réponse, pour savoir s'il s'agit d'une ancienne version, d'une erreur ou d'un problème d'accès.
-    let code = ''; let statut = 0; let texte = ''
-    const rep = (ef as { context?: unknown })?.context
-    if (rep instanceof Response) {
-      statut = rep.status
-      try { texte = (await rep.clone().text()).slice(0, 160); code = JSON.parse(texte)?.erreur ?? '' } catch { /* réponse non lisible */ }
-    } else texte = String((ef as Error)?.message ?? '').slice(0, 160)
-    const detail = code === 'action' ? 'Ancienne version installée : le nouveau code n’est pas encore déployé.'
-      : statut === 401 ? 'La fonction répond mais refuse la connexion (401). Vérifiez que « Verify JWT » est bien désactivé.'
-        : statut === 403 ? 'La fonction répond mais refuse l’accès (403) : ce compte n’est pas reconnu comme administration.'
-          : statut >= 500 ? `La fonction a rencontré une erreur (${statut}). Consultez l’onglet « Logs » de la fonction dans Supabase.`
-            : statut ? `Réponse inattendue (${statut}${code ? ` · ${code}` : ''}).`
-              : `Fonction injoignable${texte ? ` : ${texte}` : ''}.`
-    l.push({ nom: 'Fonction serveur « automatisations »', etat: 'non', detail, action: code === 'action' || statut === 404 ? 'Dans Supabase › Edge Functions › automatisations › Code : coller le fichier 7 puis cliquer sur « Deploy updates ».' : undefined })
-  } else {
-    const x = f as { version: string; brevo: boolean; vapid: boolean }
-    l.push({ nom: 'Fonction serveur « automatisations »', etat: x.version === VERSION_ATTENDUE ? 'ok' : 'non', detail: `Version ${x.version}${x.version === VERSION_ATTENDUE ? '' : ` (attendue : ${VERSION_ATTENDUE})`}.` })
+  const f = await sonderFonction(sb)
+  l.push(f.ligne)
+  if (f.etat) {
+    const x = f.etat
     l.push({ nom: 'E-mails (clé Brevo)', etat: x.brevo ? 'ok' : 'non', detail: x.brevo ? 'Clé enregistrée dans Supabase.' : 'Clé absente : les e-mails ne partent pas.' })
     l.push({ nom: 'Clés des notifications (VAPID)', etat: x.vapid ? 'ok' : 'inconnu', detail: x.vapid ? 'Générées.' : 'Elles seront créées au premier abonnement.' })
   }
+  l.push(await verifierDepuisLaBase(sb))
   // Essai d'écriture réel, sur une ligne technique sans aucune donnée personnelle, aussitôt supprimée.
   const essai = { collection: 'diagnostic', cle: 'essai-ecriture', eleve: null, enseignante: null, donnees: { le: new Date().toISOString() } }
   const { error: ee } = await sb.from('enregistrements').upsert(essai, { onConflict: 'collection,cle' })

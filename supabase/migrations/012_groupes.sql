@@ -4,7 +4,11 @@
 
    Correction : la règle refusait à l'administration le message d'ouverture du « Groupe pédagogique Maison Hafidat »
    (et chaque annonce d'arrivée ou de départ d'une enseignante). Ce refus se répétait en boucle et faisait
-   apparaître « L'enregistrement n'a pas abouti » sur toutes les modifications de l'administration. */
+   apparaître « L'enregistrement n'a pas abouti » sur toutes les modifications de l'administration.
+
+   Ajout : vérification des automatisations depuis la base (réservée à l'administration). La base appelle la fonction
+   exactement comme pour les rappels et notifications, avec un événement d'essai qui n'envoie rien, puis le Diagnostic
+   lit les dernières réponses reçues (code de réponse et heure uniquement). */
 
 create or replace function public.peut_ecrire_message(d jsonb) returns boolean
 language plpgsql stable security definer set search_path = '' as $$
@@ -36,3 +40,34 @@ begin
 end $$;
 revoke execute on function public.peut_ecrire_message(jsonb) from public, anon;
 grant execute on function public.peut_ecrire_message(jsonb) to authenticated;
+
+/* ---------- Vérification des automatisations depuis la base ---------- */
+
+create or replace function public.verifier_automatisations() returns bigint
+language plpgsql security definer set search_path = '' as $$
+declare jeton text;
+begin
+  if not public.est_admin() then raise exception 'reserve-admin'; end if;
+  select valeur into jeton from public.parametres_serveur where cle = 'jeton_automatisations';
+  -- Événement d'essai sur une ligne inexistante : la fonction répond sans rien envoyer.
+  return net.http_post(
+    url := 'https://cgvghreeddvtnpvdjwwq.supabase.co/functions/v1/automatisations',
+    headers := jsonb_build_object('Content-Type', 'application/json', 'x-jeton', jeton),
+    body := jsonb_build_object('action', 'evenement', 'collection', 'diagnostic', 'cle', 'essai'),
+    timeout_milliseconds := 10000
+  );
+end $$;
+revoke execute on function public.verifier_automatisations() from public, anon;
+grant execute on function public.verifier_automatisations() to authenticated;
+
+create or replace function public.reponses_automatisations(essai bigint default null)
+returns table (statut int, delai boolean, erreur text, le timestamptz, est_essai boolean)
+language plpgsql stable security definer set search_path = '' as $$
+begin
+  if not public.est_admin() then raise exception 'reserve-admin'; end if;
+  return query
+    select r.status_code, coalesce(r.timed_out, false), left(coalesce(r.error_msg, ''), 200), r.created, r.id = reponses_automatisations.essai
+    from net._http_response r order by r.created desc limit 10;
+end $$;
+revoke execute on function public.reponses_automatisations(bigint) from public, anon;
+grant execute on function public.reponses_automatisations(bigint) to authenticated;

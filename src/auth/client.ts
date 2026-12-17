@@ -11,6 +11,9 @@ const CLE_PUBLIQUE = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY as string | u
 /** Vrai quand l'application connaît son projet Supabase. Sinon, les écrans gardent leur comportement de démonstration. */
 export const authConfiguree = !!URL_PROJET && !!CLE_PUBLIQUE
 
+/** Adresse et clé publique du projet (publiques par nature), pour les appels directs du diagnostic. */
+export const PROJET = { url: URL_PROJET ?? '', cle: CLE_PUBLIQUE ?? '' }
+
 let client: SupabaseClient | null = null
 
 /** Client créé à la première utilisation, pour qu'il lise le lien reçu par e-mail au bon moment. */

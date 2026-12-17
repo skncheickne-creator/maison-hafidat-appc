@@ -50,3 +50,8 @@ Le script 11 corrige cette règle. Vérifié sur une base PostgreSQL 16 locale a
 - Script SQL 12 (`012_groupes.sql`) : l'administration peut écrire dans un groupe ; les membres y écrivent ensuite. Testé en local.
 - Application : confirmation calculée sur les seules données modifiées ; cause précise affichée ; messages envoyés un par un
   pour l'administration ; Diagnostic : essai d'écriture réel (ligne technique supprimée aussitôt) et refus en attente.
+- Diagnostic de la fonction « automatisations » réécrit : appel direct en deux temps (avec puis sans la session) avec délai
+  de 15 s et cause nommée ; nouvelle ligne « Automatisations (appel réel depuis la base) » via les fonctions SQL
+  `verifier_automatisations` / `reponses_automatisations` (script 12, réservées à l'administration).
+  Vérifié : CORS, OPTIONS, en-têtes (supabase-js 2.120 n'envoie que authorization, apikey, x-client-info, content-type),
+  URL du projet, version ; la fonction déployée répond depuis app.maisonhafidat.com.
