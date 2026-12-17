@@ -56,3 +56,10 @@ export function AnnoncesAccueil() {
     </section>
   )
 }
+
+/** Annonces en cours (non masquées), pour le carrousel de l'accueil élève. */
+export function useAnnoncesActives(): AnnonceRecue[] {
+  const l = useRecues()
+  const auj = jour()
+  return Object.values(l).filter((a) => a.debut <= auj && a.fin >= auj).sort((a, b) => b.debut.localeCompare(a.debut))
+}

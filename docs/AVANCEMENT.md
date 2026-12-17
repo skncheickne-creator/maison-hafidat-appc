@@ -100,3 +100,12 @@ Le script 11 corrige cette règle. Vérifié sur une base PostgreSQL 16 locale a
   annonces programmées envoyées par le moteur de la fonction (version « 2026-12-17 · annonces »), sans doublon,
   soumises à la règle « Communications de l'administration ».
 - Script SQL 15 : lecture de `annonce_recue` par la seule destinataire. Testé (Postgres local, navigateur).
+- Annonces dans le carrousel de l'accueil élève (première diapositive « Annonce de Maison Hafidat », titre + texte) ;
+  encart conservé sur l'accueil enseignante.
+
+## 17 décembre (14 h 30) · Couvertures des ressources harmonisées
+- Administration › Ressources › « Harmoniser les couvertures » : aperçu, modèle par catégorie ou modèle unique,
+  application à toutes les ressources (PNG 900 × 1200), sans notification ; image d'origine gardée
+  (`couvertureOriginale`, « Revenir à l'image d'origine » dans « Modifier »).
+- Ressource publiée sans image : couverture créée automatiquement aux couleurs de Maison Hafidat.
+- Polices des couvertures chargées depuis `public/polices` (Cormorant Garamond, Lato) : rendu correct même sans Google Fonts.

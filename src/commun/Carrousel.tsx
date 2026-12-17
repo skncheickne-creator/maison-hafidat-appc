@@ -16,7 +16,7 @@ export const photos: Record<string, Photo> = {
 
 export type Diapo =
   | { type: 'texte-sacre'; arabe: string; traduction: string; reference: string; etiquette?: string }
-  | { type: 'info'; titre: string; texte: string }
+  | { type: 'info'; titre: string; texte: string; detail?: string }
 
 // Carrousel « premium » partagé par les espaces élève et enseignante :
 // photo en plein cadre qui change en fondu, panneau bordeaux translucide à gauche (rappel, objectif, annonce).
@@ -62,7 +62,8 @@ export default function Carrousel({ diapos, images }: { diapos: Diapo[]; images:
             ) : (
               <>
                 <p className="verset-ref" style={{ color: '#E9CFC0', letterSpacing: '0.14em' }}>{diapo.titre}</p>
-                <p style={{ margin: 0, fontFamily: 'var(--titre)', fontSize: 21, fontWeight: 600, lineHeight: 1.2 }}>{diapo.texte}</p>
+                <p style={{ margin: 0, fontFamily: 'var(--titre)', fontSize: 21, fontWeight: 600, lineHeight: 1.2, overflowWrap: 'anywhere' }}>{diapo.texte}</p>
+                {diapo.detail && <p style={{ margin: 0, fontSize: 14, lineHeight: 1.45, color: '#FFF0DC', overflowWrap: 'anywhere', display: '-webkit-box', WebkitLineClamp: 6, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>{diapo.detail}</p>}
               </>
             )}
           </div>

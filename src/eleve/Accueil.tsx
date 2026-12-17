@@ -21,7 +21,7 @@ import EncartSondages from '../sondages/Encart'
 import { ProchainCours } from '../planning/Eleve'
 import { EncartDevoirs } from '../devoirs/Pages'
 import { EncartEvaluations } from '../evaluations/Eleve'
-import { AnnoncesAccueil } from '../annonces/recues'
+import { useAnnoncesActives } from '../annonces/recues'
 import { MesCoursDuJour } from '../planning/Cartes'
 import { useMoualima } from '../planning/Eleve'
 
@@ -39,6 +39,9 @@ const diapos: Diapo[] = [
 ]
 
 export default function Accueil() {
+  // Annonces de l'administration en tête du carrousel (« Annonce de Maison Hafidat »).
+  const annonces = useAnnoncesActives()
+  const diaposDuJour: Diapo[] = [...annonces.map((a) => ({ type: 'info' as const, titre: 'Annonce de Maison Hafidat', texte: a.titre, detail: a.texte })), ...diapos]
   const { ressources: bibliotheque } = useBibliotheque()
   const nouvellesRessources = triees(bibliotheque.filter((r) => visiblePour(r, eleveConnectee()))).slice(0, 4)
   useSuivis(); useProgramme()
@@ -65,11 +68,9 @@ export default function Accueil() {
         <ClocheNotifs notifs={notifs} categories={categoriesEleve} marquer={marquer} archiver={archiver} supprimer={supprimer} lienTout="/eleve/notifications" />
       </header>
 
-      <AnnoncesAccueil />
-
       <div className="bureau-colonnes">
       <div className="col-principale">
-      <Carrousel diapos={diapos} images={[photos.arcadesOlivier, photos.rideauArche, photos.coranPupitre, photos.olivierOmbre, photos.patioOlivier, photos.livresPlume, photos.ombresArcades, photos.olivierEtoffe]} />
+      <Carrousel key={annonces.map((a) => a.id).join()} diapos={diaposDuJour} images={[photos.arcadesOlivier, photos.rideauArche, photos.coranPupitre, photos.olivierOmbre, photos.patioOlivier, photos.livresPlume, photos.ombresArcades, photos.olivierEtoffe]} />
 
       <Link to="/eleve/suivi" style={{ display: 'block', marginTop: 22, padding: '18px 20px', background: 'var(--bordeaux)', borderRadius: 18, color: 'var(--beige)', textDecoration: 'none' }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline' }}>

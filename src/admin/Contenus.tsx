@@ -8,7 +8,7 @@ import { enregistrerFichier, proportionsImage, supprimerFichier, tailleLisible, 
 import { ELEVES, LIBELLES_TYPE, enregistrerRessource, supprimerRessource, triees, useBibliotheque, type Fichier, type Ressource, type TypeContenu } from '../ressources/store'
 import CadreAdmin from './Cadre'
 import { MODE_REEL } from '../auth/local'
-import GenerateurCouverture from './GenerateurCouverture'
+import GenerateurCouverture, { MODELES, chargerPolices, couvertureAuto, dessiner, modeleDeCategorie, type Modele } from './GenerateurCouverture'
 import { LibelleIA } from './AssistantIA'
 
 const petit = { height: 34, padding: '0 12px', borderRadius: 6, border: '1px solid var(--sable-fonce)', background: 'transparent', color: 'var(--encre)', fontSize: 12.5, fontWeight: 700, display: 'inline-flex', alignItems: 'center', textDecoration: 'none' } as const
@@ -19,6 +19,7 @@ export function ListeContenus() {
   const location = useLocation()
   const [message, setMessage] = useState<string | null>((location.state as { message?: string } | null)?.message ?? null)
   const [aSupprimer, setASupprimer] = useState<string | null>(null)
+  const [harmoniser, setHarmoniser] = useState(false)
   useEffect(() => { if (!message) return; const t = setTimeout(() => setMessage(null), 5000); return () => clearTimeout(t) }, [message])
   return (
     <CadreAdmin actif="Contenus">
@@ -27,8 +28,12 @@ export function ListeContenus() {
           <p className="discret" style={{ margin: 0, fontSize: 13 }}>Contenus</p>
           <h1 className="titre-page" style={{ fontSize: 38 }}>Bibliothèque des élèves</h1>
         </div>
-        <Link to="/admin/contenus/nouvelle" className="a-btn">Publier une ressource</Link>
+        <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+          {ressources.length > 0 && <button type="button" className="a-btn-contour" onClick={() => setHarmoniser(!harmoniser)}>Harmoniser les couvertures</button>}
+          <Link to="/admin/contenus/nouvelle" className="a-btn">Publier une ressource</Link>
+        </div>
       </div>
+      {harmoniser && <Harmonisation fermer={(m) => { setHarmoniser(false); if (m) setMessage(m) }} />}
       {message && <p role="status" style={{ margin: '18px 0 0', padding: '10px 14px', borderRadius: 10, background: '#E9EDDF', color: '#3F4A26', fontSize: 14 }}>{message}</p>}
       <ul style={{ listStyle: 'none', margin: '24px 0 0', padding: 0, borderTop: '1px solid var(--sable-fonce)' }}>
         {triees(ressources).map((r) => (
@@ -83,6 +88,7 @@ export function FormulaireContenu() {
   const [nouvelleCat, setNouvelleCat] = useState('')
   const [modeCat, setModeCat] = useState<'liste' | 'nouvelle'>(categories.length ? 'liste' : 'nouvelle')
   const [couverture, setCouverture] = useState<Fichier | null>(existante?.couverture ?? null)
+  const [originale, setOriginale] = useState<Fichier | undefined>(existante?.couvertureOriginale)
   const [type, setType] = useState<TypeContenu>(existante?.contenu.type ?? 'pdf')
   const [fichiers, setFichiers] = useState<Fichier[]>(existante?.contenu.fichiers ?? [])
   const [toutes, setToutes] = useState(existante ? existante.destinataires === 'toutes' : true)
@@ -109,20 +115,27 @@ export function FormulaireContenu() {
   const deplacer = (k: number, d: number) => { const l = [...fichiers]; const j = k + d; if (j < 0 || j >= l.length) return; [l[k], l[j]] = [l[j], l[k]]; setFichiers(l) }
   const annuler = () => { crees.current.forEach((r) => supprimerFichier(r)); naviguer('/admin/contenus') }
 
-  const publier = () => {
+  const publier = async () => {
     const cat = (modeCat === 'nouvelle' ? nouvelleCat : categorie).trim()
     const e: string[] = []
     if (!titre.trim()) e.push('Indiquez un titre.')
-    if (!couverture) e.push('Importez une image de couverture.')
     if (!cat) e.push('Choisissez ou créez une catégorie.')
     if (fichiers.length === 0) e.push(type === 'carrousel' ? 'Ajoutez au moins une image au carrousel.' : `Importez le fichier ${LIBELLES_TYPE[type].toLowerCase()}.`)
     if (!toutes && choisies.length === 0) e.push('Choisissez au moins une élève, ou publiez pour toutes.')
     setErreurs(e)
     if (e.length) return
+    // Sans couverture importée : couverture aux couleurs de Maison Hafidat, créée automatiquement.
+    let couv = couverture
+    if (!couv) {
+      setOccupe(true)
+      try { couv = await importer(await couvertureAuto(titre.trim(), cat), true) } catch { couv = null }
+      setOccupe(false)
+      if (!couv) { setErreurs(['La couverture n’a pas pu être créée. Réessayez ou importez une image.']); return }
+    }
     const maintenant = new Date().toISOString().slice(0, 19)
     const r: Ressource = {
       id: existante?.id ?? titre.trim().toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9]+/g, '-').slice(0, 40) + '-' + Date.now().toString(36),
-      titre: titre.trim(), description: description.trim(), categorie: cat, couverture: couverture!, contenu: { type, fichiers },
+      titre: titre.trim(), description: description.trim(), categorie: cat, couverture: couv, ...(originale && originale.ref !== couv.ref ? { couvertureOriginale: originale } : {}), contenu: { type, fichiers },
       destinataires: toutes ? 'toutes' : choisies, publieLe: existante?.publieLe ?? maintenant, ...(existante ? { majLe: maintenant } : {}),
     }
     enregistrerRessource(r, notifier, nouvelle)
@@ -159,6 +172,8 @@ export function FormulaireContenu() {
             <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
               <ChampFichier libelle={couverture ? 'Remplacer la couverture' : 'Importer une couverture'} accepte="image/*" onFichiers={async ([f]) => { const x = await importer(f, true); if (x) setCouverture(x) }} />
               <button type="button" className="a-btn-contour a-petit" onClick={() => setGenerateur(true)}>{couverture ? 'Créer une nouvelle couverture' : 'Créer une couverture'}</button>
+              {originale && couverture?.ref !== originale.ref && <button type="button" className="a-btn-discret a-petit" onClick={() => { setCouverture(originale); setOriginale(undefined) }}>Revenir à l’image d’origine</button>}
+              {!couverture && <span className="discret" style={{ fontSize: 12 }}>Sans image importée, une couverture aux couleurs de Maison Hafidat sera créée automatiquement.</span>}
               {couverture && <span className="discret" style={{ fontSize: 12 }}>{couverture.nom}{couverture.ratio ? ` · format ${couverture.ratio > 1.05 ? 'paysage' : couverture.ratio < 0.95 ? 'portrait' : 'carré'}` : ''}</span>}
             </div>
           </div>, 'Elle est affichée entière, dans ses proportions d’origine, sans être recadrée.')}
@@ -237,5 +252,67 @@ export function FormulaireContenu() {
         </div>
       </div>
     </CadreAdmin>
+  )
+}
+
+/* ---------- Harmonisation des couvertures ---------- */
+
+function Apercu({ titre, categorie, modele }: { titre: string; categorie: string; modele: Modele }) {
+  const toile = useRef<HTMLCanvasElement>(null)
+  useEffect(() => {
+    let fini = false
+    chargerPolices().finally(() => {
+      const ctx = toile.current?.getContext('2d'); if (!fini && ctx) dessiner(ctx, { modele, titre, sousTitre: categorie, aligne: modele === 'epure' ? 'gauche' : 'centre', taille: 96 })
+    })
+    return () => { fini = true }
+  }, [titre, categorie, modele])
+  return <canvas ref={toile} width={900} height={1200} aria-label={`Couverture de ${titre}`} style={{ width: '100%', aspectRatio: '3 / 4', borderRadius: 5, boxShadow: '0 3px 10px rgba(43,26,20,.14)' }} />
+}
+
+/** Remplace la couverture de toutes les ressources par une couverture aux couleurs de Maison Hafidat.
+ *  Aperçu avant validation ; l'image d'origine est gardée (retour possible ressource par ressource) ; aucune notification. */
+function Harmonisation({ fermer }: { fermer: (message?: string) => void }) {
+  const { ressources } = useBibliotheque()
+  const [choix, setChoix] = useState<'categorie' | Modele>('categorie')
+  const [encours, setEncours] = useState('')
+  const [erreur, setErreur] = useState('')
+  const liste = triees(ressources)
+  const modeleDe = (cat: string) => (choix === 'categorie' ? modeleDeCategorie(cat) : choix)
+  const appliquer = async () => {
+    setErreur('')
+    let n = 0
+    for (const r of liste) {
+      setEncours(`Couverture ${n + 1} sur ${liste.length}…`)
+      try {
+        const f = await couvertureAuto(r.titre, r.categorie, modeleDe(r.categorie))
+        const ref = await enregistrerFichier(f, 'institut')
+        // L'image d'origine est gardée ; une couverture harmonisée précédente, devenue inutile, est libérée par l'enregistrement.
+        enregistrerRessource({ ...r, couverture: { ref, nom: f.name, type: f.type, taille: f.size, ratio: 0.75 }, couvertureOriginale: r.couvertureOriginale ?? r.couverture }, false, false)
+        n++
+      } catch (e) { setErreur(`« ${r.titre} » : ${(e as Error).message || 'échec'}. Les autres couvertures sont conservées.`); break }
+    }
+    setEncours('')
+    if (n === liste.length) fermer(`${n} couverture${n > 1 ? 's' : ''} harmonisée${n > 1 ? 's' : ''}. Les images d’origine sont gardées : « Modifier » permet d’y revenir.`)
+  }
+  return (
+    <section aria-label="Harmoniser les couvertures" style={{ marginTop: 18, padding: 16, border: '1px solid var(--sable-fonce)', borderRadius: 12, background: 'var(--beige-clair, #FDF2EA)', display: 'grid', gap: 14 }}>
+      <div>
+        <h2 className="titre-section" style={{ fontSize: 21, margin: 0 }}>Harmoniser les couvertures</h2>
+        <p className="discret" style={{ margin: '4px 0 0', fontSize: 13.5 }}>Chaque ressource reçoit une couverture aux couleurs de Maison Hafidat, avec son titre et sa catégorie. Les images actuelles sont gardées, et aucune notification n’est envoyée.</p>
+      </div>
+      <div role="radiogroup" aria-label="Modèle" style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+        {([['categorie', 'Un modèle par catégorie'], ...MODELES] as [typeof choix, string][]).map(([k, l]) => (
+          <button key={k} type="button" role="radio" aria-checked={choix === k} className={'a-filtre' + (choix === k ? ' actif' : '')} onClick={() => setChoix(k)}>{l}</button>
+        ))}
+      </div>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(118px, 1fr))', gap: 12 }}>
+        {liste.map((r) => <Apercu key={r.id} titre={r.titre} categorie={r.categorie} modele={modeleDe(r.categorie)} />)}
+      </div>
+      {erreur && <p role="alert" style={{ margin: 0, fontSize: 13.5, color: '#8A2A22' }}>{erreur}</p>}
+      <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', alignItems: 'center' }}>
+        <button type="button" className="a-btn" disabled={!!encours} onClick={appliquer}>{encours || `Appliquer aux ${liste.length} ressources`}</button>
+        <button type="button" className="a-btn-discret" disabled={!!encours} onClick={() => fermer()}>Annuler</button>
+      </div>
+    </section>
   )
 }

@@ -17,6 +17,8 @@ export interface Ressource {
   description: string
   categorie: string
   couverture: Fichier
+  /** Image importée à l'origine, gardée quand la couverture a été harmonisée (retour possible). */
+  couvertureOriginale?: Fichier
   contenu: { type: TypeContenu; fichiers: Fichier[] }
   destinataires: 'toutes' | string[]
   publieLe: string
@@ -74,8 +76,8 @@ export function enregistrerRessource(r: Ressource, notifier: boolean, nouvelle: 
   const avant = b.ressources.find((x) => x.id === r.id)
   // fichiers importés qui ne servent plus : on libère la place sur l'appareil
   if (avant) {
-    const gardes = new Set([r.couverture.ref, ...r.contenu.fichiers.map((f) => f.ref)])
-    ;[avant.couverture, ...avant.contenu.fichiers].forEach((f) => { if (!gardes.has(f.ref)) supprimerFichier(f.ref) })
+    const gardes = new Set([r.couverture.ref, ...(r.couvertureOriginale ? [r.couvertureOriginale.ref] : []), ...r.contenu.fichiers.map((f) => f.ref)])
+    ;[avant.couverture, ...(avant.couvertureOriginale ? [avant.couvertureOriginale] : []), ...avant.contenu.fichiers].forEach((f) => { if (!gardes.has(f.ref)) supprimerFichier(f.ref) })
   }
   const categories = b.categories.includes(r.categorie) ? b.categories : [...b.categories, r.categorie]
   ecrire({ categories, ressources: avant ? b.ressources.map((x) => (x.id === r.id ? r : x)) : [r, ...b.ressources] })
@@ -92,7 +94,7 @@ export function enregistrerRessource(r: Ressource, notifier: boolean, nouvelle: 
 export function supprimerRessource(id: string) {
   const b = lire()
   const r = b.ressources.find((x) => x.id === id)
-  if (r) [r.couverture, ...r.contenu.fichiers].forEach((f) => supprimerFichier(f.ref))
+  if (r) [r.couverture, ...(r.couvertureOriginale ? [r.couvertureOriginale] : []), ...r.contenu.fichiers].forEach((f) => supprimerFichier(f.ref))
   ecrire({ ...b, ressources: b.ressources.filter((x) => x.id !== id) })
 }
 

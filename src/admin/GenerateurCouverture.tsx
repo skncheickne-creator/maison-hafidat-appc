@@ -3,8 +3,8 @@
 
 import { useEffect, useRef, useState } from 'react'
 
-type Modele = 'classique' | 'bordeaux' | 'arche' | 'epure'
-const MODELES: [Modele, string][] = [['classique', 'Classique'], ['bordeaux', 'Bordeaux'], ['arche', 'Arche'], ['epure', 'Épuré']]
+export type Modele = 'classique' | 'bordeaux' | 'arche' | 'epure'
+export const MODELES: [Modele, string][] = [['classique', 'Classique'], ['bordeaux', 'Bordeaux'], ['arche', 'Arche'], ['epure', 'Épuré']]
 const C = { creme: '#FDF2EA', beige: '#FFF0DC', sable: '#E8D3B6', bordeaux: '#6E2633', bordeauxFonce: '#4E1A24', encre: '#2B1A14', or: '#B48A5A' }
 const L = 900, H = 1200
 
@@ -27,6 +27,26 @@ function etoile(ctx: CanvasRenderingContext2D, x: number, y: number, r: number, 
 }
 function arche(ctx: CanvasRenderingContext2D, x: number, y: number, l: number, h: number) {
   ctx.beginPath(); ctx.moveTo(x, y + h); ctx.lineTo(x, y + l / 2); ctx.arc(x + l / 2, y + l / 2, l / 2, Math.PI, 0); ctx.lineTo(x + l, y + h); ctx.closePath()
+}
+
+
+/** Polices de Maison Hafidat chargées depuis l'application (mêmes fichiers que les PDF) : la couverture est dessinée
+ *  avec Cormorant Garamond et Lato même si Google Fonts n'est pas joignable. */
+let polices: Promise<void> | null = null
+export function chargerPolices(): Promise<void> {
+  polices ??= (async () => {
+    if (typeof FontFace === 'undefined' || !document.fonts) return
+    const faces: [string, string, FontFaceDescriptors][] = [
+      ['Cormorant Garamond', '/polices/CormorantGaramond-SemiBold.ttf', { weight: '600' }],
+      ['Cormorant Garamond', '/polices/CormorantGaramond-SemiBold.ttf', { weight: '500', style: 'italic' }],
+      ['Lato', '/polices/Lato-Bold.ttf', { weight: '700' }],
+    ]
+    await Promise.all(faces.map(async ([nom, url, d]) => {
+      try { const f = new FontFace(nom, `url(${url})`, d); await f.load(); document.fonts.add(f) } catch { /* police du site utilisée */ }
+    }))
+    await Promise.all(['600 96px "Cormorant Garamond"', 'italic 500 30px "Cormorant Garamond"', '700 26px Lato'].map((f) => document.fonts.load(f).catch(() => null)))
+  })()
+  return polices
 }
 
 export function dessiner(ctx: CanvasRenderingContext2D, o: { modele: Modele; titre: string; sousTitre: string; aligne: 'centre' | 'gauche'; taille: number }) {
@@ -84,8 +104,7 @@ export default function GenerateurCouverture({ titre, categorie, utiliser, ferme
   const toile = useRef<HTMLCanvasElement>(null)
   useEffect(() => {
     let fini = false
-    Promise.all(['600 96px "Cormorant Garamond"', 'italic 500 30px "Cormorant Garamond"', '700 26px Lato'].map((f) => document.fonts?.load(f).catch(() => null)))
-      .finally(() => { if (!fini) setPret(true) })
+    chargerPolices().finally(() => { if (!fini) setPret(true) })
     return () => { fini = true }
   }, [])
   useEffect(() => {
@@ -124,4 +143,23 @@ export default function GenerateurCouverture({ titre, categorie, utiliser, ferme
       </div>
     </div>
   )
+}
+
+/** Modèle attribué à une catégorie : toujours le même pour une même catégorie (bibliothèque harmonieuse et variée). */
+export function modeleDeCategorie(categorie: string): Modele {
+  const ordre: Modele[] = ['bordeaux', 'arche', 'classique', 'epure']
+  let h = 0
+  for (const c of categorie.normalize('NFD').toLowerCase()) h = (h * 31 + c.charCodeAt(0)) >>> 0
+  return ordre[h % ordre.length]
+}
+
+/** Couverture créée sans écran (harmonisation, ou ressource publiée sans couverture) : PNG 900 × 1200. */
+export async function couvertureAuto(titre: string, categorie: string, modele: Modele = modeleDeCategorie(categorie)): Promise<File> {
+  await chargerPolices()
+  const c = document.createElement('canvas'); c.width = L; c.height = H
+  const ctx = c.getContext('2d')!
+  dessiner(ctx, { modele, titre, sousTitre: categorie, aligne: modele === 'epure' ? 'gauche' : 'centre', taille: 96 })
+  const b = await new Promise<Blob | null>((ok) => c.toBlob(ok, 'image/png'))
+  if (!b) throw new Error('La couverture n’a pas pu être créée.')
+  return new File([b], `couverture-${(titre || 'ressource').normalize('NFD').replace(/[^\w]+/g, '-').toLowerCase().slice(0, 40)}.png`, { type: 'image/png' })
 }
