@@ -5,6 +5,7 @@ import { useEffect, useState, type ReactNode } from 'react'
 import { MODE_REEL } from '../auth/local'
 import { supabase } from '../auth/client'
 import { etatPush } from '../notifs/push'
+import { lireErreursSynchro } from '../donnees/synchro'
 import CadreAdmin, { EnTeteAdmin, Note, Section } from './ui'
 
 type Etat = 'ok' | 'non' | 'inconnu'
@@ -59,6 +60,13 @@ async function diagnostiquer(): Promise<Ligne[]> {
     l.push({ nom: 'E-mails (clé Brevo)', etat: x.brevo ? 'ok' : 'non', detail: x.brevo ? 'Clé enregistrée dans Supabase.' : 'Clé absente : les e-mails ne partent pas.' })
     l.push({ nom: 'Clés des notifications (VAPID)', etat: x.vapid ? 'ok' : 'inconnu', detail: x.vapid ? 'Générées.' : 'Elles seront créées au premier abonnement.' })
   }
+  // Essai d'écriture réel, sur une ligne technique sans aucune donnée personnelle, aussitôt supprimée.
+  const essai = { collection: 'diagnostic', cle: 'essai-ecriture', eleve: null, enseignante: null, donnees: { le: new Date().toISOString() } }
+  const { error: ee } = await sb.from('enregistrements').upsert(essai, { onConflict: 'collection,cle' })
+  const { error: es } = ee ? { error: null } : await sb.from('enregistrements').delete().eq('collection', 'diagnostic').eq('cle', 'essai-ecriture')
+  l.push({ nom: 'Enregistrement des modifications', etat: ee || es ? 'non' : 'ok', detail: ee ? `Le serveur refuse l’écriture : ${ee.message}` : es ? `Écriture acceptée, suppression refusée : ${es.message}` : 'Essai d’écriture et de suppression réussi.' })
+  const refus = lireErreursSynchro()
+  l.push({ nom: 'Envois en attente sur cet appareil', etat: refus.length ? 'non' : 'ok', detail: refus.length ? refus.map((r) => `${r.collection} : ${r.message}`).join(' · ') : 'Aucun refus du serveur.', action: refus.some((r) => r.collection === 'message') ? 'Exécuter le script SQL 12 dans Supabase › SQL Editor (messages du groupe pédagogique).' : undefined })
   const n = await etatPush().catch(() => 'inconnu')
   l.push({ nom: 'Notifications sur cet appareil', etat: n === 'actif' ? 'ok' : n === 'refuse' ? 'non' : 'inconnu', detail: n === 'actif' ? 'Activées.' : n === 'refuse' ? 'Refusées dans le navigateur.' : 'Non activées sur cet appareil.' })
   return l

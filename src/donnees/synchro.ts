@@ -483,10 +483,15 @@ const etatEnvoi = { erreur: false }
 const abonnesEnvoi = new Set<() => void>()
 export const ecouterEtatEnvoi = (f: () => void) => { abonnesEnvoi.add(f); return () => { abonnesEnvoi.delete(f) } }
 export const lireEtatEnvoi = () => etatEnvoi.erreur
+/** Dernier refus du serveur, par collection (vidé dès qu'un envoi de cette collection réussit). */
+const erreursCollections = new Map<string, string>()
+export const lireErreursSynchro = () => [...erreursCollections.entries()].map(([collection, message]) => ({ collection, message }))
+const noterErreur = (collection: string, message: string) => { erreursCollections.set(collection, message); console.warn('Synchronisation', collection, message) }
 const signalerErreur = (e: boolean) => { if (etatEnvoi.erreur !== e) { etatEnvoi.erreur = e; abonnesEnvoi.forEach((f) => f()) } }
 
 const empreinte = (p: Portee) => JSON.stringify(p)
 const instantane = (l: Liaison) => Object.fromEntries(Object.entries(l.extraire()).map(([k, v]) => [k, empreinte(v)]))
+const ECRITURE_INDIVIDUELLE = new Set(['message', 'programme_prive', 'sondage_reponse'])
 const actives = () => { const r = lireSession().compte?.role; return r ? LIAISONS.filter((l) => l.roles.includes(r)) : [] }
 
 /* ---------- Lecture ---------- */
@@ -536,28 +541,30 @@ async function envoyer(): Promise<boolean> {
     const nouveau: Record<string, string> = { ...avant }
     const changees = Object.entries(maintenant).filter(([k, v]) => avant[k] !== empreinte(v))
     const supprimees = Object.keys(avant).filter((k) => !(k in maintenant))
-    if (admin && changees.length) {
+    // Messages, programmes privés et réponses aux sondages : l'administration n'y a pas de droit général d'écriture.
+    // Ils sont envoyés un par un, pour qu'un refus sur l'un ne bloque pas les autres.
+    if (admin && changees.length && !ECRITURE_INDIVIDUELLE.has(l.collection)) {
       const { error } = await supabase().from('enregistrements')
         .upsert(changees.map(([cle, v]) => ({ collection: l.collection, cle, ...v })), { onConflict: 'collection,cle' })
-      if (error) { echec = true; console.warn('Synchronisation', l.collection, error.message) } else changees.forEach(([k, v]) => { nouveau[k] = empreinte(v) })
+      if (error) { echec = true; noterErreur(l.collection, error.message) } else { erreursCollections.delete(l.collection); changees.forEach(([k, v]) => { nouveau[k] = empreinte(v) }) }
     } else {
       for (const [cle, v] of changees) {
         if (!l.ecrit(compte.role, cle, compte.dossier ?? '', v.eleve)) { nouveau[cle] = empreinte(v); continue } // modification locale non autorisée : ignorée
         const { error } = l.cree
           ? await supabase().from('enregistrements').upsert({ collection: l.collection, cle, eleve: v.eleve, enseignante: null, donnees: v.donnees }, { onConflict: 'collection,cle' })
           : await supabase().from('enregistrements').update({ donnees: v.donnees }).eq('collection', l.collection).eq('cle', cle)
-        if (error) { echec = true; console.warn('Synchronisation', l.collection, error.message) } else nouveau[cle] = empreinte(v)
+        if (error) { echec = true; noterErreur(l.collection, error.message) } else { erreursCollections.delete(l.collection); nouveau[cle] = empreinte(v) }
       }
       const aSupprimer = l.cree ? supprimees.filter((k) => l.ecrit(compte.role, k, compte.dossier ?? '', null)) : []
       supprimees.filter((k) => !aSupprimer.includes(k)).forEach((k) => { delete nouveau[k] })
       if (aSupprimer.length) {
         const { error } = await supabase().from('enregistrements').delete().eq('collection', l.collection).in('cle', aSupprimer)
-        if (error) { echec = true; console.warn('Synchronisation', l.collection, error.message) } else aSupprimer.forEach((k) => { delete nouveau[k] })
+        if (error) { echec = true; noterErreur(l.collection, error.message) } else aSupprimer.forEach((k) => { delete nouveau[k] })
       }
     }
     if (admin && supprimees.length) {
       const { error } = await supabase().from('enregistrements').delete().eq('collection', l.collection).in('cle', supprimees)
-      if (error) { echec = true; console.warn('Synchronisation', l.collection, error.message) } else supprimees.forEach((k) => { delete nouveau[k] })
+      if (error) { echec = true; noterErreur(l.collection, error.message) } else supprimees.forEach((k) => { delete nouveau[k] })
     }
     instantanes.set(l.collection, nouveau)
   }
@@ -586,14 +593,26 @@ async function rafraichir() {
 
 /** Envoie tout de suite les modifications en attente et indique si le serveur les a réellement enregistrées.
  *  Démonstration : rien n'est envoyé, l'enregistrement local suffit. */
-export async function enregistrerMaintenant(): Promise<boolean> {
-  if (!MODE_REEL) return true
-  if (!demarree || !lireSession().compte) return false
+export type ResultatEnvoi = { ok: boolean; detail?: string }
+
+/** Envoie tout de suite. Avec `collections`, le résultat ne dépend que de ces collections :
+ *  un refus sur une autre donnée, sans rapport, ne fait pas échouer la modification en cours. */
+export async function envoyerMaintenant(collections?: string[]): Promise<ResultatEnvoi> {
+  if (!MODE_REEL) return { ok: true }
+  if (!lireSession().compte) return { ok: false, detail: 'session' }
+  if (!demarree) return { ok: false, detail: 'non-demarree' }
   window.clearTimeout(minuteur); enAttente = false
   const tache = (enCours ?? Promise.resolve()).then(() => envoyer())
   enCours = tache.then(() => undefined).catch(() => undefined)
-  try { return await tache } catch { signalerErreur(true); planifier(10_000); return false }
+  try {
+    const tout = await tache
+    if (!collections) return tout ? { ok: true } : { ok: false, detail: lireErreursSynchro()[0]?.message }
+    const refus = collections.map((c) => erreursCollections.get(c)).find(Boolean)
+    return refus ? { ok: false, detail: refus } : { ok: true }
+  } catch (e) { signalerErreur(true); planifier(10_000); return { ok: false, detail: String((e as Error)?.message ?? e) } }
 }
+
+export async function enregistrerMaintenant(): Promise<boolean> { return (await envoyerMaintenant()).ok }
 
 /** Appelée à l'ouverture d'un espace par une personne connectée. Lève une erreur si le chargement échoue (nouvel essai possible). */
 export async function demarrerSynchro() {

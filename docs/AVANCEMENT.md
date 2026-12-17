@@ -42,3 +42,11 @@ Le script 11 corrige cette règle. Vérifié sur une base PostgreSQL 16 locale a
 - [x] 12. Fuseaux : second horaire discret, onglet « Horaires à vérifier », confirmation définitive, heure de référence de l'enseignante par défaut
 - [x] 13. Contrôle visuel 375/390/430 px avec noms longs, 135 pages et fenêtres : aucun chevauchement ni débordement restant
 - [x] Planning élève : rubrique dans la barre de navigation, carte « Mon prochain cours » après « Mon suivi du jour », toujours visible
+
+## 17 décembre (nuit) · « L'enregistrement n'a pas abouti »
+- Cause : la règle d'écriture des messages refusait à l'administration le message d'ouverture du groupe pédagogique
+  (et les annonces d'arrivée/départ). Le refus se répétait toutes les 10 s et faisait échouer la confirmation de
+  toute modification de l'administration (accompagnement, créneaux).
+- Script SQL 12 (`012_groupes.sql`) : l'administration peut écrire dans un groupe ; les membres y écrivent ensuite. Testé en local.
+- Application : confirmation calculée sur les seules données modifiées ; cause précise affichée ; messages envoyés un par un
+  pour l'administration ; Diagnostic : essai d'écriture réel (ligne technique supprimée aussitôt) et refus en attente.

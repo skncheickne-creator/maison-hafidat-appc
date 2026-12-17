@@ -86,7 +86,7 @@ function EditeurAbonnement({ id, fermer }: { id: string; fermer: () => void }) {
   const { eleves, abonnements } = useProfils()
   const [a, setA] = useState<Abonnement>(abonnements[id])
   const [debut, setDebut] = useState(d.eleves[id]?.debutAbonnement ?? aujourdhui())
-  const { etat, enregistrer: confirmer } = useEnregistrement()
+  const { etat, detail, enregistrer: confirmer } = useEnregistrement(['abonnement', 'dossier_eleve'])
   const nom = `${eleves[id].prenom} ${eleves[id].nom}`
   const enregistre = abonnements[id]
   const modifie = JSON.stringify(a) !== JSON.stringify(enregistre) || debut !== (d.eleves[id]?.debutAbonnement ?? debut)
@@ -113,7 +113,7 @@ function EditeurAbonnement({ id, fermer }: { id: string; fermer: () => void }) {
       </div>
       {inconnue && <p role="alert" style={{ margin: '10px 0 0', fontSize: 13, color: '#8A2A22' }}>La formule « {a.formule} » n’existe plus dans la liste des formules. Elle est conservée telle quelle : choisissez la bonne formule puis enregistrez.</p>}
       {modifie && etat !== 'encours' && <p style={{ margin: '10px 0 0', fontSize: 13, color: '#8A5A1C' }}>Modifications non enregistrées.</p>}
-      {etat === 'erreur' && <p role="alert" style={{ margin: '10px 0 0', fontSize: 13, color: '#8A2A22' }}>{LIBELLES_ENREGISTREMENT.erreur}</p>}
+      {etat === 'erreur' && <p role="alert" style={{ margin: '10px 0 0', fontSize: 13, color: '#8A2A22', overflowWrap: 'anywhere' }}>{LIBELLES_ENREGISTREMENT.erreur}{detail && <><br />{detail}</>}</p>}
       <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginTop: 14 }}>
         <button type="button" className="a-btn a-petit" disabled={etat === 'encours'} onClick={() => void enregistrer()}>{etat === 'encours' ? 'Enregistrement…' : etat === 'ok' ? 'Enregistré' : 'Enregistrer'}</button>
         {abonnements[id].statut !== 'À jour' && <button type="button" className="a-btn a-petit" style={{ background: 'var(--olive)' }} disabled={modifie} title={modifie ? 'Enregistrez d’abord vos modifications' : undefined} onClick={() => { if (window.confirm(`Marquer l’échéance du ${dateFr(abonnements[id].renouvellement)} comme payée ? Les relances s’arrêtent et ${eleves[id].prenom} reçoit une confirmation.`)) { marquerPaye(id); setA(lireProfils().abonnements[id]); void confirmer(() => undefined) } }}>Payé</button>}

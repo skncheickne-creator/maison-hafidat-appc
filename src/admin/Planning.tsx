@@ -19,7 +19,7 @@ export default function PlanningAdmin() {
   const [onglet, setOnglet] = useState<Onglet>('calendrier')
   const [ens, setEns] = useState('toutes')
   const [edition, setEdition] = useState<Partial<Creneau> | null>(null)
-  const { etat, enregistrer: confirmer } = useEnregistrement()
+  const { etat, detail, enregistrer: confirmer } = useEnregistrement(['creneau'])
 
   const nomEleve = useCallback((id: string) => (eleves[id] ? `${eleves[id].prenom} ${eleves[id].nom}` : id), [eleves])
   const ensDe = useCallback((id: string) => a.eleves[id]?.enseignante ?? eleves[id]?.enseignanteId ?? '', [a.eleves, eleves])
@@ -89,7 +89,7 @@ export default function PlanningAdmin() {
                   <button type="submit" className="a-btn">Enregistrer</button>
                   <button type="button" className="a-btn-discret" onClick={() => setEdition(null)}>Annuler</button>
                   {etat === 'encours' && <span className="discret" role="status" style={{ fontSize: 13 }}>{LIBELLES_ENREGISTREMENT.encours}</span>}
-                  {etat === 'erreur' && <span role="alert" style={{ fontSize: 13, color: '#8A2A22' }}>{LIBELLES_ENREGISTREMENT.erreur}</span>}
+                  {etat === 'erreur' && <span role="alert" style={{ fontSize: 13, color: '#8A2A22', overflowWrap: 'anywhere' }}>{LIBELLES_ENREGISTREMENT.erreur}{detail && <><br />{detail}</>}</span>}
                 </div>
               </form>
             </Section>
