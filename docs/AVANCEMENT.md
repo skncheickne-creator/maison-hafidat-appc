@@ -55,3 +55,21 @@ Le script 11 corrige cette règle. Vérifié sur une base PostgreSQL 16 locale a
   `verifier_automatisations` / `reponses_automatisations` (script 12, réservées à l'administration).
   Vérifié : CORS, OPTIONS, en-têtes (supabase-js 2.120 n'envoie que authorization, apikey, x-client-info, content-type),
   URL du projet, version ; la fonction déployée répond depuis app.maisonhafidat.com.
+
+## 17 décembre · Gestion avancée des notifications
+- Administration › Notifications automatiques (`/admin/automatisations`) : 22 notifications de l'application (rappels
+  de révision, apprentissage, jadid, suivi, devoirs, cours, paiements, événements, enseignantes) + ajouts récurrents ;
+  textes, heure, jours, fréquence, condition, page, activation ; règle obligatoire / facultative / non concernée par
+  formule, groupe d'élèves, élève ou enseignante ; aperçu (et envoi d'aperçu sur son téléphone).
+- Bibliothèque de formulations (9 catégories, 10 à 15 chacune ; révision = formulations de la fondatrice), rotation
+  sans répétition rapprochée par personne (`notif_rotation`).
+- Groupes d'élèves (`groupe_eleves`), insistance d'autorisation (invitation / insistante / obligatoire) par formule,
+  groupe, élève ; écran bloquant uniquement si l'appareil le permet ; instructions de réactivation par appareil.
+- Espace élève : Notifications essentielles (cadenas), facultatives (préférences dans `preferences_notif`), Mes rappels
+  personnels (`/eleve/rappels`, table `rappels_perso` strictement privée) ; rappels du jour aussi dans le centre interne.
+- Serveur (fichier 8, version « 2026-12-17 · notifications ») : moteur toutes les 5 minutes, heure locale de chaque
+  destinataire, conditions d'activité réelle (révision faite, suivi renseigné, repos / programme adapté, devoir rendu),
+  anti-doublon ; tous les événements soumis aux règles et préférences. Anciennes tâches planifiées redirigées vers le moteur.
+- Script SQL 13 : tables `preferences_notif`, `rappels_perso`, lecture de `notif_destinataire`, tâche `mh-notifs-auto`.
+- Défauts partagés app/serveur : `src/notifs/systeme.ts` + `variantesDefaut.ts`, recopiés par `node scripts/defauts-fonction.mjs`.
+- Vérifié : RLS (Postgres local), moteur (Deno + faux serveur), parcours navigateur (24 contrôles), visuel 174 pages, crawl 416.

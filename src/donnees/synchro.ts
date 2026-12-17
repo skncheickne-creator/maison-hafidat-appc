@@ -33,6 +33,7 @@ import { ecouterPlanning, injecterPlanning, lirePlanning, type Creneau, type Sea
 import { cleReponse, ecouterSondages, injecterSondages, lireSondages, type Reponse, type Sondage } from '../sondages/store'
 import { ecouterAlternatifs, injecterAlternatifs, lireAlternatifs, type ProgrammeAlternatif } from '../programme/alternatifs'
 import { ecouterNotifsServeur, injecterNotifsServeur, lireNotifsServeur, type NotifServeur } from '../notifs/store'
+import { calculerDestinataire, ecouterNotifsAuto, injecterNotifsAuto, lireNotifsAuto, type GroupeEleves, type NotifAuto, type NotifDestinataire, type ReglagesNotif, type Variante } from '../notifs/auto'
 
 interface Ligne { collection: string; cle: string; eleve: string | null; enseignante: string | null; donnees: unknown }
 type Portee = Pick<Ligne, 'eleve' | 'enseignante' | 'donnees'>
@@ -246,6 +247,53 @@ LIAISONS.push({
   injecter: (l) => injecterAlternatifs(Object.fromEntries(l.map((x) => [x.cle, x.donnees as ProgrammeAlternatif[]]))),
   ecouter: ecouterAlternatifs,
 })
+
+/* ---------- Notifications automatiques (réglages de l'administration) ---------- */
+
+const ecouterTout = (...l: ((f: () => void) => () => void)[]) => (f: () => void) => { const fins = l.map((e) => e(f)); return () => fins.forEach((x) => x()) }
+LIAISONS.push(
+  {
+    collection: 'notif_auto', roles: ['admin'], ecrit: () => false,
+    extraire: () => Object.fromEntries(Object.values(lireNotifsAuto().notifs).map((n) => [n.id, { eleve: null, enseignante: null, donnees: n }])),
+    injecter: (l) => injecterNotifsAuto({ notifs: Object.fromEntries(l.map((x) => [x.cle, x.donnees as NotifAuto])) }),
+    ecouter: ecouterNotifsAuto,
+  },
+  {
+    collection: 'notif_variantes', roles: ['admin'], ecrit: () => false,
+    extraire: () => Object.fromEntries(Object.entries(lireNotifsAuto().variantes).map(([cat, v]) => [cat, { eleve: null, enseignante: null, donnees: { categorie: cat, variantes: v } }])),
+    injecter: (l) => injecterNotifsAuto({ variantes: Object.fromEntries(l.map((x) => [x.cle, (x.donnees as { variantes: Variante[] }).variantes])) }),
+    ecouter: ecouterNotifsAuto,
+  },
+  {
+    collection: 'groupe_eleves', roles: ['admin'], ecrit: () => false,
+    extraire: () => Object.fromEntries(Object.values(lireNotifsAuto().groupes).map((g) => [g.id, { eleve: null, enseignante: null, donnees: g }])),
+    injecter: (l) => injecterNotifsAuto({ groupes: Object.fromEntries(l.map((x) => [x.cle, x.donnees as GroupeEleves])) }),
+    ecouter: ecouterNotifsAuto,
+  },
+  {
+    collection: 'notif_reglages', roles: ['admin'], ecrit: () => false,
+    extraire: () => ({ autorisation: { eleve: null, enseignante: null, donnees: lireNotifsAuto().reglages } }),
+    injecter: (l) => { const r = l.find((x) => x.cle === 'autorisation'); if (r) injecterNotifsAuto({ reglages: r.donnees as ReglagesNotif }) },
+    ecouter: ecouterNotifsAuto,
+  },
+  {
+    // Niveaux effectifs de chaque destinataire, calculés par l'administration à chaque changement de règle,
+    // de formule ou de groupe. Chacune ne lit que la sienne ; le serveur s'en sert pour décider des envois.
+    collection: 'notif_destinataire', roles: ['admin', 'eleve', 'enseignante'], ecrit: () => false, publierAbsentes: true,
+    extraire: () => {
+      if (lireSession().compte?.role !== 'admin') return {}
+      const d = lireNotifsAuto(), p = lireProfils()
+      const eleves = Object.keys(p.eleves).map((id) => [`eleve:${id}`, { eleve: id, enseignante: null, donnees: calculerDestinataire({ type: 'eleve', id }, p.abonnements[id]?.formule, d) }] as const)
+      const ens = Object.keys(lireEquipe().enseignantes).map((id) => [`enseignante:${id}`, { eleve: null, enseignante: id, donnees: calculerDestinataire({ type: 'enseignante', id }, undefined, d) }] as const)
+      return Object.fromEntries([...eleves, ...ens])
+    },
+    injecter: (l) => {
+      if (lireSession().compte?.role === 'admin') return
+      injecterNotifsAuto({ destinataires: Object.fromEntries(l.map((x) => [x.cle, x.donnees as NotifDestinataire])) })
+    },
+    ecouter: ecouterTout(ecouterNotifsAuto, ecouterProfils, ecouterEquipe),
+  },
+)
 
 /* ---------- Notifications personnalisées ---------- */
 

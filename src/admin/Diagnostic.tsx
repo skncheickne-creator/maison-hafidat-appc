@@ -14,7 +14,7 @@ const TACHES: Record<string, string> = {
   'mh-rappel-soir': 'Rappel du suivi (soir)', 'mh-alertes': 'Alertes aux enseignantes (matin)', 'mh-rappel-cours': 'Rappel avant les cours',
   'mh-campagnes': 'Notifications programmées', 'mh-paiements': 'Rappels de paiement',
 }
-const VERSION_ATTENDUE = '2026-12-16 · finalisation'
+const VERSION_ATTENDUE = '2026-12-17 · notifications'
 
 type EtatFonction = { version: string; brevo: boolean; vapid: boolean }
 const NOM_FONCTION = 'Fonction serveur « automatisations » (depuis cet appareil)'
@@ -109,6 +109,10 @@ async function diagnostiquer(): Promise<Ligne[]> {
     l.push({ nom: 'Clés des notifications (VAPID)', etat: x.vapid ? 'ok' : 'inconnu', detail: x.vapid ? 'Générées.' : 'Elles seront créées au premier abonnement.' })
   }
   l.push(await verifierDepuisLaBase(sb))
+  // Script 13 : tables des préférences et des rappels personnels (l'administration n'en lit aucun contenu).
+  const { error: e13 } = await sb.from('rappels_perso').select('id', { count: 'exact', head: true })
+  const { error: e13b } = await sb.from('preferences_notif').select('compte', { count: 'exact', head: true })
+  l.push({ nom: 'Script SQL 13 (notifications et rappels personnels)', etat: e13 || e13b ? 'non' : 'ok', detail: e13 || e13b ? 'Pas encore installé.' : 'Installé : préférences, rappels personnels, vérification toutes les 5 minutes.', action: e13 || e13b ? 'Après avoir déployé la fonction 8, exécuter le script SQL 13 dans Supabase › SQL Editor.' : undefined })
   // Essai d'écriture réel, sur une ligne technique sans aucune donnée personnelle, aussitôt supprimée.
   const essai = { collection: 'diagnostic', cle: 'essai-ecriture', eleve: null, enseignante: null, donnees: { le: new Date().toISOString() } }
   const { error: ee } = await sb.from('enregistrements').upsert(essai, { onConflict: 'collection,cle' })

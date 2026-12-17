@@ -24,7 +24,7 @@ import { eleve } from './donnees/demo'
 import { MODE_REEL } from './auth/local'
 import { lireSession } from './auth/session'
 import { lireProfils } from './profil/store'
-import { ModifierProfil, PageBinome, PageCalendrier, PageDocuments, PageMotDePasse, PageNotifications, Profil } from './profil/Profil'
+import { ModifierProfil, PageBinome, PageCalendrier, PageDocuments, PageMesRappels, PageMotDePasse, PageNotifications, Profil } from './profil/Profil'
 import Abonnements from './admin/Abonnements'
 import AccueilAdmin from './admin/Accueil'
 import MenuAdmin from './admin/Menu'
@@ -35,7 +35,8 @@ import DocumentsEquipe from './admin/Documents'
 import { ContactsAdmin, MessagesAdmin, NouveauMessage } from './admin/Communication'
 import EmailsAdmin, { EditeurEmail } from './admin/Emails'
 import { AnnoncesAdmin, AvertissementsAdmin, NouvelAvertissement, NouvelleAnnonce } from './admin/Annonces'
-import { AutomatisationsAdmin, CalendrierAdmin, ComptesAdmin, EditeurAutomatisation, JournalAdmin } from './admin/Reglages'
+import { CalendrierAdmin, ComptesAdmin, JournalAdmin } from './admin/Reglages'
+import NotificationsAuto, { EditeurNotifAuto } from './admin/NotificationsAuto'
 import { conversationsAdmin } from './admin/conversations'
 import { GuideAdmin, MonCompteAdmin, NotificationsAdmin, ParametresAdmin, ProcedureAdmin, SignalementsAdmin } from './admin/Equipe'
 import ImportNotion from './admin/ImportNotion'
@@ -61,6 +62,7 @@ import { MesReleves, MonReleve } from './remuneration/Enseignante'
 import { ListeFormations, PageFormation } from './formations/Pages'
 import { FormulaireContenu, ListeContenus } from './admin/Contenus'
 import Notifications from './commun/Notifications'
+import EmbarquementNotifs from './notifs/Embarquement'
 import { categoriesEleve, categoriesEnseignante, notifsEleve, notifsEnseignante } from './donnees/notifications'
 import { installerRetourIntelligent, MemoireDefilement } from './commun/navigation'
 import EvaluationsAdmin, { EvaluationAdmin } from './admin/Evaluations'
@@ -93,6 +95,7 @@ function EspaceEleve() {
     <>
       <Demo />
       <div className={'espace-contenu' + (plein ? ' plein-ecran' : '')}><Outlet /></div>
+      <EmbarquementNotifs />
       <Barre label="Navigation principale" espace="Espace élève" masquerSurMobile={plein} onglets={[
         { vers: '/eleve', libelle: 'Accueil', icone: <Maison />, fin: true },
         { vers: '/eleve/coran', libelle: 'Mon Coran', icone: <Livre /> },
@@ -180,6 +183,7 @@ createRoot(document.getElementById('root')!).render(
           <Route path="profil/reglement" element={<PageReglement pour="eleves" retour="/eleve/profil" />} />
           <Route path="profil/calendrier" element={<PageCalendrier />} />
           <Route path="profil/notifications" element={<PageNotifications />} />
+          <Route path="rappels" element={<PageMesRappels />} />
           <Route path="profil/mot-de-passe" element={<PageMotDePasse />} />
           <Route path="profil/guide" element={<GuideEleve />} />
           <Route path="notifications" element={<Notifications espace="eleve" categories={categoriesEleve} initiales={notifsEleve} retour="/eleve" />} />
@@ -239,8 +243,8 @@ createRoot(document.getElementById('root')!).render(
         <Route path="/admin/annonces/nouvelle" element={<NouvelleAnnonce />} />
         <Route path="/admin/avertissements" element={<AvertissementsAdmin />} />
         <Route path="/admin/avertissements/nouveau" element={<NouvelAvertissement />} />
-        <Route path="/admin/automatisations" element={<AutomatisationsAdmin />} />
-        <Route path="/admin/automatisations/:id" element={<EditeurAutomatisation />} />
+        <Route path="/admin/automatisations" element={<NotificationsAuto />} />
+        <Route path="/admin/automatisations/:id" element={<EditeurNotifAuto />} />
         <Route path="/admin/calendrier" element={<CalendrierAdmin />} />
         <Route path="/admin/planning" element={<PlanningAdmin />} />
         <Route path="/admin/formations" element={<FormationsAdmin />} />

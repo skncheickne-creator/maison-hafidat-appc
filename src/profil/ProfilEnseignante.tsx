@@ -1,6 +1,7 @@
 // Profil de l'enseignante : même présentation que le profil élève.
 // Mon profil · Mon espace professionnel (contrat, règlement, calendrier) · Mes paramètres.
 
+import { ParametresNotifications } from '../notifs/Parametres'
 import { MesDocumentsPro } from '../contrats/Pages'
 import { lazy, Suspense, useEffect, useRef, useState } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
@@ -176,25 +177,5 @@ export const PageCalendrierEnseignante = () => <PageCalendrier evenements={useCa
 export const PageMotDePasseEnseignante = () => <PageMotDePasse retour={BASE} />
 
 export function PageNotificationsEnseignante() {
-  const { notifications } = useEquipe()
-  const lignes: [string, string, string][] = [
-    ['messages', 'Messages', 'Quand une élève ou la direction vous écrit'],
-    ['suivis', 'Suivis des élèves', 'Quand une élève renseigne son suivi, ou n’en a pas renseigné depuis plusieurs jours'],
-    ['cours', 'Rappels de cours', 'Avant chacune de vos séances'],
-    ['equipe', 'Vie de l’équipe', 'Réunions et rendez-vous pédagogiques'],
-    ['institut', 'Annonces de l’institut', 'Vacances, séminaires et événements'],
-  ]
-  return (
-    <div className="ecran ecran-etroit">
-      <EnTete titre="Notifications" retour={BASE} />
-      <ul style={{ listStyle: 'none', margin: '18px 0 0', padding: 0 }}>
-        {lignes.map(([k, l, d]) => (
-          <li key={k} style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '14px 0', borderBottom: '1px solid var(--sable)' }}>
-            <span style={{ flex: 1 }}><span style={{ display: 'block', fontSize: 15.5, fontWeight: 700 }}>{l}</span><span className="discret" style={{ display: 'block', fontSize: 13, marginTop: 1 }}>{d}</span></span>
-            <Interrupteur actif={notifications[k] !== false} libelle={l} onChange={(v) => majNotificationsEquipe({ ...notifications, [k]: v })} />
-          </li>
-        ))}
-      </ul>
-    </div>
-  )
+  return <ParametresNotifications espace="enseignante" enTete={<EnTete titre="Notifications" retour={BASE} />} />
 }

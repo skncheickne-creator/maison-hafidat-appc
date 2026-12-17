@@ -75,8 +75,8 @@ export const RUBRIQUES: Rubrique[] = [
   { cle: 'annonces', nom: 'Annonces', lien: '/admin/annonces', icone: IA.annonce, groupe: 'Communication', etat: 'demo', detail: 'Annonces pour l’institut ou certains groupes' },
   { cle: 'reglements', nom: 'Règlements intérieurs', lien: '/admin/reglements', icone: IA.documents, groupe: 'Gestion de l’institut', etat: 'partiel', detail: 'Règlements des élèves et des enseignantes' },
   { cle: 'remunerations', nom: 'Rémunérations', lien: '/admin/remunerations', icone: IA.abonnements, groupe: 'Gestion de l’institut', permission: 'paiements', etat: 'partiel', detail: 'Modalités et relevés mensuels des enseignantes' },
-  { cle: 'notifications-perso', nom: 'Notifications', lien: '/admin/notifications-perso', icone: IA.annonce, groupe: 'Communication', etat: 'serveur', detail: 'Notifications personnalisées, programmées et illustrées' },
-  { cle: 'automatisations', nom: 'Messages automatiques', lien: '/admin/automatisations', icone: IA.auto, groupe: 'Communication', permission: 'automatisations', etat: 'serveur', detail: 'Rappels, relances et alertes' },
+  { cle: 'automatisations', nom: 'Notifications automatiques', lien: '/admin/automatisations', icone: IA.auto, groupe: 'Communication', permission: 'automatisations', etat: 'serveur', detail: 'Rappels quotidiens, formulations, obligatoires ou facultatives' },
+  { cle: 'notifications-perso', nom: 'Notifications ponctuelles', lien: '/admin/notifications-perso', icone: IA.annonce, groupe: 'Communication', etat: 'serveur', detail: 'Annonces illustrées, envoyées maintenant ou programmées' },
 
   { cle: 'guide', nom: 'Guide administratif', lien: '/admin/guide', icone: IA.journal, groupe: 'Administration', etat: 'demo', detail: 'Procédures internes pour les administratrices' },
   { cle: 'comptes', nom: 'Comptes et autorisations', lien: '/admin/comptes', icone: IA.comptes, groupe: 'Administration', permission: 'fondatrice', etat: 'serveur', detail: 'Comptes administratifs et droits d’accès' },

@@ -12,7 +12,8 @@ import { aujourdhuiIso, dateCourte, MOIS } from '../programme/moteur'
 import { enregistrerFichier, supprimerFichier, tailleLisible, useUrl } from '../ressources/fichiers'
 import { useCalendrierPour } from '../admin/store'
 import { documentsEleve, useEquipe } from './equipe'
-import { CALENDRIER, TYPES_EVENEMENT, majNotifications, carteDe, majProfil, useCartes, useProfils, VISIBILITES, type Champ, type CleAvatar, type ProfilEleve, type Visibilite } from './store'
+import { ParametresNotifications, PageRappels } from '../notifs/Parametres'
+import { CALENDRIER, TYPES_EVENEMENT, carteDe, majProfil, useCartes, useProfils, VISIBILITES, type Champ, type CleAvatar, type ProfilEleve, type Visibilite } from './store'
 import { moiId } from '../auth/session'
 
 const LecteurPdf = lazy(() => import('../ressources/LecteurPdf'))
@@ -127,7 +128,8 @@ export function Profil() {
 
       <Rubrique titre="Mes paramètres">
         <ul style={{ listStyle: 'none', margin: 0, padding: 0 }}>
-          <Ligne vers="/eleve/profil/notifications" icone={Ic.cloche} titre="Notifications" />
+          <Ligne vers="/eleve/profil/notifications" icone={Ic.cloche} titre="Notifications" detail="Essentielles, facultatives et mes rappels" />
+          <Ligne vers="/eleve/rappels" icone={Ic.calendrier} titre="Mes rappels personnels" detail="Mes propres rappels, visibles par moi seule" />
           <Ligne vers="/eleve/profil/mot-de-passe" icone={Ic.cadenas} titre="Modifier mon mot de passe" />
           <Ligne onClick={contacter.administration} icone={Ic.message} titre="Contacter l’administration" />
           <Ligne vers="/eleve/profil/guide" icone={IcGuide} titre="Guide d’utilisation" />
@@ -403,27 +405,11 @@ export function PageCalendrier({ evenements, types = TYPES_EVENEMENT, retour = '
 }
 
 export function PageNotifications() {
-  const { notifications } = useProfils()
-  const lignes: [string, string, string][] = [
-    ['fiches', 'Fiches de suivi', 'Quand ton enseignante publie ta fiche après un cours'],
-    ['messages', 'Messages', 'Quand tu reçois un nouveau message'],
-    ['ressources', 'Nouvelles ressources', 'Quand une ressource est publiée pour toi'],
-    ['rappels', 'Rappel du suivi quotidien', 'Un rappel le soir si ton suivi n’est pas renseigné'],
-    ['institut', 'Annonces de l’institut', 'Vacances, séminaires et événements'],
-  ]
-  return (
-    <div className="ecran ecran-etroit">
-      <EnTete titre="Notifications" />
-      <ul style={{ listStyle: 'none', margin: '18px 0 0', padding: 0 }}>
-        {lignes.map(([k, l, d]) => (
-          <li key={k} style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '14px 0', borderBottom: '1px solid var(--sable)' }}>
-            <span style={{ flex: 1 }}><span style={{ display: 'block', fontSize: 15.5, fontWeight: 700 }}>{l}</span><span className="discret" style={{ display: 'block', fontSize: 13, marginTop: 1 }}>{d}</span></span>
-            <Interrupteur actif={notifications[k] !== false} libelle={l} onChange={(v) => majNotifications({ ...notifications, [k]: v })} />
-          </li>
-        ))}
-      </ul>
-    </div>
-  )
+  return <ParametresNotifications espace="eleve" enTete={<EnTete titre="Notifications" />} />
+}
+
+export function PageMesRappels() {
+  return <PageRappels enTete={<EnTete titre="Mes rappels personnels" />} />
 }
 
 export function PageMotDePasse({ retour = '/eleve/profil' }: { retour?: string } = {}) {

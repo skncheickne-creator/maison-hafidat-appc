@@ -8,6 +8,7 @@ import { useNotifsEleve, useNotifsEnseignante } from '../suivi/notifs'
 import { useNotifsServeur } from '../notifs/store'
 import { moiId } from '../auth/session'
 import ActiverPush from '../notifs/ActiverPush'
+import { rappelsPassesAujourdhui, usePersonnel } from '../notifs/personnel'
 
 export type Notif = {
   id: string
@@ -42,8 +43,14 @@ export function useNotifications(espace: string, initialesFixes: Notif[]) {
   const moi = moiId(espace === 'enseignante' ? 'amina' : 'maryam')
   const serveur: Notif[] = Object.values(useNotifsServeur()).filter((n) => n.pour.type === espace && n.pour.id === moi)
     .map((n) => ({ id: n.id, categorie: n.categorie, titre: n.titre, detail: n.detail, lien: n.lien, action: n.action, image: n.image, couleur: n.couleur, ilYaMin: Math.max(0, Math.round((Date.now() - new Date(n.creeLe).getTime()) / 60_000)) }))
+  // Rappels personnels de l'élève déjà passés aujourd'hui : aussi visibles ici (appareils sans notifications).
+  const perso = usePersonnel()
+  const rappelsPerso: Notif[] = espace === 'eleve' ? rappelsPassesAujourdhui(perso).map(({ r, quand }) => ({
+    id: `perso-${r.id}-${quand.toISOString().slice(0, 16)}`, categorie: 'rappels', titre: r.titre, detail: r.description || 'Mon rappel personnel',
+    lien: '/eleve/rappels', action: 'Mes rappels', ilYaMin: Math.max(0, Math.round((Date.now() - quand.getTime()) / 60_000)),
+  })) : []
   // Une même notification peut venir du serveur et du calcul local (même identifiant) : on n'en garde qu'une.
-  initialesFixes = [...serveur, ...initialesFixes].filter((n, i, t) => t.findIndex((x) => x.id === n.id) === i)
+  initialesFixes = [...rappelsPerso, ...serveur, ...initialesFixes].filter((n, i, t) => t.findIndex((x) => x.id === n.id) === i)
   initialesFixes = [...(espace === 'enseignante' ? dynEns : espace === 'eleve' ? dynEleve : []), ...initialesFixes]
   const initiales: Notif[] = espace === 'eleve'
     ? [...lireNotifsPubliees().filter((n) => n.destinataires === 'toutes' || n.destinataires.includes(eleveConnectee()))
