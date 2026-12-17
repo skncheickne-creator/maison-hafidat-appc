@@ -4,6 +4,8 @@
 import { useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { useCoursTous } from '../cours/store'
+import { BadgeEval } from '../evaluations/Resultats'
+import { noteEval, resultatsDe, useEvaluations } from '../evaluations/store'
 import { useEquipe } from '../profil/equipe'
 import { useProfils } from '../profil/store'
 import { useAdmin } from './store'
@@ -18,6 +20,7 @@ type Vue = 'suivis' | 'fiches' | 'evaluations' | 'presences'
 
 export default function PedagogieAdmin() {
   const d = useAdmin()
+  const de = useEvaluations()
   const { eleves } = useProfils()
   const { enseignantes } = useEquipe()
   const cours = useCoursTous()
@@ -80,8 +83,12 @@ export default function PedagogieAdmin() {
       )}
 
       {vue === 'evaluations' && (
-        <Tableau colonnes={[{ titre: 'Évaluation', largeur: '1.6fr', mobile: 'titre' }, { titre: 'Élève', largeur: '.9fr' }, { titre: 'Date', largeur: '.7fr' }, { titre: 'Résultat', largeur: '.6fr', mobile: 'droite' }]}
-          lignes={filtre(cours.evaluations, (e) => ensDeNom(e.enseignante)).map((e) => ({ cle: e.id, cellules: [e.titre, nomE(e.eleve), dateFr(e.date), <strong>{e.note}/{e.sur}</strong>] }))}
+        <Tableau colonnes={[{ titre: 'Évaluation', largeur: '1.6fr', mobile: 'titre' }, { titre: 'Élève', largeur: '.9fr' }, { titre: 'Date', largeur: '.7fr' }, { titre: 'Résultat', largeur: '1fr', mobile: 'droite' }]}
+          lignes={filtre([
+            // Rubrique Évaluations (résultat retenu de chaque élève) puis résultats enregistrés avant elle.
+            ...Object.keys(eleves).flatMap((el) => resultatsDe(el, de).filter((l) => l.retenue && l.retenue.statut !== 'a-passer').map((l) => ({ id: `${l.epreuve.id}:${el}`, eleve: el, date: l.date, titre: l.epreuve.titre, ens: d.eleves[el]?.enseignante || undefined, resultat: <span style={{ display: 'inline-flex', gap: 6, alignItems: 'center', flexWrap: 'wrap', justifyContent: 'flex-end' }}><strong>{noteEval(l.retenue)}</strong><BadgeEval s={l.retenue!.statut} /></span>, lien: `/admin/evaluations/${l.epreuve.id}` }))),
+            ...cours.evaluations.map((e) => ({ id: e.id, eleve: e.eleve, date: e.date, titre: e.titre, ens: ensDeNom(e.enseignante), resultat: <strong>{e.note}/{e.sur}</strong>, lien: '' })),
+          ], (x) => x.ens).map((x) => ({ cle: x.id, cellules: [x.lien ? <Link to={x.lien} style={{ color: 'inherit' }}>{x.titre}</Link> : x.titre, nomE(x.eleve), dateFr(x.date), x.resultat] }))}
           vide="Aucune évaluation sur cette période." />
       )}
 

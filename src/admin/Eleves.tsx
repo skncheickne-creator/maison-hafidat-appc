@@ -5,7 +5,9 @@ import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'reac
 import AvatarPerso from '../commun/AvatarPerso'
 import { avatars } from '../commun/AvatarFemme'
 import { useMessagerie } from '../commun/messagerieStore'
-import { useCoursEleve, useCoursEnseignante, CATS_TRAVAIL, enregistrerEvaluation, supprimerEvaluation, type Evaluation } from '../cours/store'
+import { useCoursEleve, useCoursEnseignante, CATS_TRAVAIL, supprimerEvaluation } from '../cours/store'
+import { ResultatsEvaluations } from '../evaluations/Resultats'
+import { resultatsDe, useEvaluations } from '../evaluations/store'
 import { statistiques, arrondiPages } from '../progression/calcul'
 import { progressionDe, useProgression } from '../progression/store'
 import { programmeDe, useProgrammes } from '../programme/store'
@@ -333,8 +335,10 @@ function PedagogieEleve({ id }: { id: string }) {
   const manquants = joursManquants(id, 7, ds)
   const dpl = usePlanning()
   const presences = historiqueCours((e) => e === id, dpl)
-  const [evalEdit, setEval] = useState<Evaluation | null>(null)
   const devoirs = fiches[0]?.devoirs ?? []
+  const de = useEvaluations()
+  // Points à retravailler issus des évaluations (tentative retenue), à côté de ceux notés par l'enseignante.
+  const pointsEval = resultatsDe(id, de).flatMap((l) => (l.retenue?.aRetravailler ?? []).map((texte) => ({ texte, source: l.epreuve.titre })))
   const auj = aujourdhui()
   return (
     <>
@@ -366,43 +370,41 @@ function PedagogieEleve({ id }: { id: string }) {
           lignes={suivis.slice(0, 14).map((x) => { const b = BILANS[bilan(x)]; const c = commentaireDe(id, x.date, ds); return { cle: x.date, cellules: [dateFr(x.date), <Statut fond={b.fond} encre={b.encre}>{b.nom}</Statut>, x.commentaire || '—', c ? c.texte : '—'] } })} vide="Aucun suivi renseigné." />
       </Section>
       <div className="a-deux">
-        <Section titre="Fiches de cours">
+        <Section titre="Fiches de cours" action={<span className="discret" style={{ fontSize: 12.5 }}>Remplies par l’enseignante</span>}>
           <Tableau colonnes={[{ titre: 'Date', largeur: '.7fr', mobile: 'titre' }, { titre: 'Travail', largeur: '2fr' }]}
             lignes={fiches.map((f) => ({ cle: f.id, cellules: [dateFr(f.date), f.travail] }))} vide="Aucune fiche de cours." />
-        </Section>
-        <Section titre="Devoirs en cours">
-          {devoirs.length ? <ul className="liste">{devoirs.map((x, i) => <li key={i}><span className="a-badge" style={{ background: '#F3E4CC', color: CATS_TRAVAIL[x.cat].couleur, marginRight: 8 }}>{CATS_TRAVAIL[x.cat].nom}</span>{x.texte}</li>)}</ul> : <Vide>Aucun devoir.</Vide>}
-        </Section>
-      </div>
-      <div className="a-deux">
-        <Section titre="Points à retravailler">
-          {points.filter((x) => !x.acquisLe).length ? <ul className="liste">{points.filter((x) => !x.acquisLe).map((x) => <li key={x.id}><span className="a-badge" style={{ background: '#F3E4CC', color: CATS_TRAVAIL[x.cat].couleur, marginRight: 8 }}>{CATS_TRAVAIL[x.cat].nom}</span>{x.texte}</li>)}</ul> : <Vide>Aucun point en cours.</Vide>}
-        </Section>
-        <Section titre="Devoirs"><DevoirsLecture eleve={id} /></Section>
-        <Section titre="Évaluations et résultats" action={<button type="button" className="a-btn-discret a-petit" onClick={() => setEval(evalEdit ? null : { id: nouvelId('ev'), eleve: id, titre: '', type: 'Bilan de juz', date: aujourdhui(), note: 0, sur: 20, appreciation: '', corrections: [], enseignante: titreEnseignante(d.eleves[id]?.enseignante ?? '') })}>{evalEdit ? 'Fermer' : 'Publier un résultat'}</button>}>
-          {evalEdit && (
-            <form onSubmit={(x) => { x.preventDefault(); if (!evalEdit.titre.trim()) return; enregistrerEvaluation({ ...evalEdit, titre: evalEdit.titre.trim() }); maj(() => ({}), `Résultat publié : ${evalEdit.titre.trim()} (${nomEleve(id)})`); setEval(null) }} style={{ display: 'grid', gap: 10, marginBottom: 14, padding: 12, borderRadius: 8, background: '#EFE3D3' }}>
-              <label className="a-champ">Évaluation<input required value={evalEdit.titre} onChange={(x) => setEval({ ...evalEdit, titre: x.target.value })} placeholder="Ex. : Bilan du juz ‘Amma" /></label>
-              <div className="a-form">
-                <label className="a-champ">Type<input value={evalEdit.type} onChange={(x) => setEval({ ...evalEdit, type: x.target.value })} /></label>
-                <label className="a-champ">Date<input type="date" value={evalEdit.date} onChange={(x) => setEval({ ...evalEdit, date: x.target.value })} /></label>
-                <label className="a-champ">Note<input type="number" min={0} step={0.5} value={evalEdit.note} onChange={(x) => setEval({ ...evalEdit, note: Number(x.target.value) })} /></label>
-                <label className="a-champ">Sur<input type="number" min={1} value={evalEdit.sur} onChange={(x) => setEval({ ...evalEdit, sur: Number(x.target.value) || 20 })} /></label>
-              </div>
-              <label className="a-champ">Appréciation<textarea rows={2} value={evalEdit.appreciation} onChange={(x) => setEval({ ...evalEdit, appreciation: x.target.value })} /></label>
-              <label className="a-champ">Points à corriger (un par ligne)<textarea rows={2} value={evalEdit.corrections.join('\n')} onChange={(x) => setEval({ ...evalEdit, corrections: x.target.value.split('\n') })} /></label>
-              <button type="submit" className="a-btn a-petit" style={{ justifySelf: 'start' }}>Publier pour l’élève</button>
-            </form>
+          {devoirs.length > 0 && (
+            <div style={{ marginTop: 12 }}>
+              <p style={{ margin: '0 0 6px', fontWeight: 700, fontSize: 13.5 }}>Consignes du dernier cours ({dateFr(fiches[0].date)})</p>
+              <ul className="liste">{devoirs.map((x, i) => <li key={i}><span className="a-badge" style={{ background: '#F3E4CC', color: CATS_TRAVAIL[x.cat].couleur, marginRight: 8 }}>{CATS_TRAVAIL[x.cat].nom}</span>{x.texte}</li>)}</ul>
+            </div>
           )}
-          <Tableau colonnes={[{ titre: 'Évaluation', largeur: '1.6fr', mobile: 'titre' }, { titre: 'Date', largeur: '.8fr' }, { titre: 'Résultat', largeur: '.6fr', mobile: 'droite' }, { titre: '', largeur: '.8fr' }]}
-            lignes={evaluations.map((e) => ({ cle: e.id, cellules: [e.titre, dateFr(e.date), <strong>{e.note}/{e.sur}</strong>, <span style={{ display: 'inline-flex', gap: 4 }}><button type="button" className="a-btn-discret a-petit" onClick={() => setEval({ ...e, corrections: e.corrections.filter(Boolean) })}>Modifier</button><button type="button" className="a-btn-discret a-petit" style={{ color: '#8A2A22' }} onClick={() => { if (window.confirm('Retirer ce résultat ?')) supprimerEvaluation(e.id) }}>Retirer</button></span>] }))} vide="Aucune évaluation." />
         </Section>
+        <Section titre="Devoirs" action={<span className="discret" style={{ fontSize: 12.5 }}>Donnés et rendus dans l’application</span>}><DevoirsLecture eleve={id} /></Section>
       </div>
+      <Section titre="Points à retravailler">
+        {points.filter((x) => !x.acquisLe).length || pointsEval.length ? (
+          <ul className="liste">
+            {points.filter((x) => !x.acquisLe).map((x) => <li key={x.id}><span className="a-badge" style={{ background: '#F3E4CC', color: CATS_TRAVAIL[x.cat].couleur, marginRight: 8 }}>{CATS_TRAVAIL[x.cat].nom}</span>{x.texte}</li>)}
+            {pointsEval.map((x, i) => <li key={`ev${i}`}><span className="a-badge" style={{ background: '#E1E5EA', color: '#3F5A6B', marginRight: 8 }}>Évaluation</span>{x.texte} <span className="discret" style={{ fontSize: 12.5 }}>· {x.source}</span></li>)}
+          </ul>
+        ) : <Vide>Aucun point en cours.</Vide>}
+      </Section>
+      <Section titre="Évaluations et résultats" action={<Link to="/admin/evaluations" style={{ fontSize: 13, color: 'var(--bordeaux)' }}>Gérer les évaluations</Link>}>
+        <ResultatsEvaluations eleve={id} mode="admin" />
+        {evaluations.length > 0 && (
+          <div style={{ marginTop: 14 }}>
+            <p style={{ margin: '0 0 6px', fontWeight: 700, fontSize: 13.5 }}>Résultats enregistrés avant la rubrique Évaluations</p>
+            <Tableau colonnes={[{ titre: 'Évaluation', largeur: '1.6fr', mobile: 'titre' }, { titre: 'Date', largeur: '.8fr' }, { titre: 'Résultat', largeur: '.6fr', mobile: 'droite' }, { titre: '', largeur: '.6fr' }]}
+              lignes={evaluations.map((e) => ({ cle: e.id, cellules: [e.titre, dateFr(e.date), <strong>{e.note}/{e.sur}</strong>, <button type="button" className="a-btn-discret a-petit" style={{ color: '#8A2A22' }} onClick={() => { if (window.confirm('Retirer ce résultat ?')) supprimerEvaluation(e.id) }}>Retirer</button>] }))} vide="" />
+          </div>
+        )}
+      </Section>
       <Section titre="Cours, absences et rattrapages" action={<Link to="/admin/planning" style={{ fontSize: 13, color: 'var(--bordeaux)' }}>Planning</Link>}>
         <Tableau colonnes={[{ titre: 'Cours', largeur: '1fr', mobile: 'titre' }, { titre: 'Statut', largeur: '1fr', mobile: 'droite' }, { titre: 'Précision', largeur: '1.6fr' }]}
           lignes={presences.slice(0, 30).map(({ s: c, statut }) => ({ cle: c.id, cellules: [libelleCours(c), <Statut fond={statut.fond} encre={statut.encre}>{statut.nom}</Statut>, c.note ?? (c.rattrapageDe ? 'Rattrapage' : '')] }))} vide="Aucun cours passé." />
       </Section>
-      <Note>Fiches, devoirs, points, évaluations, progression et programme sont lus en direct dans les mêmes données que les espaces élève et enseignante. Les cours viennent du planning partagé avec l’élève et son enseignante.</Note>
+      <Note>Tout est lu en direct dans les mêmes données que les espaces élève et enseignante : fiches et devoirs (enseignante), suivis et programme (élève), évaluations (rubrique Évaluations), cours, absences et rattrapages (planning). Rien n’est à ressaisir ici.</Note>
     </>
   )
 }

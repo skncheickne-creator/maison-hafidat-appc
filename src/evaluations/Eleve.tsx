@@ -4,11 +4,12 @@ import { Link, useParams } from 'react-router-dom'
 import { moiId } from '../auth/session'
 import { EnTete } from '../profil/Profil'
 import { ListePieces } from '../devoirs/Pieces'
+import { BoutonCopie } from './Resultats'
 import { STATUTS_EVAL, dateFrEval, libelleSession, tentativeRetenue, useEvaluations, type Epreuve, type Resultat, type Session, type StatutTentative } from './store'
 
 const aujourdhui = () => new Date().toISOString().slice(0, 10)
 const note = (n?: number, sur?: number) => (n === undefined ? '' : `${String(n).replace('.', ',')}/${sur}`)
-const Badge = ({ s }: { s: StatutTentative }) => <span className="badge-statut" style={{ background: STATUTS_EVAL[s].fond, color: STATUTS_EVAL[s].encre, borderRadius: 6, padding: '3px 8px', fontSize: 12, fontWeight: 700, whiteSpace: 'nowrap' }}>{STATUTS_EVAL[s].nom}</span>
+const Badge = ({ s }: { s: StatutTentative }) => <span className="badge-statut" style={{ justifySelf: 'start', background: STATUTS_EVAL[s].fond, color: STATUTS_EVAL[s].encre, borderRadius: 6, padding: '3px 8px', fontSize: 12, fontWeight: 700, whiteSpace: 'nowrap' }}>{STATUTS_EVAL[s].nom}</span>
 
 /** Session à venir ou en cours pour l'élève : l'initiale si aucun résultat, sinon le dernier rattrapage prévu. */
 export function sessionEnCours(e: Epreuve, r: Resultat | undefined): Session | undefined {
@@ -142,6 +143,17 @@ export function EvaluationEleveInstitut() {
               {t.appreciation && <p style={texte}>{t.appreciation}</p>}
               {t.corrections.length > 0 && <div><p style={{ margin: 0, fontWeight: 700, fontSize: 13.5 }}>Points à corriger</p><ul style={{ margin: '4px 0 0', paddingLeft: 18, fontSize: 14.5, lineHeight: 1.55 }}>{t.corrections.map((c) => <li key={c}>{c}</li>)}</ul></div>}
               {t.aRetravailler.length > 0 && <div><p style={{ margin: 0, fontWeight: 700, fontSize: 13.5 }}>Points à retravailler</p><ul style={{ margin: '4px 0 0', paddingLeft: 18, fontSize: 14.5, lineHeight: 1.55 }}>{t.aRetravailler.map((c) => <li key={c}>{c}</li>)}</ul></div>}
+              {(() => {
+                const lien = e.sessions.find((x) => x.n === t.session)?.lien
+                const copie = d.copies?.[`${e.id}:${moi}`]?.copies[String(t.session)] ?? t.copie
+                if (!lien && !copie) return null
+                return (
+                  <div className="eval-boutons">
+                    {lien && <a href={lien} target="_blank" rel="noopener noreferrer" className="bouton-evaluation">Accéder à l’évaluation</a>}
+                    <BoutonCopie copie={copie} />
+                  </div>
+                )
+              })()}
             </article>
           ))}
         </section>

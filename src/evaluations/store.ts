@@ -47,6 +47,18 @@ export interface Tentative {
   aRetravailler: string[]
   date?: string
   publieLe?: string
+  /** Copie corrigée individuelle (lien Google Forms ou PDF). Strictement confidentielle : jamais copiée dans les
+   *  données lues par l'enseignante ; transmise à la seule élève concernée, une fois la tentative publiée. */
+  copie?: CopieCorrigee
+}
+export interface CopieCorrigee { lien?: string; pieces: PieceMessage[] }
+/** Copies corrigées publiées d'une élève pour une épreuve (collection « copie_evaluation », lue par elle seule). */
+export interface CopiesEleve { id: string; epreuve: string; eleve: string; copies: Record<string, CopieCorrigee> }
+export const aCopie = (c?: CopieCorrigee) => !!c && (!!c.lien || c.pieces.length > 0)
+export function copiesPubliees(r: Resultat | undefined): CopiesEleve | null {
+  if (!r) return null
+  const copies = Object.fromEntries(r.tentatives.filter((t) => t.publieLe && aCopie(t.copie)).map((t) => [String(t.session), t.copie!]))
+  return Object.keys(copies).length ? { id: r.id, epreuve: r.epreuve, eleve: r.eleve, copies } : null
 }
 export interface Resultat { id: string; epreuve: string; eleve: string; tentatives: Tentative[]; retenue?: number; majLe: string }
 
@@ -65,10 +77,12 @@ export const versionPubliee = (r: Resultat): Resultat | null => {
   return t.length ? { ...r, tentatives: t, retenue: t.some((x) => x.session === r.retenue) ? r.retenue : undefined } : null
 }
 
+const sansCopie = (t: Tentative): Tentative => { const { copie: _, ...reste } = t; return reste }
+
 /** Copie destinée à une élève : ses seules sessions, le corrigé s'il est montré, ses résultats publiés ;
  *  une tentative non publiée n'apparaît que comme « à passer », « rattrapage prévu » ou « en attente de correction », sans note. */
 export function versionEleve(e: Epreuve, r: Resultat | undefined, eleve: string): { epreuve: Epreuve; resultat: Resultat | null } {
-  const tentatives: Tentative[] = (r?.tentatives ?? []).map((t) => (t.publieLe ? t : {
+  const tentatives: Tentative[] = (r?.tentatives ?? []).map((t) => (t.publieLe ? sansCopie(t) : {
     session: t.session, bareme: t.bareme, appreciation: '', corrections: [], aRetravailler: [], date: t.date,
     statut: t.statut === 'a-passer' || t.statut === 'rattrapage-prevu' ? t.statut : 'en-correction',
   }))
@@ -80,7 +94,7 @@ export function versionEleve(e: Epreuve, r: Resultat | undefined, eleve: string)
   return { epreuve, resultat: r && tentatives.length ? { id: r.id, epreuve: r.epreuve, eleve, tentatives, retenue, majLe: r.majLe } : null }
 }
 
-interface Donnees { epreuves: Record<string, Epreuve>; resultats: Record<string, Resultat> }
+interface Donnees { epreuves: Record<string, Epreuve>; resultats: Record<string, Resultat>; copies?: Record<string, CopiesEleve> }
 const DEMO: Donnees = {
   epreuves: {
     'ep-tajwid-1': {
@@ -155,3 +169,22 @@ export function reconnaitre(nom: string, email: string, eleves: Candidate[]): { 
   if (!partiels.length && prenoms.length === 1) return { id: prenoms[0].id, certitude: 'a-verifier', raison: 'Seul le prénom correspond' }
   return { certitude: 'introuvable', raison: partiels.length > 1 ? 'Plusieurs correspondances possibles' : 'Aucune élève correspondante' }
 }
+
+/* ---------- Résultats d'une élève (une seule source pour l'administration, l'enseignante et l'élève) ---------- */
+
+export interface LigneResultat {
+  epreuve: Epreuve
+  resultat: Resultat | undefined
+  retenue: Tentative | undefined
+  /** Date de référence : celle de la tentative retenue, sinon de la session initiale. */
+  date: string
+}
+/** Évaluations d'une élève, de la plus récente à la plus ancienne. `publiees` : seules les tentatives publiées comptent. */
+export function resultatsDe(eleve: string, d: Donnees = lire(), publiees = false): LigneResultat[] {
+  return Object.values(d.epreuves).filter((e) => e.eleves.includes(eleve)).map((e) => {
+    const r = d.resultats[cleResultat(e.id, eleve)]
+    const retenue = r ? tentativeRetenue(r, publiees) : undefined
+    return { epreuve: e, resultat: r, retenue, date: retenue?.date ?? e.sessions.find((s) => s.n === 0)?.date ?? e.creeLe.slice(0, 10) }
+  }).sort((a, b) => b.date.localeCompare(a.date))
+}
+export const noteEval = (t?: Tentative) => (t?.note === undefined ? '' : `${String(Math.round(t.note * 100) / 100).replace('.', ',')}/${t.bareme}`)

@@ -17,7 +17,7 @@ import EditeurManuel from './programme/EditeurManuel'
 import Assistant from './programme/Assistant'
 import { PageJuz, PageSourate } from './progression/Pages'
 import { PageEvaluation, PageFiche, PagePoints } from './cours/Eleve'
-import { JuzEleve, ListeEleves, ProgressionEleve, SourateEleve } from './progression/Enseignante'
+import { JuzEleve, ListeEleves, ProgressionEleve, EvaluationsEleveEnseignante, SourateEleve } from './progression/Enseignante'
 import { SuivisEleve } from './suivi/Enseignante'
 import { FormulaireFiche, ListeFichesEnseignante } from './cours/Enseignante'
 import { eleve } from './donnees/demo'
@@ -196,6 +196,7 @@ createRoot(document.getElementById('root')!).render(
           <Route path="eleves/:eleve/suivis" element={<SuivisEleve />} />
           <Route path="eleves/:eleve/fiches/:id" element={<FormulaireFiche />} />
           <Route path="eleves/:eleve/devoirs" element={<DevoirsEnseignante />} />
+          <Route path="eleves/:eleve/evaluations" element={<EvaluationsEleveEnseignante />} />
           <Route path="eleves/:eleve/devoirs/nouveau" element={<FormulaireDevoir />} />
           <Route path="eleves/:eleve/devoirs/:id" element={<DetailDevoirEnseignante />} />
           <Route path="eleves/:eleve/devoirs/:id/modifier" element={<FormulaireDevoir />} />

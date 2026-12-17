@@ -9,6 +9,7 @@ import { moiId } from '../auth/session'
 import { useProfils } from '../profil/store'
 import { useEquipe } from '../profil/equipe'
 import Tracker from './Tracker'
+import { ResultatsEvaluations } from '../evaluations/Resultats'
 import { useMesEleves } from '../donnees/mesEleves'
 import { PageJuz, PageSourate } from './Pages'
 import { definirCible } from '../donnees/cible'
@@ -37,6 +38,7 @@ export function ListeEleves() {
             <Link to={`/enseignante/eleves/${e.id}/suivis`} style={{ height: 36, padding: '0 12px', display: 'inline-flex', alignItems: 'center', border: '1px solid var(--bordeaux)', borderRadius: 7, color: 'var(--bordeaux)', fontSize: 13, fontWeight: 700, textDecoration: 'none' }}>Suivis</Link>
             <Link to={`/enseignante/eleves/${e.id}/fiches`} style={{ height: 36, padding: '0 12px', display: 'inline-flex', alignItems: 'center', border: '1px solid var(--bordeaux)', borderRadius: 7, color: 'var(--bordeaux)', fontSize: 13, fontWeight: 700, textDecoration: 'none' }}>Fiches de suivi</Link>
             <Link to={`/enseignante/eleves/${e.id}/devoirs`} style={{ height: 36, padding: '0 12px', display: 'inline-flex', alignItems: 'center', border: '1px solid var(--bordeaux)', borderRadius: 7, color: 'var(--bordeaux)', fontSize: 13, fontWeight: 700, textDecoration: 'none' }}>Devoirs</Link>
+            <Link to={`/enseignante/eleves/${e.id}/evaluations`} style={{ height: 36, padding: '0 12px', display: 'inline-flex', alignItems: 'center', border: '1px solid var(--bordeaux)', borderRadius: 7, color: 'var(--bordeaux)', fontSize: 13, fontWeight: 700, textDecoration: 'none' }}>Évaluations</Link>
           </li>
         ))}
       </ul>
@@ -60,6 +62,7 @@ export function ProgressionEleve() {
         <Link to={`/enseignante/eleves/${eleve}/suivis`} style={{ fontSize: 13.5, color: 'var(--bordeaux)', fontWeight: 700 }}>Suivis quotidiens ›</Link>
         <Link to={`/enseignante/eleves/${eleve}/fiches`} style={{ fontSize: 13.5, color: 'var(--bordeaux)', fontWeight: 700 }}>Fiches de suivi ›</Link>
         <Link to={`/enseignante/eleves/${eleve}/devoirs`} style={{ fontSize: 13.5, color: 'var(--bordeaux)', fontWeight: 700 }}>Devoirs ›</Link>
+        <Link to={`/enseignante/eleves/${eleve}/evaluations`} style={{ fontSize: 13.5, color: 'var(--bordeaux)', fontWeight: 700 }}>Évaluations ›</Link>
       </p>
       <Tracker base={`/enseignante/eleves/${eleve}`} auteur={useAuteur()} />
     </div>
@@ -73,4 +76,21 @@ export function JuzEleve() {
 export function SourateEleve() {
   const eleve = useEleveParam()
   return <PageSourate base={`/enseignante/eleves/${eleve}`} retour={`/enseignante/eleves/${eleve}?vue=sourate`} auteur={useAuteur()} />
+}
+
+/** Évaluations de l'élève : résultats publiés par l'administration (lecture seule, sans copie corrigée). */
+export function EvaluationsEleveEnseignante() {
+  const eleve = useEleveParam()
+  const prenom = useProfils().eleves[eleve]?.prenom ?? ''
+  return (
+    <div className="ecran ecran-etroit">
+      <header style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+        <Link to={`/enseignante/eleves/${eleve}`} aria-label="Retour" style={{ width: 44, height: 44, display: 'flex', alignItems: 'center', justifyContent: 'center', marginLeft: -12, color: 'var(--encre)' }}><Retour /></Link>
+        <p className="etiquette" style={{ margin: 0 }}>{prenom}</p>
+      </header>
+      <h1 className="titre-page" style={{ marginTop: 6 }}>Évaluations</h1>
+      <p className="discret" style={{ margin: '6px 0 14px', fontSize: 13 }}>Résultats publiés par l’administration : note, statut, appréciation, points à retravailler et rattrapages.</p>
+      <ResultatsEvaluations eleve={eleve} mode="enseignante" />
+    </div>
+  )
 }

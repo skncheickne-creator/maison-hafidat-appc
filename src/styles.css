@@ -660,3 +660,11 @@ input[type="date"]::-webkit-date-and-time-value, input[type="time"]::-webkit-dat
 .rp-puce { height: 34px; padding: 0 12px; border-radius: 17px; border: 1px solid var(--sable-fonce); background: transparent; color: var(--encre); font: 13.5px var(--texte); cursor: pointer; }
 .rp-puce.actif, .rp-puce[aria-pressed="true"] { background: var(--bordeaux); border-color: var(--bordeaux); color: var(--beige); }
 .na-regle select, .na-bloc > div > div > select, .na-regles select, .na-bloc select:not(.a-champ select) { height: 38px; border: 1px solid var(--sable-fonce); border-radius: 6px; background: var(--beige-clair); padding: 0 10px; font: 400 15px var(--texte); color: var(--encre); }
+
+/* Évaluations : accès à l'évaluation et copie corrigée */
+.eval-boutons { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 4px; }
+.eval-boutons > * { flex: 1 1 200px; }
+.bouton-evaluation, .bouton-copie { display: flex; align-items: center; justify-content: center; min-height: 44px; padding: 0 14px; border-radius: 9px; font: 700 14.5px var(--texte); text-decoration: none; text-align: center; cursor: pointer; }
+.bouton-evaluation { border: 1.5px solid var(--bordeaux); color: var(--bordeaux); background: transparent; }
+.bouton-copie { border: 0; background: var(--bordeaux); color: var(--beige); width: 100%; }
+.bouton-copie:disabled { opacity: .6; }

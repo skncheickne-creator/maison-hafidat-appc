@@ -73,3 +73,20 @@ Le script 11 corrige cette règle. Vérifié sur une base PostgreSQL 16 locale a
 - Script SQL 13 : tables `preferences_notif`, `rappels_perso`, lecture de `notif_destinataire`, tâche `mh-notifs-auto`.
 - Défauts partagés app/serveur : `src/notifs/systeme.ts` + `variantesDefaut.ts`, recopiés par `node scripts/defauts-fonction.mjs`.
 - Vérifié : RLS (Postgres local), moteur (Deno + faux serveur), parcours navigateur (24 contrôles), visuel 174 pages, crawl 416.
+
+## 17 décembre (après-midi) · Évaluations : une seule source, copies corrigées
+- Cause : la fiche pédagogique lisait l'ancien format (« evaluation », saisi dans la fiche) ; les résultats de la
+  rubrique Évaluations (épreuves) n'y apparaissaient pas. Recopier vers l'ancien format aurait déclenché une
+  notification par élève : écarté.
+- Une seule source (épreuve + résultats) : fiche pédagogique admin (`ResultatsEvaluations` mode admin, toutes les
+  tentatives), Suivi pédagogique › Évaluations, espace enseignante (`/enseignante/eleves/:eleve/evaluations`,
+  résultats publiés seulement via `evaluation_eleve`), espace élève (inchangé + boutons).
+- Copie corrigée par tentative (`Tentative.copie` : lien Google Forms ou PDF dans `copie-evaluation/<épreuve>/<élève>`),
+  publiée dans `copie_evaluation` (élève seule) ; jamais dans `evaluation_eleve` (lue par l'enseignante).
+  Boutons élève « Accéder à l'évaluation » et « Consulter ma copie corrigée ». Ajout sur un résultat déjà publié :
+  date de publication conservée, aucune notification.
+- Fiche pédagogique : « Devoirs en cours » (consignes de la dernière fiche) déplacé sous « Fiches de cours » ;
+  « Devoirs » = devoirs de l'application ; points à retravailler + ceux des évaluations ; formulaire de double saisie retiré
+  (anciens résultats conservés en lecture, avec « Retirer »).
+- Script SQL 14 : lecture `evaluation_eleve` par l'enseignante de l'élève, `copie_evaluation` par l'élève, fichiers
+  `copie-evaluation`. Testé en local (Postgres) ; parcours navigateur 18/18, visuel 183 pages.

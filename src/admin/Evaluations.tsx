@@ -260,7 +260,7 @@ function Resultats({ e }: { e: Epreuve }) {
                         <span style={{ minWidth: 150 }}>{libelleSession(s.n)}</span>
                         <BadgeStatut s={t?.statut ?? 'a-passer'} />
                         <span>{noteTexte(t)}</span>
-                        <span className="discret" style={{ fontSize: 12.5 }}>{t?.publieLe ? `publié le ${dateFrEval(t.publieLe)}` : t && t.statut !== 'a-passer' && t.statut !== 'rattrapage-prevu' ? 'non publié' : ''}</span>
+                        <span className="discret" style={{ fontSize: 12.5 }}>{t?.publieLe ? `publié le ${dateFrEval(t.publieLe)}` : t && t.statut !== 'a-passer' && t.statut !== 'rattrapage-prevu' ? 'non publié' : ''}{t?.copie && (t.copie.lien || t.copie.pieces.length) ? ' · copie corrigée jointe' : ''}</span>
                         <span style={{ flex: 1 }} />
                         <button type="button" className="a-btn-discret a-petit" onClick={() => setEdition({ eleve: x, session: s.n })}>{t && t.statut !== 'a-passer' && t.statut !== 'rattrapage-prevu' ? 'Modifier' : 'Saisir le résultat'}</button>
                         {t && !t.publieLe && t.statut !== 'a-passer' && t.statut !== 'rattrapage-prevu' && <button type="button" className="a-btn-contour a-petit" onClick={() => { publier(e.id, x, s.n); notifier(x, e, 'Le résultat de votre évaluation est disponible.', e.titre); journaliser(`Résultat publié : ${e.titre} · ${nom(x)}`) }}>Publier</button>}
@@ -300,13 +300,19 @@ function EditeurTentative({ e, eleve, session, fermer, nom }: { e: Epreuve; elev
   const [corr, setCorr] = useState(t.corrections.join('\n'))
   const [ret, setRet] = useState(t.aRetravailler.join('\n'))
   const [statutManuel, setStatutManuel] = useState(!!existante)
+  const [lienCopie, setLienCopie] = useState(t.copie?.lien ?? '')
+  const [piecesCopie, setPiecesCopie] = useState(t.copie?.pieces ?? [])
   const changerNote = (v: string) => {
     const note = v === '' ? undefined : Number(v.replace(',', '.'))
     setT({ ...t, note, statut: statutManuel && t.statut !== 'en-correction' && t.statut !== 'a-passer' ? t.statut : statutAuto(note, e.bareme, e.seuil) })
   }
   const enregistrer = (publication: boolean) => {
     if (t.note !== undefined && (Number.isNaN(t.note) || t.note < 0 || t.note > t.bareme)) return window.alert(`La note doit être comprise entre 0 et ${t.bareme}.`)
-    const finale: Tentative = { ...t, corrections: lignes(corr), aRetravailler: lignes(ret), publieLe: publication ? new Date().toISOString() : t.publieLe }
+    if (lienCopie.trim() && !/^https:\/\//.test(lienCopie.trim())) return window.alert('Le lien de la copie corrigée doit commencer par https://')
+    const copie = lienCopie.trim() || piecesCopie.length ? { lien: lienCopie.trim() || undefined, pieces: piecesCopie } : undefined
+    // Déjà publié : on garde la date de publication d'origine (aucune nouvelle notification).
+    const finale: Tentative = { ...t, copie, corrections: lignes(corr), aRetravailler: lignes(ret), publieLe: t.publieLe ?? (publication ? new Date().toISOString() : undefined) }
+    if (!finale.copie) delete finale.copie
     majTentative(e.id, eleve, finale)
     if (publication && !t.publieLe) notifier(eleve, e, 'Le résultat de votre évaluation est disponible.', e.titre)
     journaliser(`Résultat ${publication ? 'publié' : 'enregistré'} : ${e.titre} · ${nom}`)
@@ -325,6 +331,13 @@ function EditeurTentative({ e, eleve, session, fermer, nom }: { e: Epreuve; elev
         <label className="a-champ">Points à corriger (un par ligne)<textarea rows={3} value={corr} onChange={(x) => setCorr(x.target.value)} /></label>
         <label className="a-champ">Points à retravailler (un par ligne)<textarea rows={3} value={ret} onChange={(x) => setRet(x.target.value)} /></label>
       </div>
+      <fieldset style={{ border: '1px solid var(--sable-fonce)', borderRadius: 8, padding: '10px 12px', margin: 0, display: 'grid', gap: 10 }}>
+        <legend style={{ padding: '0 6px', fontWeight: 700, fontSize: 13.5 }}>Copie corrigée de {nom} (confidentielle)</legend>
+        <label className="a-champ">Lien individuel vers la copie corrigée (Google Forms)<input type="url" value={lienCopie} onChange={(x) => setLienCopie(x.target.value)} placeholder="https://docs.google.com/forms/…" /></label>
+        {lienCopie.trim() && !/^https:\/\//.test(lienCopie.trim()) && <span role="alert" style={{ fontSize: 13, color: '#8A2A22' }}>Le lien doit commencer par https://</span>}
+        <div className="a-champ"><span>Ou copie corrigée en PDF</span><AjoutPieces pieces={piecesCopie} setPieces={setPiecesCopie} dossier={`copie-evaluation/${e.id}/${eleve}`} audio={false} /></div>
+        <span className="discret" style={{ fontSize: 12.5 }}>Visible uniquement par {nom}, une fois ce résultat publié, avec le bouton « Consulter ma copie corrigée ». Son enseignante et les autres élèves n’y ont pas accès.</span>
+      </fieldset>
       <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
         <button type="button" className="a-btn-contour" onClick={() => enregistrer(false)}>Enregistrer sans publier</button>
         <button type="button" className="a-btn" onClick={() => enregistrer(true)}>{t.publieLe ? 'Enregistrer (déjà publié)' : 'Enregistrer et publier'}</button>

@@ -18,7 +18,7 @@ import { ecouterProgressions, injecterProgressions, lireProgressions, type Progr
 import { cleSuivi, ecouterSuivis, injecterSuivis, lireSuivis, type CommentaireSuivi, type SuiviJour } from '../suivi/store'
 import { ecouterDocsPro, injecterDocsPro, lireDocsPro, type CopieDocPro, type DocPro } from '../contrats/store'
 import { ecouterFiches, injecterFiches, lireFiches, type CopieFiche, type FicheRem, type GroupeVersement } from '../remuneration/fiches'
-import { cleResultat, ecouterEvaluations, injecterEvaluations, lireEvaluations, versionEleve, type Epreuve, type Resultat as ResultatEval } from '../evaluations/store'
+import { cleResultat, copiesPubliees, ecouterEvaluations, injecterEvaluations, lireEvaluations, versionEleve, type CopiesEleve, type Epreuve, type Resultat as ResultatEval } from '../evaluations/store'
 import { ecouterCours, injecterCours, lireCours, type Evaluation, type Fiche, type Point } from '../cours/store'
 import { ecouterBibliotheque, injecterBibliotheque, lireBibliotheque, type Ressource } from '../ressources/store'
 import { ecouterMessages, injecterMessages, lireMessages, type MessageServeur } from '../messagerie/store'
@@ -361,19 +361,30 @@ LIAISONS.push(
     ecouter: ecouterEvaluations,
   },
   {
-    // Copie par élève (épreuve:élève), calculée par l'administration : lue uniquement par l'élève concernée.
-    collection: 'evaluation_eleve', roles: ['admin', 'eleve'], ecrit: () => false, publierAbsentes: true,
+    // Copies corrigées publiées (lien ou PDF) : lues par la seule élève concernée, jamais par son enseignante.
+    collection: 'copie_evaluation', roles: ['admin', 'eleve'], ecrit: () => false, publierAbsentes: true,
+    extraire: () => Object.fromEntries(Object.values(lireEvaluations().resultats).map((r) => copiesPubliees(r)).filter((c): c is CopiesEleve => !!c).map((c) => [c.id, { eleve: c.eleve, enseignante: null, donnees: c }])),
+    injecter: (l) => { if (lireSession().compte?.role !== 'admin') injecterEvaluations({ copies: Object.fromEntries(l.map((x) => [x.cle, x.donnees as CopiesEleve])) }) },
+    ecouter: ecouterEvaluations,
+  },
+  {
+    // Copie par élève (épreuve:élève), calculée par l'administration, sans copie corrigée : lue par l'élève concernée
+    // et par son enseignante (résultats publiés uniquement). Écrire ces copies ne déclenche aucune notification.
+    collection: 'evaluation_eleve', roles: ['admin', 'eleve', 'enseignante'], ecrit: () => false, publierAbsentes: true,
     extraire: () => {
-      const d = lireEvaluations()
-      return Object.fromEntries(Object.values(d.epreuves).flatMap((e) => e.eleves.map((el) => [cleResultat(e.id, el), { eleve: el, enseignante: null, donnees: versionEleve(e, d.resultats[cleResultat(e.id, el)], el) }])))
+      const d = lireEvaluations(), a = lireAdmin()
+      return Object.fromEntries(Object.values(d.epreuves).flatMap((e) => e.eleves.map((el) => [cleResultat(e.id, el), { eleve: el, enseignante: a.eleves[el]?.enseignante || null, donnees: versionEleve(e, d.resultats[cleResultat(e.id, el)], el) }])))
     },
     injecter: (l) => {
       if (lireSession().compte?.role === 'admin') return
+      // Une enseignante reçoit une copie par élève : les listes d'élèves et de sessions d'une même épreuve sont réunies.
+      const epreuves: Record<string, Epreuve> = {}
+      for (const x of l.map((y) => y.donnees as ReturnType<typeof versionEleve>)) {
+        const avant = epreuves[x.epreuve.id]
+        epreuves[x.epreuve.id] = avant ? { ...x.epreuve, eleves: [...new Set([...avant.eleves, ...x.epreuve.eleves])], sessions: [...avant.sessions, ...x.epreuve.sessions.filter((s) => !avant.sessions.some((t) => t.n === s.n))].sort((a, b) => a.n - b.n) } : x.epreuve
+      }
       const lignes = l.map((x) => x.donnees as ReturnType<typeof versionEleve>)
-      injecterEvaluations({
-        epreuves: Object.fromEntries(lignes.map((x) => [x.epreuve.id, x.epreuve])),
-        resultats: Object.fromEntries(lignes.filter((x) => x.resultat).map((x) => [x.resultat!.id, x.resultat!])),
-      })
+      injecterEvaluations({ epreuves, resultats: Object.fromEntries(lignes.filter((x) => x.resultat).map((x) => [x.resultat!.id, x.resultat!])) })
     },
     ecouter: ecouterEvaluations,
   },
