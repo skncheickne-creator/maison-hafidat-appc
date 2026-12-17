@@ -10,7 +10,7 @@
 import { supabase } from '../auth/client'
 import { MODE_REEL } from '../auth/local'
 import { lireSession, marquerDonneesPretes, type Role } from '../auth/session'
-import { ecouterAdmin, injecterAdmin, lireAdmin } from '../admin/store'
+import { destinatairesDe, ecouterAdmin, injecterAdmin, lireAdmin } from '../admin/store'
 import { ecouterCartes, ecouterProfils, injecterCartes, injecterProfils, lireCartes, lireProfils, vueBinome, type CarteBinome, type ProfilEleve } from '../profil/store'
 import { ecouterEquipe, injecterEquipe, lireEquipe } from '../profil/equipe'
 import { ecouterProgrammes, injecterProgrammes, lireProgrammes, type ProgrammeEleve } from '../programme/store'
@@ -33,6 +33,7 @@ import { ecouterPlanning, injecterPlanning, lirePlanning, type Creneau, type Sea
 import { cleReponse, ecouterSondages, injecterSondages, lireSondages, type Reponse, type Sondage } from '../sondages/store'
 import { ecouterAlternatifs, injecterAlternatifs, lireAlternatifs, type ProgrammeAlternatif } from '../programme/alternatifs'
 import { ecouterNotifsServeur, injecterNotifsServeur, lireNotifsServeur, type NotifServeur } from '../notifs/store'
+import { injecterAnnoncesRecues, type AnnonceRecue } from '../annonces/recues'
 import { calculerDestinataire, ecouterNotifsAuto, injecterNotifsAuto, lireNotifsAuto, type GroupeEleves, type NotifAuto, type NotifDestinataire, type ReglagesNotif, type Variante } from '../notifs/auto'
 
 interface Ligne { collection: string; cle: string; eleve: string | null; enseignante: string | null; donnees: unknown }
@@ -246,6 +247,26 @@ LIAISONS.push({
   extraire: () => Object.fromEntries(Object.entries(lireAlternatifs()).map(([e, l]) => [e, { eleve: e, enseignante: null, donnees: l }])),
   injecter: (l) => injecterAlternatifs(Object.fromEntries(l.map((x) => [x.cle, x.donnees as ProgrammeAlternatif[]]))),
   ecouter: ecouterAlternatifs,
+})
+
+/* ---------- Annonces : une copie par destinataire, lue par elle seule ---------- */
+
+LIAISONS.push({
+  collection: 'annonce_recue', roles: ['admin', 'eleve', 'enseignante'], ecrit: () => false, publierAbsentes: true,
+  extraire: () => {
+    if (lireSession().compte?.role !== 'admin') return {}
+    const d = lireAdmin(), auj = new Date().toISOString().slice(0, 10)
+    const lignes: [string, { eleve: string | null; enseignante: string | null; donnees: AnnonceRecue }][] = []
+    for (const a of d.annonces.filter((x) => x.fin >= auj)) {
+      const donnees: AnnonceRecue = { id: a.id, titre: a.titre, texte: a.texte, debut: a.debut, fin: a.fin, par: a.par, notifier: a.notifier }
+      const { eleves, enseignantes } = destinatairesDe(a.cible, d)
+      eleves.forEach((id) => lignes.push([`${a.id}:eleve:${id}`, { eleve: id, enseignante: null, donnees }]))
+      enseignantes.forEach((id) => lignes.push([`${a.id}:enseignante:${id}`, { eleve: null, enseignante: id, donnees }]))
+    }
+    return Object.fromEntries(lignes)
+  },
+  injecter: (l) => { if (lireSession().compte?.role !== 'admin') injecterAnnoncesRecues(Object.fromEntries(l.map((x) => { const a = x.donnees as AnnonceRecue; return [a.id, a] }))) },
+  ecouter: (f) => { const a = ecouterAdmin(f), b = ecouterProfils(f); return () => { a(); b() } },
 })
 
 /* ---------- Notifications automatiques (réglages de l'administration) ---------- */

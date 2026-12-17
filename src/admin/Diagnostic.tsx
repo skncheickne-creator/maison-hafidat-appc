@@ -14,7 +14,7 @@ const TACHES: Record<string, string> = {
   'mh-rappel-soir': 'Rappel du suivi (soir)', 'mh-alertes': 'Alertes aux enseignantes (matin)', 'mh-rappel-cours': 'Rappel avant les cours',
   'mh-campagnes': 'Notifications programmées', 'mh-paiements': 'Rappels de paiement',
 }
-const VERSION_ATTENDUE = '2026-12-17 · notifications'
+const VERSION_ATTENDUE = '2026-12-17 · annonces'
 
 type EtatFonction = { version: string; brevo: boolean; vapid: boolean }
 const NOM_FONCTION = 'Fonction serveur « automatisations » (depuis cet appareil)'

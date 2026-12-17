@@ -37,8 +37,9 @@ export const injecterNotifsServeur = (d: Record<string, NotifServeur>) => ecrire
 export const ecouterNotifsServeur = (f: () => void) => { abonnes.add(f); return () => { abonnes.delete(f) } }
 export const useNotifsServeur = () => useSyncExternalStore((f) => { abonnes.add(f); return () => abonnes.delete(f) }, lire, lire)
 
-export function envoyerNotif(n: Omit<NotifServeur, 'id' | 'creeLe'>) {
-  const id = `n-${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`
+export function envoyerNotif(n: Omit<NotifServeur, 'id' | 'creeLe'>, idFixe?: string) {
+  // Un identifiant fixe empêche tout doublon (le serveur ignore une notification déjà enregistrée).
+  const id = idFixe ?? `n-${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`
   ecrire({ ...lire(), [id]: { ...n, id, creeLe: new Date().toISOString() } })
   return id
 }

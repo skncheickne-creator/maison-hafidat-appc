@@ -1,3 +1,4 @@
+import { AnnoncesAccueil } from '../annonces/recues'
 import { Link } from 'react-router-dom'
 import Carrousel, { photos, type Diapo } from '../commun/Carrousel'
 import ClocheNotifs from '../commun/Cloche'
@@ -88,6 +89,7 @@ export default function Aujourdhui() {
         </div>
         <ClocheNotifs notifs={notifs} categories={categoriesEnseignante} marquer={marquer} archiver={archiver} supprimer={supprimer} lienTout="/enseignante/notifications" />
       </header>
+      <AnnoncesAccueil />
 
       <div className="bureau-colonnes">
       <div className="col-principale">

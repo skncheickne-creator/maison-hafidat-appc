@@ -433,8 +433,9 @@ export function publierAnnonce(a: Annonce) {
   if (MODE_REEL && a.notifier && a.debut <= aujourdhui()) {
     // Une vraie notification pour chaque destinataire (cloche, et écran du téléphone si elle l'a activé).
     const detail = a.texte.length > 140 ? a.texte.slice(0, 137) + '…' : a.texte
-    eleves.forEach((id) => envoyerNotif({ pour: { type: 'eleve', id }, categorie: 'institut', titre: `Annonce : ${a.titre}`, detail, lien: '/eleve', action: 'Ouvrir' }))
-    enseignantes.forEach((id) => envoyerNotif({ pour: { type: 'enseignante', id }, categorie: 'institut', titre: `Annonce : ${a.titre}`, detail, lien: '/enseignante', action: 'Ouvrir' }))
+    // Mêmes identifiants que ceux du serveur (annonces programmées) : jamais deux fois la même notification.
+    eleves.forEach((id) => envoyerNotif({ pour: { type: 'eleve', id }, categorie: 'institut', titre: `Annonce : ${a.titre}`, detail, lien: '/eleve', action: 'Lire l’annonce' }, `annonce-${a.id}-eleve-${id}`))
+    enseignantes.forEach((id) => envoyerNotif({ pour: { type: 'enseignante', id }, categorie: 'institut', titre: `Annonce : ${a.titre}`, detail, lien: '/enseignante', action: 'Lire l’annonce' }, `annonce-${a.id}-enseignante-${id}`))
     return
   }
   if (a.notifier && eleves.length && a.debut <= aujourdhui()) {

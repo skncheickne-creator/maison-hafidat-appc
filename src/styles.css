@@ -668,3 +668,13 @@ input[type="date"]::-webkit-date-and-time-value, input[type="time"]::-webkit-dat
 .bouton-evaluation { border: 1.5px solid var(--bordeaux); color: var(--bordeaux); background: transparent; }
 .bouton-copie { border: 0; background: var(--bordeaux); color: var(--beige); width: 100%; }
 .bouton-copie:disabled { opacity: .6; }
+
+/* Annonces reçues (accueil élève et enseignante) */
+.annonces-accueil { display: grid; gap: 10px; margin-top: 16px; }
+.annonce-carte { position: relative; padding: 16px 18px 14px 20px; border-radius: 14px; background: var(--beige-clair, #FDF2EA); border: 1px solid var(--sable-fonce); border-left: 4px solid var(--bordeaux); }
+.annonce-entete { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+.annonce-etiquette { font-size: 11px; letter-spacing: .1em; text-transform: uppercase; color: var(--bordeaux); font-weight: 700; }
+.annonce-masquer { border: 0; background: none; color: var(--discret); font: 13px var(--texte); cursor: pointer; padding: 6px 0 6px 10px; min-height: 32px; }
+.annonce-titre { margin: 6px 0 0; font-family: var(--titre); font-size: 22px; font-weight: 600; line-height: 1.2; overflow-wrap: anywhere; }
+.annonce-texte { margin: 6px 0 0; font-size: 15px; line-height: 1.55; white-space: pre-wrap; overflow-wrap: anywhere; }
+.annonce-date { margin: 8px 0 0; font-size: 12.5px; color: var(--discret); }

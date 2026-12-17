@@ -90,3 +90,13 @@ Le script 11 corrige cette règle. Vérifié sur une base PostgreSQL 16 locale a
   (anciens résultats conservés en lecture, avec « Retirer »).
 - Script SQL 14 : lecture `evaluation_eleve` par l'enseignante de l'élève, `copie_evaluation` par l'élève, fichiers
   `copie-evaluation`. Testé en local (Postgres) ; parcours navigateur 18/18, visuel 183 pages.
+
+## 17 décembre (14 h) · Annonces visibles dans les espaces
+- Cause : la collection « annonce » est réservée à l'administration ; aucun écran élève/enseignante ne l'affichait ;
+  une annonce programmée n'était jamais notifiée à sa date.
+- `annonce_recue` : une copie par destinataire (cible résolue par l'administration), retirée à l'expiration ou au retrait.
+  Encart « Annonce de Maison Hafidat » en tête des accueils élève et enseignante (« Masquer » par appareil).
+- Notifications : identifiants fixes `annonce-<id>-<type>-<personne>` (publication immédiate par l'administration) ;
+  annonces programmées envoyées par le moteur de la fonction (version « 2026-12-17 · annonces »), sans doublon,
+  soumises à la règle « Communications de l'administration ».
+- Script SQL 15 : lecture de `annonce_recue` par la seule destinataire. Testé (Postgres local, navigateur).

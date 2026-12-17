@@ -21,7 +21,7 @@ import { createClient } from 'npm:@supabase/supabase-js@2'
 import webpush from 'npm:web-push@3.6.7'
 
 const APPLICATION = 'https://app.maisonhafidat.com'
-const VERSION = '2026-12-17 · notifications'
+const VERSION = '2026-12-17 · annonces'
 const SEUIL_ALERTE = 2
 const serveur = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!, { auth: { persistSession: false, autoRefreshToken: false } })
 
@@ -664,7 +664,8 @@ async function moteurNotifs() {
   for (const cle of rotationsModifiees)
     await serveur.from('enregistrements').upsert({ collection: 'notif_rotation', cle, donnees: rotation.get(cle) }, { onConflict: 'collection,cle' })
   const perso = await rappelsPersonnels(maintenant)
-  return { envois: compteur, rappelsPersonnels: perso }
+  const annonces = await annoncesProgrammees()
+  return { envois: compteur, rappelsPersonnels: perso, annonces }
 }
 
 const PAGES_AUTO: Record<string, { eleve: string; enseignante: string }> = {
@@ -690,6 +691,26 @@ async function alerteEnseignante(n: any, ens: string, d: string, profils: Ligne[
   // Récapitulatif par e-mail à l'administration (une fois par jour, si la clé Brevo est enregistrée).
   const { error } = await serveur.from('enregistrements').insert({ collection: 'relance', cle: `recap-suivis-${d}`, donnees: { id: `recap-suivis-${d}`, date: d, motif: 'Récapitulatif des suivis non renseignés', par: 'Automatique' } })
   if (!error) await alertes(true)
+}
+
+/** Annonces arrivées à leur date de publication : notification à chaque destinataire, une seule fois
+ *  (même identifiant que celui utilisé par l'administration pour une publication immédiate). */
+async function annoncesProgrammees() {
+  const auj = aujourdhui()
+  let n = 0
+  for (const l of await lignes('annonce_recue')) {
+    const a = l.donnees
+    if (!a?.notifier || !a.debut || a.debut > auj || (a.fin && a.fin < auj)) continue
+    const pour = l.eleve ? { type: 'eleve' as const, id: l.eleve } : l.enseignante ? { type: 'enseignante' as const, id: l.enseignante } : null
+    if (!pour) continue
+    const id = `annonce-${a.id}-${pour.type}-${pour.id}`
+    const { data: deja } = await serveur.from('enregistrements').select('cle').eq('collection', 'notification').eq('cle', id).maybeSingle()
+    if (deja) continue
+    const texte = String(a.texte ?? '')
+    await notifier({ id, pour, categorie: 'institut', titre: `Annonce : ${a.titre}`, detail: texte.length > 140 ? texte.slice(0, 137) + '…' : texte || undefined, lien: `/${pour.type}`, action: 'Lire l’annonce' }, pour.type === 'eleve' ? 'communication-admin' : 'ens-communication-admin')
+    n++
+  }
+  return n
 }
 
 /** Rappels personnels des élèves : envoyés une seule fois par occurrence, à l'heure de leur appareil. */

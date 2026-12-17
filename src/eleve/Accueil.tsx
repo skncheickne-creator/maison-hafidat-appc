@@ -21,6 +21,7 @@ import EncartSondages from '../sondages/Encart'
 import { ProchainCours } from '../planning/Eleve'
 import { EncartDevoirs } from '../devoirs/Pages'
 import { EncartEvaluations } from '../evaluations/Eleve'
+import { AnnoncesAccueil } from '../annonces/recues'
 import { MesCoursDuJour } from '../planning/Cartes'
 import { useMoualima } from '../planning/Eleve'
 
@@ -63,6 +64,8 @@ export default function Accueil() {
         </div>
         <ClocheNotifs notifs={notifs} categories={categoriesEleve} marquer={marquer} archiver={archiver} supprimer={supprimer} lienTout="/eleve/notifications" />
       </header>
+
+      <AnnoncesAccueil />
 
       <div className="bureau-colonnes">
       <div className="col-principale">
