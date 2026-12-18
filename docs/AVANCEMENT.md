@@ -109,3 +109,19 @@ Le script 11 corrige cette règle. Vérifié sur une base PostgreSQL 16 locale a
   (`couvertureOriginale`, « Revenir à l'image d'origine » dans « Modifier »).
 - Ressource publiée sans image : couverture créée automatiquement aux couleurs de Maison Hafidat.
 - Polices des couvertures chargées depuis `public/polices` (Cormorant Garamond, Lato) : rendu correct même sans Google Fonts.
+
+## 18 décembre · Génération des programmes d'après les acquis réels
+- Cause : l'apprentissage allait du point de départ jusqu'à la fin du Coran sans consulter Mon Coran ; la révision
+  reposait sur une liste figée ; le jadid couvrait l'étendue de pages entre la première et la dernière portion.
+- Moteur (`moteur.ts`) : parcours au verset près (`ordreApprentissage`), sens croissant ou décroissant, saut automatique
+  des versets maîtrisés ou à consolider (sauf `reapprendre`, ou `ignorerAcquis`), portions en versets ou en pages
+  (poids réel des versets), libellés précis (v. a–b · p.), `Tache.versets` ; jadid = versets réellement appris ;
+  révision `acquisAuto` = acquis de Mon Coran à chaque génération ; `Contexte` (memorises, depuis, appris).
+- Réajustement (`reajuster.ts`, `Reajustement.tsx`) : analyse des tâches à venir sur des acquis et des acquis hors
+  révision ; réajustement à partir d'aujourd'hui sans toucher au passé, aux tâches déplacées (`manuel`) ni retirées
+  (`retirees`) ; anciens programmes lus d'après leurs libellés (pages, demi-pages, versets). Proposé à l'élève
+  (Mon programme) et à l'enseignante (page Progression de l'élève).
+- Éditeur et assistant : sens d'apprentissage, « Les sauter / Les apprendre aussi », passages à réapprendre,
+  révision « Mes acquis de Mon Coran » ; l'assistant comprend « à l'envers », « en partant de la fin »…
+- Tests : 35 contrôles moteur (5 profils dont acquis dispersés et décroissant), 11 contrôles de réajustement,
+  10 contrôles navigateur, crawl 416.

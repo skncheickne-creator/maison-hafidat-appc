@@ -10,8 +10,12 @@ import { Retour } from '../commun/Icones'
 import { JUZ_NOMS } from '../donnees/noms'
 import { EditeurPassage, Palette } from './Champs'
 import { CATEGORIES_BASE, JOURS, PALETTE, ajouterJours, aujourdhuiIso, dateAbregee, dateLongue, generer, joursEntre, jourSemaine, libellePassage, lundiDe, nbVersets, nomSourate,
-  nouvelId, pagesDe, pagesJuz, type Categorie, type Consigne, type Parametres, type Passage, type Tache } from './moteur'
+  nouvelId, pagesDe, pagesJuz, premierVersetPage, type Categorie, type Consigne, type Parametres, type Passage, type Tache } from './moteur'
 import { enregistrerProgramme, programmeActuel } from './store'
+import { contexteEleve } from './contexte'
+import { retireesApresAjustement } from './reajuster'
+import { arrondiPages, memorise, statistiques } from '../progression/calcul'
+import { progressionActuelle } from '../progression/store'
 import { CarteTache } from './VueProgramme'
 import { enregistrerAlternatif, nomAlternatif, programmeEnEdition } from './alternatifs'
 /** Programme alternatif en cours d'édition (« ?alt=… » dans l'adresse), sinon le programme habituel. */
@@ -37,9 +41,15 @@ function brouillonInitial(): Brouillon {
 }
 
 const AUTRES = (cat: string) => !['revision', 'apprentissage', 'jadid'].includes(cat)
+/** Un parcours d'apprentissage va du point de départ jusqu'à la fin du Coran, dans le sens choisi. */
+function finSelonSens(p: Passage, sens: 'croissant' | 'decroissant'): Passage {
+  if (sens === 'decroissant') return p.type === 'pages' ? { type: 'versets', de: premierVersetPage(p.de), a: { s: 1, a: 7 } } : { ...p, a: { s: 1, a: 7 } }
+  return p.type === 'pages' ? { ...p, a: 604 } : { ...p, a: { s: 114, a: 6 } }
+}
+
 function consigneVierge(cat: string): Consigne {
   const base = { id: nouvelId('c'), cat, mode: 'repartir' as const }
-  if (cat === 'revision') return { ...base, acquis: [{ type: 'pages', de: 582, a: 604 }] }
+  if (cat === 'revision') return { ...base, acquis: [], acquisAuto: true }
   if (cat === 'apprentissage') return { ...base, passage: { type: 'versets', de: { s: 68, a: 1 }, a: { s: 114, a: 6 } }, quantite: { valeur: 0.5, unite: 'page' } }
   if (cat === 'jadid') return { ...base, mode: 'quotidien', derniersJours: 5 }
   return { ...base, portee: 'semaine', passages: [{ type: 'pages', de: 2, a: 11 }] }
@@ -232,15 +242,33 @@ function FeuilleTache({ initiale, nouvelle, categories, repos, aApprentissage, o
       {c.cat === 'revision' && (
         <>
           <Rubrique titre="Mes acquis à réviser" aide="Tes révisions seront automatiquement réparties sur les jours sélectionnés.">
-            {listePassages(c.acquis ?? [], (l) => change({ acquis: l }), 'Ajouter un passage', { type: 'pages', de: 1, a: 21 })}
+            <Segments etiquette="Acquis à réviser" valeur={c.acquisAuto ? 'auto' : 'liste'} options={[['auto', 'Mes acquis de Mon Coran'], ['liste', 'Une sélection']]}
+              onChange={(v) => change(v === 'auto' ? { acquisAuto: true } : { acquisAuto: false, acquis: c.acquis?.length ? c.acquis : [{ type: 'pages', de: 582, a: 604 }] })} />
+            {c.acquisAuto
+              ? <p style={{ margin: '10px 0 0', fontSize: 13.5, lineHeight: 1.5 }}>{(() => { const n = memorise(statistiques(progressionActuelle().memo).global); return n > 0 ? `${arrondiPages(n)} pages mémorisées dans Mon Coran. Elles sont reprises à chaque actualisation : tes nouveaux acquis s’y ajoutent automatiquement.` : 'Aucun acquis n’est encore renseigné dans Mon Coran : renseigne-les d’abord, ou choisis « Une sélection ».' })()}</p>
+              : <div style={{ marginTop: 12 }}>{listePassages(c.acquis ?? [], (l) => change({ acquis: l }), 'Ajouter un passage', { type: 'pages', de: 1, a: 21 })}</div>}
           </Rubrique>
         </>
       )}
 
       {c.cat === 'apprentissage' && c.passage && (
         <>
+          <Rubrique titre="Sens d’apprentissage">
+            <Segments etiquette="Sens d’apprentissage" valeur={c.sens ?? 'croissant'} options={[['croissant', 'Al-Fatiha → An-Nas'], ['decroissant', 'An-Nas → Al-Fatiha']]}
+              onChange={(v) => { const sens = v as 'croissant' | 'decroissant'; change({ sens, passage: finSelonSens(c.passage!, sens) }) }} />
+          </Rubrique>
           <Rubrique titre="Point de départ">
-            <EditeurPassage debutSeulement valeur={c.passage} onChange={(p) => change({ passage: p.type === 'pages' ? { ...p, a: 604 } : { ...p, a: { s: 114, a: 6 } } })} />
+            <EditeurPassage debutSeulement valeur={c.passage} onChange={(p) => change({ passage: finSelonSens(p, c.sens ?? 'croissant') })} />
+          </Rubrique>
+          <Rubrique titre="Passages déjà mémorisés" aide="D’après Mon Coran, au verset près. Si un passage connu se trouve sur ton parcours, tu passes directement au suivant.">
+            <Segments etiquette="Passages déjà mémorisés" valeur={c.ignorerAcquis ? 'inclure' : 'sauter'} options={[['sauter', 'Les sauter'], ['inclure', 'Les apprendre aussi']]}
+              onChange={(v) => change({ ignorerAcquis: v === 'inclure' })} />
+            {!c.ignorerAcquis && (
+              <div style={{ marginTop: 12 }}>
+                <p className="discret" style={{ margin: '0 0 6px', fontSize: 13 }}>Passages connus à réapprendre malgré tout (facultatif) :</p>
+                {listePassages(c.reapprendre ?? [], (l) => change({ reapprendre: l.length ? l : undefined }), 'Ajouter un passage à réapprendre', { type: 'versets', de: { s: 78, a: 1 }, a: { s: 78, a: 40 } })}
+              </div>
+            )}
           </Rubrique>
           <Rubrique titre="Chaque jour">
             <Segments etiquette="Quantité par jour" valeur={quantiteVersets ? 'v' : c.quantite?.valeur === 0.5 ? '0.5' : c.quantite?.valeur === 1 ? '1' : c.quantite?.valeur === 2 ? '2' : null}
@@ -345,7 +373,7 @@ export default function EditeurManuel() {
   const [alerte, setAlerte] = useState<string | null>(null)
   const [etape, setEtape] = useState<'travail' | 'apercu'>('travail')
 
-  const generees = useMemo(() => generer(par, consignes), [par, consignes])
+  const generees = useMemo(() => generer(par, consignes, contexteEleve()), [par, consignes])
   const [taches, setTaches] = useState<Tache[]>(generees)
   const [ajuste, setAjuste] = useState(false)
   useEffect(() => { setTaches(generees); setAjuste(false) }, [generees])
@@ -368,11 +396,11 @@ export default function EditeurManuel() {
   const valider = () => {
     const alt = altCourant()
     if (alt) {
-      enregistrerAlternatif(alt, { parametres: par, consignes, categories, taches, source: 'manuel' })
+      enregistrerAlternatif(alt, { parametres: par, consignes, categories, taches, source: 'manuel', retirees: retireesApresAjustement(generees, taches) })
       naviguer('/eleve/coran', { state: { message: `« ${nomAlternatif(alt)} » est enregistré. Ton programme habituel reste inchangé.` } })
       return
     }
-    enregistrerProgramme({ parametres: par, consignes, categories, taches, source: 'manuel' })
+    enregistrerProgramme({ parametres: par, consignes, categories, taches, source: 'manuel', retirees: retireesApresAjustement(generees, taches) })
     naviguer('/eleve/coran', { state: { message: 'Ton programme est enregistré. Il apparaît aussi dans ton suivi du jour.' } })
   }
   const categorie = (cle: string) => categories.find((k) => k.cle === cle) ?? { cle, nom: cle, couleur: '#7A6456' }
@@ -420,7 +448,7 @@ export default function EditeurManuel() {
                         {menu === t.id && (
                           <div style={{ display: 'flex', gap: 14, flexWrap: 'wrap', alignItems: 'center', padding: '8px 2px 2px', animation: 'apparition 180ms ease-out' }}>
                             <label style={{ fontSize: 13, display: 'flex', alignItems: 'center', gap: 6 }}>Déplacer au
-                              <select value={t.date} onChange={(e) => { setTaches(taches.map((x) => (x.id === t.id ? { ...x, date: e.target.value } : x)).sort((x, y) => x.date.localeCompare(y.date))); setAjuste(true); setMenu(null) }}
+                              <select value={t.date} onChange={(e) => { setTaches(taches.map((x) => (x.id === t.id ? { ...x, date: e.target.value, manuel: true } : x)).sort((x, y) => x.date.localeCompare(y.date))); setAjuste(true); setMenu(null) }}
                                 style={{ height: 34, borderRadius: 8, border: '1px solid var(--sable-fonce)', background: 'var(--beige-clair)', font: '16px var(--texte)', maxWidth: 190 }}>
                                 {dates.map((x) => <option key={x} value={x}>{JOURS[jourSemaine(x)]} {x.slice(8)}/{x.slice(5, 7)}</option>)}
                               </select>

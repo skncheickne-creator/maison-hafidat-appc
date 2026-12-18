@@ -12,7 +12,8 @@ import { lireCours } from '../cours/store'
 import { arrondiPages, memorise, passagesMemorises, statistiques } from '../progression/calcul'
 import { progressionActuelle } from '../progression/store'
 import { CATEGORIES_BASE, JOURS, ajouterJours, dateCourte, generer, joursEntre, jourSemaine, libellePassage, lundiDe, nbVersets, nomSourate, nouvelId, pagesDe, resumeConsigne, resumeRevision,
-  type Categorie, type Consigne, type Parametres, type Passage } from './moteur'
+  premierVersetPage, type Categorie, type Consigne, type Parametres, type Passage } from './moteur'
+import { contexteEleve } from './contexte'
 import { comprendre, joursCites, mode as modeCite, normaliser, passagesCites, quantite as quantiteCitee, type Intention } from './comprendre'
 import { CLE_BROUILLON, periodeParDefaut } from './EditeurManuel'
 import { comprendreAvecIA } from './ia'
@@ -63,7 +64,7 @@ interface Brouillon {
   reposDit: boolean
   acquis: Passage[]
   revision?: { sourates?: boolean; jours?: number[] }
-  appr?: { quantite?: { valeur: number; unite: 'page' | 'verset' }; depart?: Passage; jours?: number[] }
+  appr?: { quantite?: { valeur: number; unite: 'page' | 'verset' }; depart?: Passage; jours?: number[]; sens?: 'croissant' | 'decroissant' }
   jadid?: { derniersJours?: number; passage?: Passage }
   autres: Record<string, Autre>
   devoir?: boolean
@@ -73,11 +74,16 @@ const NOMS: Record<string, string> = Object.fromEntries(CATEGORIES_BASE.map((c) 
 
 function versConsignes(b: Brouillon): Consigne[] {
   const c: Consigne[] = []
-  if (b.revision && b.acquis.length) c.push({ id: 'revision', cat: 'revision', mode: 'repartir', acquis: b.acquis, sourates: b.revision.sourates, jours: b.revision.jours })
+  // Révision de tous les acquis de Mon Coran : reprise automatiquement à chaque actualisation (nouveaux acquis compris).
+  const auto = b.acquis.length > 0 && JSON.stringify(b.acquis) === JSON.stringify(acquisProgression())
+  if (b.revision && b.acquis.length) c.push({ id: 'revision', cat: 'revision', mode: 'repartir', acquis: b.acquis, acquisAuto: auto, sourates: b.revision.sourates, jours: b.revision.jours })
   if (b.appr?.quantite && b.appr.depart) {
     const d = b.appr.depart
-    const passage: Passage = d.type === 'pages' ? { type: 'pages', de: d.de, a: 604 } : { type: 'versets', de: d.de, a: { s: 114, a: 6 } }
-    c.push({ id: 'apprentissage', cat: 'apprentissage', mode: 'repartir', passage, quantite: b.appr.quantite, jours: b.appr.jours })
+    const sens = b.appr.sens ?? 'croissant'
+    const de = d.type === 'pages' ? premierVersetPage(d.de) : d.de
+    const passage: Passage = sens === 'decroissant' ? { type: 'versets', de, a: { s: 1, a: 7 } } : d.type === 'pages' ? { type: 'pages', de: d.de, a: 604 } : { type: 'versets', de: d.de, a: { s: 114, a: 6 } }
+    // Les passages déjà mémorisés (Mon Coran) sont sautés automatiquement par le moteur.
+    c.push({ id: 'apprentissage', cat: 'apprentissage', mode: 'repartir', passage, quantite: b.appr.quantite, jours: b.appr.jours, sens })
   }
   if (b.jadid) c.push({ id: 'jadid', cat: 'jadid', mode: 'quotidien', derniersJours: b.jadid.derniersJours ?? 5, passage: b.jadid.passage })
   for (const [cat, a] of Object.entries(b.autres)) if (a.passage && (a.mode || (a.jours?.length === 1))) {
@@ -164,9 +170,10 @@ function appliquer(b0: Brouillon, intentions: Intention[], sujet: string | undef
         if (it.sourates !== undefined) faits.push(it.sourates ? 'Ta révision se fera par sourates entières.' : 'Ta révision se fera par pages.')
         break
       case 'apprentissage':
-        b.appr = { ...(b.appr ?? {}), ...(it.quantite ? { quantite: it.quantite } : {}), ...(it.depart ? { depart: it.depart } : {}), ...(it.jours ? { jours: it.jours } : {}) }
+        b.appr = { ...(b.appr ?? {}), ...(it.quantite ? { quantite: it.quantite } : {}), ...(it.depart ? { depart: it.depart } : {}), ...(it.jours ? { jours: it.jours } : {}), ...(it.sens ? { sens: it.sens } : {}) }
+        if (it.sens) faits.push(it.sens === 'decroissant' ? 'Sens d’apprentissage : des dernières sourates vers les premières.' : 'Sens d’apprentissage : dans l’ordre du mushaf.')
         if (it.quantite) faits.push(`Apprentissage : ${it.quantite.unite === 'page' ? (it.quantite.valeur < 1 ? 'une demi-page' : `${it.quantite.valeur} page${it.quantite.valeur > 1 ? 's' : ''}`) : `${it.quantite.valeur} versets`} par jour.`)
-        if (it.depart) faits.push(`Départ de l’apprentissage : ${it.depart.type === 'pages' ? `page ${it.depart.de}` : `${libellePassage(it.depart).titre} ${it.depart.de.s}:${it.depart.de.a}`}.`)
+        if (it.depart) faits.push(`Départ de l’apprentissage : ${it.depart.type === 'pages' ? `page ${it.depart.de}` : `${libellePassage(it.depart).titre} ${it.depart.de.s}:${it.depart.de.a}`}. Les passages que tu as déjà mémorisés (Mon Coran) seront sautés automatiquement.`)
         break
       case 'jadid': b.jadid = { ...(b.jadid ?? {}), ...it }; faits.push(it.passage ? `Jadid récent : ${libPassage(it.passage)} chaque jour.` : `Jadid récent : ce que tu as appris ces ${it.derniersJours ?? b.jadid.derniersJours ?? 5} derniers jours.`); break
       case 'passage': {
@@ -252,7 +259,7 @@ export default function Assistant() {
 
   const consignes = useMemo(() => versConsignes(b), [b])
   const categories = useMemo(() => (b.devoir ? [...CATEGORIES_BASE, CAT_DEVOIR] : CATEGORIES_BASE), [b.devoir])
-  const taches = useMemo(() => generer(b.par, consignes), [b.par, consignes])
+  const taches = useMemo(() => generer(b.par, consignes, contexteEleve()), [b.par, consignes])
   const dernierApercu = [...messages].reverse().find((m) => m.apercu)?.id
 
   useEffect(() => { fil.current?.scrollTo({ top: fil.current.scrollHeight, behavior: 'smooth' }) }, [messages, reflechit])
@@ -282,7 +289,7 @@ export default function Assistant() {
       const sortie: Message[] = []
       if (valider) {
         const cs = versConsignes(nb)
-        const ts = generer(nb.par, cs)
+        const ts = generer(nb.par, cs, contexteEleve())
         if (ts.length === 0) sortie.push(msgA(['Il n’y a encore rien à enregistrer. Dis-moi ce que tu veux travailler.']))
         else {
           const nouveau = { parametres: nb.par, consignes: cs, categories: nb.devoir ? [...CATEGORIES_BASE, CAT_DEVOIR] : CATEGORIES_BASE, taches: ts, source: 'assistant' as const }

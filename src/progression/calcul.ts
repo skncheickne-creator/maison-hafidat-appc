@@ -127,3 +127,20 @@ export function comptePortion(q: (Qualite | undefined)[], s: number, de: number,
   for (let k = de; k <= a; k++) { c.total++; const x = q[idVerset(s, k)]; if (x) c[x]++ }
   return c
 }
+
+/** Sourate et verset d'un index global (inverse de idVerset). */
+export function refVerset(id: number): { s: number; a: number } {
+  let lo = 1, hi = 114
+  while (lo < hi) { const m = (lo + hi + 1) >> 1; if (decalage[m] <= id) lo = m; else hi = m - 1 }
+  return { s: lo, a: id - decalage[lo] + 1 }
+}
+export const premierIdSourate = (s: number) => decalage[s]
+export const dernierIdSourate = (s: number) => decalage[s] + SOURATES[s - 1][1] - 1
+
+/** Versets réellement mémorisés (maîtrisés ou à consolider) : la base du programme. */
+export function versetsMemorises(m: Memorisation): Uint8Array {
+  const q = qualitesVersets(m)
+  const r = new Uint8Array(NB_VERSETS_TOTAL)
+  for (let v = 0; v < NB_VERSETS_TOTAL; v++) if (q[v] === 'maitrise' || q[v] === 'consolider') r[v] = 1
+  return r
+}

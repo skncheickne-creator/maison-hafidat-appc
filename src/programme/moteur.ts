@@ -3,6 +3,7 @@
 // l'assistant ou l'élève lui donnent des consignes structurées, il produit les tâches jour par jour.
 
 import { DEBUT_PAGE, DEBUT_JUZ, NB_PAGES, SOURATES } from '../donnees/mushaf'
+import { NB_VERSETS_TOTAL, dernierIdSourate, idVerset, pageVerset, poidsVerset, premierIdSourate, refVerset } from '../progression/calcul'
 
 export type Ref = { s: number; a: number }
 export type Passage =
@@ -10,6 +11,9 @@ export type Passage =
   | { type: 'pages'; de: number; a: number }
 
 export type Mode = 'repartir' | 'quotidien'
+/** Sens d'apprentissage : croissant (Al-Fatiha → An-Nas) ou décroissant (sourates de la fin vers le début,
+ *  chaque sourate étant apprise de son premier à son dernier verset). */
+export type Sens = 'croissant' | 'decroissant'
 export type Portee = 'semaine' | 'periode'
 
 export interface Consigne {
@@ -28,6 +32,24 @@ export interface Consigne {
   sourates?: boolean
   derniersJours?: number
   note?: string
+  /** Apprentissage : sens du parcours (croissant par défaut). */
+  sens?: Sens
+  /** Apprentissage : passages déjà mémorisés à réapprendre malgré tout (choix de l'élève ou de l'enseignante). */
+  reapprendre?: Passage[]
+  /** Apprentissage : ne pas sauter les passages mémorisés (désactive le saut automatique). */
+  ignorerAcquis?: boolean
+  /** Révision : acquis repris de « Mon Coran » à chaque génération ou actualisation (au lieu d'une liste figée). */
+  acquisAuto?: boolean
+}
+
+/** Ce que le générateur sait de l'élève au moment de générer. */
+export interface Contexte {
+  /** Versets mémorisés (1 = maîtrisé ou à consolider), indexés par idVerset. */
+  memorises?: ArrayLike<number>
+  /** Ne produire que les tâches à partir de cette date (actualisation : le passé est conservé tel quel). */
+  depuis?: string
+  /** Versets déjà travaillés en apprentissage avant « depuis », par date (suite du parcours et jadid). */
+  appris?: Record<string, [number, number][]>
 }
 
 export interface Categorie { cle: string; nom: string; couleur: string; perso?: boolean }
@@ -42,6 +64,10 @@ export interface Tache {
   detail: string
   pages?: [number, number]
   consigne?: string
+  /** Versets couverts (intervalles d'index globaux) : apprentissage et jadid. */
+  versets?: [number, number][]
+  /** Tâche déplacée ou ajoutée à la main : jamais remplacée lors d'une actualisation. */
+  manuel?: boolean
 }
 
 export const CATEGORIES_BASE: Categorie[] = [
@@ -211,16 +237,117 @@ export function joursTravail(par: Parametres, jours?: number[], libres = false) 
   return joursEntre(par.debut, par.fin).filter((d) => !par.repos.includes(jourSemaine(d)) && (!jours || jours.length === 0 || jours.includes(jourSemaine(d))))
 }
 
+/* ---------- Parcours d'apprentissage au verset près ---------- */
+
+/** Ensemble de versets (index globaux) couverts par une liste de passages. */
+export function versetsDe(liste: Passage[] = []): Set<number> {
+  const r = new Set<number>()
+  for (const p of liste) {
+    const de = p.type === 'versets' ? p.de : premierVersetPage(Math.min(p.de, p.a))
+    const a = p.type === 'versets' ? p.a : dernierVersetPage(Math.max(p.de, p.a))
+    let i = idVerset(de.s, de.a), j = idVerset(a.s, a.a)
+    if (i > j) [i, j] = [j, i]
+    for (let v = i; v <= j; v++) r.add(v)
+  }
+  return r
+}
+
+/** Ordre des versets à apprendre, selon le sens, à partir du point de départ du passage. */
+export function ordreApprentissage(passage: Passage, sens: Sens = 'croissant'): number[] {
+  const de = passage.type === 'versets' ? passage.de : premierVersetPage(passage.de)
+  const fin = passage.type === 'versets' ? passage.a : dernierVersetPage(passage.a)
+  const i0 = idVerset(de.s, de.a), i1 = idVerset(fin.s, fin.a)
+  const r: number[] = []
+  if (sens === 'croissant') {
+    for (let v = Math.min(i0, i1); v <= Math.max(i0, i1); v++) r.push(v)
+    return i0 <= i1 ? r : r.reverse()
+  }
+  // Décroissant : sourate de départ (à partir du verset de départ), puis les sourates précédentes, jusqu'à la sourate d'arrivée.
+  const sFin = Math.min(de.s, fin.s)
+  for (let s = de.s; s >= sFin; s--) {
+    const debut = s === de.s ? i0 : premierIdSourate(s)
+    const dernier = s === fin.s && fin.s < de.s ? idVerset(fin.s, fin.a) : dernierIdSourate(s)
+    for (let v = debut; v <= dernier; v++) r.push(v)
+  }
+  return r
+}
+
+/** Regroupe des index de versets en intervalles contigus. */
+export function enIntervalles(ids: number[]): [number, number][] {
+  const r: [number, number][] = []
+  for (const v of [...ids].sort((x, y) => x - y)) {
+    const der = r[r.length - 1]
+    if (der && v === der[1] + 1) der[1] = v; else if (!der || v > der[1]) r.push([v, v])
+  }
+  return r
+}
+
+/** Libellé d'une portion faite d'un ou plusieurs intervalles de versets (découpés par sourate). */
+export function libelleVersets(iv: [number, number][]): { titre: string; detail: string; pages: [number, number] } {
+  const morceaux: { s: number; a1: number; a2: number }[] = []
+  for (const [i, j] of iv) {
+    let v = i
+    while (v <= j) {
+      const r = refVerset(v)
+      const fin = Math.min(j, dernierIdSourate(r.s))
+      morceaux.push({ s: r.s, a1: r.a, a2: refVerset(fin).a })
+      v = fin + 1
+    }
+  }
+  const noms: number[] = []
+  morceaux.forEach((m) => { if (noms[noms.length - 1] !== m.s) noms.push(m.s) })
+  const parSourate = noms.map((s) => {
+    const l = morceaux.filter((m) => m.s === s)
+    const entiere = l.length === 1 && l[0].a1 === 1 && l[0].a2 === nbVersets(s)
+    return { s, texte: entiere ? 'sourate entière' : l.map((m) => plage(m.a1, m.a2, 'v.')).join(', ') }
+  })
+  const p1 = Math.min(...iv.map(([i]) => pageVerset(refVerset(i).s, refVerset(i).a)))
+  const p2 = Math.max(...iv.map(([, j]) => pageVerset(refVerset(j).s, refVerset(j).a)))
+  const titre = noms.length === 1 ? nomSourate(noms[0]) : noms.length === 2 && Math.abs(noms[0] - noms[1]) === 1 ? `${nomSourate(noms[0])} → ${nomSourate(noms[1])}` : noms.map(nomSourate).join(' · ')
+  const detail = parSourate.length === 1 ? `${parSourate[0].texte} · ${plage(p1, p2)}` : `${parSourate.map((x) => `${nomSourate(x.s)} ${x.texte}`).join(' · ')} · ${plage(p1, p2)}`
+  return { titre, detail, pages: [p1, p2] }
+}
+
+/** Découpe le parcours (déjà débarrassé des acquis) en portions quotidiennes. */
+function portionSuivante(liste: number[], k: number, q: { valeur: number; unite: 'page' | 'verset' }): { ids: number[]; suite: number } {
+  const ids: number[] = []
+  let i = k, poidsTotal = 0
+  const cible = q.unite === 'page' ? Math.max(0.25, q.valeur) : Math.max(1, Math.round(q.valeur))
+  while (i < liste.length) {
+    const v = liste[i]
+    if (ids.length) {
+      const prec = ids[ids.length - 1]
+      const memeSourate = refVerset(v).s === refVerset(prec).s
+      // En versets, une portion reste dans une même sourate (comme auparavant) ; en pages, elle suit le mushaf.
+      if (q.unite === 'verset' && !memeSourate) break
+      if (q.unite === 'verset' && ids.length >= cible) break
+      if (q.unite === 'page') {
+        const w = poidsVerset(v)
+        if (poidsTotal + w / 2 > cible) break
+        // Changement de sourate après un saut (passage déjà connu) : nouvelle portion le lendemain, sauf si la portion est très courte.
+        if (v !== prec + 1 && !memeSourate && poidsTotal >= cible * 0.4) break
+      }
+    }
+    ids.push(v); poidsTotal += poidsVerset(v); i++
+  }
+  return { ids, suite: i }
+}
+
 let compteur = 0
 const nouvelId = (p: string) => `${p}-${Date.now().toString(36)}-${(compteur++).toString(36)}`
 
-export function generer(par: Parametres, consignes: Consigne[]): Tache[] {
+export function generer(par: Parametres, consignes: Consigne[], ctx: Contexte = {}): Tache[] {
   const taches: Tache[] = []
-  const appris: Map<string, { p1: number; p2: number }> = new Map()
+  // Versets appris jour par jour (avant « depuis » : repris du programme existant), pour la suite et le jadid.
+  const appris: Map<string, [number, number][]> = new Map(Object.entries(ctx.appris ?? {}))
+  const dejaAppris = new Set<number>()
+  for (const iv of appris.values()) for (const [i, j] of iv) for (let v = i; v <= j; v++) dejaAppris.add(v)
   const poids = (d: string) => (par.allege.includes(jourSemaine(d)) ? 0.5 : 1)
   const motifSemaine = [0, 1, 2, 3, 4, 5, 6].filter((j) => !par.repos.includes(j))
-  const ajoute = (c: Consigne, date: string, l: { titre: string; detail: string; pages?: [number, number] }) =>
-    taches.push({ id: nouvelId('t'), date, cat: c.cat, titre: l.titre, detail: l.detail, pages: l.pages, consigne: c.id })
+  const ajoute = (c: Consigne, date: string, l: { titre: string; detail: string; pages?: [number, number]; versets?: [number, number][] }) => {
+    if (ctx.depuis && date < ctx.depuis) return
+    taches.push({ id: nouvelId('t'), date, cat: c.cat, titre: l.titre, detail: l.detail, pages: l.pages, consigne: c.id, ...(l.versets ? { versets: l.versets } : {}) })
+  }
 
   // L'apprentissage passe en premier : le jadid récent en dépend.
   const ordre = [...consignes].sort((x, y) => (x.cat === 'apprentissage' ? -1 : 0) - (y.cat === 'apprentissage' ? -1 : 0))
@@ -229,8 +356,9 @@ export function generer(par: Parametres, consignes: Consigne[]): Tache[] {
     const jours = joursTravail(par, c.jours, c.joursLibres)
     if (jours.length === 0) continue
 
-    if (c.cat === 'revision' && c.acquis?.length) {
-      const pages = pagesAcquises(c.acquis)
+    const acquisRevision = c.cat === 'revision' && c.acquisAuto && ctx.memorises ? passagesDeVersets(ctx.memorises) : c.acquis
+    if (c.cat === 'revision' && acquisRevision?.length) {
+      const pages = pagesAcquises(acquisRevision)
       if (pages.length === 0) continue
       const motif = c.joursLibres && c.jours?.length ? [0, 1, 2, 3, 4, 5, 6].filter((j) => c.jours!.includes(j)) : c.jours?.length ? motifSemaine.filter((j) => c.jours!.includes(j)) : motifSemaine
       const sommeSemaine = motif.reduce((t, j) => t + (par.allege.includes(j) ? 0.5 : 1), 0) || 1
@@ -266,58 +394,36 @@ export function generer(par: Parametres, consignes: Consigne[]): Tache[] {
     }
 
     if (c.cat === 'apprentissage' && c.passage && c.quantite) {
-      const q = c.quantite
-      if (q.unite === 'page') {
-        const [debut, fin] = pagesDe(c.passage)
-        if (q.valeur < 1) {
-          let p = debut, moitie = 1
-          for (const d of jours) {
-            if (p > fin) break
-            ajoute(c, d, { titre: libellePages(p, p).titre, detail: `p. ${p} · ${moitie === 1 ? '1re' : '2e'} moitié`, pages: [p, p] })
-            appris.set(d, { p1: p, p2: p })
-            if (moitie === 1) moitie = 2; else { moitie = 1; p++ }
-          }
-        } else {
-          const pas = Math.max(1, Math.round(q.valeur))
-          let p = debut
-          for (const d of jours) {
-            if (p > fin) break
-            const p2 = Math.min(fin, p + pas - 1)
-            ajoute(c, d, { ...libellePages(p, p2), pages: [p, p2] })
-            appris.set(d, { p1: p, p2 })
-            p = p2 + 1
-          }
-        }
-      } else {
-        let r: Ref | null = c.passage.type === 'versets' ? c.passage.de : premierVersetPage(c.passage.de)
-        const fin: Ref = c.passage.type === 'versets' ? c.passage.a : dernierVersetPage(c.passage.a)
-        for (const d of jours) {
-          if (!r || cmp(r, fin) > 0) break
-          const de: Ref = r
-          let a: Ref = r
-          for (let k = 1; k < q.valeur; k++) {
-            const suiv = versetSuivant(a)
-            if (!suiv || suiv.s !== de.s || cmp(suiv, fin) > 0) break
-            a = suiv
-          }
-          ajoute(c, d, { ...libellePassage({ type: 'versets', de, a }), pages: pagesDe({ type: 'versets', de, a }) })
-          appris.set(d, { p1: pageDe(de), p2: pageDe(a) })
-          r = versetSuivant(a)
-        }
+      // Parcours au verset près, dans le sens choisi, sans les passages déjà mémorisés (sauf ceux à réapprendre)
+      // ni ceux déjà travaillés avant l'actualisation : on passe directement au prochain passage non mémorisé.
+      const aReapprendre = versetsDe(c.reapprendre)
+      const exclu = (v: number) => dejaAppris.has(v) || (!c.ignorerAcquis && !!ctx.memorises?.[v] && !aReapprendre.has(v))
+      const liste = ordreApprentissage(c.passage, c.sens).filter((v) => !exclu(v))
+      let k = 0
+      for (const d of jours) {
+        if (ctx.depuis && d < ctx.depuis) continue // le passé est déjà dans le programme existant
+        if (k >= liste.length) break
+        const pas = c.quantite.unite === 'page' ? { valeur: c.quantite.valeur * poids(d), unite: 'page' as const } : c.quantite
+        const { ids, suite } = portionSuivante(liste, k, pas)
+        k = suite
+        if (!ids.length) continue
+        const iv = enIntervalles(ids)
+        ajoute(c, d, { ...libelleVersets(iv), versets: iv })
+        appris.set(d, iv)
       }
       continue
     }
 
     if (c.cat === 'jadid' && !c.passage) {
+      // Jadid récent : exactement les versets appris les derniers jours d'apprentissage (pas les passages déjà connus entre eux).
       const n = c.derniersJours ?? 5
       const joursAppr = [...appris.keys()].sort()
       for (const d of jours) {
         const precedents = joursAppr.filter((x) => x < d).slice(-n)
         if (precedents.length === 0) continue
-        const p1 = Math.min(...precedents.map((x) => appris.get(x)!.p1))
-        const p2 = Math.max(...precedents.map((x) => appris.get(x)!.p2))
-        const l = libellePages(p1, p2)
-        ajoute(c, d, { titre: l.titre, detail: `${l.detail} · appris ces ${precedents.length} derniers jours`, pages: [p1, p2] })
+        const iv = enIntervalles(precedents.flatMap((x) => appris.get(x)!.flatMap(([i, j]) => Array.from({ length: j - i + 1 }, (_, m) => i + m))))
+        const l = libelleVersets(iv)
+        ajoute(c, d, { titre: l.titre, detail: `${l.detail} · appris ces ${precedents.length} derniers jours`, pages: l.pages, versets: iv })
       }
       continue
     }
@@ -352,6 +458,21 @@ export function generer(par: Parametres, consignes: Consigne[]): Tache[] {
 
   const rangCat = (k: string) => { const i = CATEGORIES_BASE.findIndex((c) => c.cle === k); return i < 0 ? 99 : i }
   return taches.sort((x, y) => x.date.localeCompare(y.date) || rangCat(x.cat) - rangCat(y.cat))
+}
+
+/** Passages (par sourate) correspondant aux versets marqués. */
+export function passagesDeVersets(m: ArrayLike<number>): Passage[] {
+  const r: Passage[] = []
+  let debut = -1
+  for (let v = 0; v <= NB_VERSETS_TOTAL; v++) {
+    const ok = v < NB_VERSETS_TOTAL && !!m[v] && (debut < 0 || refVerset(v).s === refVerset(debut).s)
+    if (ok && debut < 0) { debut = v; continue }
+    if (!ok && debut >= 0) {
+      r.push({ type: 'versets', de: refVerset(debut), a: refVerset(v - 1) })
+      debut = v < NB_VERSETS_TOTAL && m[v] ? v : -1
+    }
+  }
+  return r
 }
 
 /** Résumé chiffré d'une consigne de révision, pour que l'assistant l'explique. */

@@ -9,6 +9,7 @@ import { moiId } from '../auth/session'
 import { useProfils } from '../profil/store'
 import { useEquipe } from '../profil/equipe'
 import Tracker from './Tracker'
+import BandeauReajustement from '../programme/Reajustement'
 import { ResultatsEvaluations } from '../evaluations/Resultats'
 import { useMesEleves } from '../donnees/mesEleves'
 import { PageJuz, PageSourate } from './Pages'
@@ -64,6 +65,7 @@ export function ProgressionEleve() {
         <Link to={`/enseignante/eleves/${eleve}/devoirs`} style={{ fontSize: 13.5, color: 'var(--bordeaux)', fontWeight: 700 }}>Devoirs ›</Link>
         <Link to={`/enseignante/eleves/${eleve}/evaluations`} style={{ fontSize: 13.5, color: 'var(--bordeaux)', fontWeight: 700 }}>Évaluations ›</Link>
       </p>
+      <BandeauReajustement qui="enseignante" prenom={prenom} />
       <Tracker base={`/enseignante/eleves/${eleve}`} auteur={useAuteur()} />
     </div>
   )

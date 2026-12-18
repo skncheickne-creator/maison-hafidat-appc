@@ -14,6 +14,8 @@ export interface ProgrammeEleve {
   taches: Tache[]
   maj: string
   source: 'demo' | 'manuel' | 'assistant'
+  /** Tâches générées retirées à la main (« consigne|date ») : jamais recréées lors d'une actualisation. */
+  retirees?: string[]
   /**
    * Programme adapté en cours ou prévu (programme alternatif de l'élève), sans son nom ni son motif, qui restent
    * privés : seulement ce qu'il faut pour le suivi, les rappels et les alertes. Le programme habituel n'est pas modifié.

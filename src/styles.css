@@ -678,3 +678,16 @@ input[type="date"]::-webkit-date-and-time-value, input[type="time"]::-webkit-dat
 .annonce-titre { margin: 6px 0 0; font-family: var(--titre); font-size: 22px; font-weight: 600; line-height: 1.2; overflow-wrap: anywhere; }
 .annonce-texte { margin: 6px 0 0; font-size: 15px; line-height: 1.55; white-space: pre-wrap; overflow-wrap: anywhere; }
 .annonce-date { margin: 8px 0 0; font-size: 12.5px; color: var(--discret); }
+
+/* Réajustement du programme d'après Mon Coran */
+.reaj { margin-top: 14px; padding: 16px 18px; border-radius: 14px; background: var(--beige-clair, #FDF2EA); border: 1px solid var(--sable-fonce); border-left: 4px solid var(--bordeaux); display: grid; gap: 10px; }
+.reaj-titre { margin: 0; font-family: var(--titre); font-size: 21px; font-weight: 600; line-height: 1.2; }
+.reaj-texte, .reaj-note { margin: 0; font-size: 13.5px; line-height: 1.5; }
+.reaj-note { color: var(--discret); font-size: 12.5px; }
+.reaj-options { display: grid; gap: 8px; }
+.reaj-option { display: flex; gap: 10px; align-items: flex-start; font-size: 14px; line-height: 1.5; cursor: pointer; }
+.reaj-option input { margin-top: 4px; width: 18px; height: 18px; accent-color: var(--bordeaux); flex-shrink: 0; }
+.reaj-boutons { display: flex; gap: 12px; flex-wrap: wrap; align-items: center; }
+.reaj-boutons .bouton { border-radius: 8px; height: 44px; padding: 0 16px; }
+.reaj-plus-tard { border: 0; background: none; color: var(--discret); font: 14px var(--texte); cursor: pointer; min-height: 44px; }
+.reaj-fait { margin: 14px 0 0; padding: 10px 14px; border-radius: 10px; background: #E9EDDF; color: #3F4A26; font-size: 13.5px; }

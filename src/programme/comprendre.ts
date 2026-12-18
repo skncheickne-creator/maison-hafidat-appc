@@ -11,7 +11,7 @@ export type CatCle = 'revision' | 'apprentissage' | 'jadid' | 'tilawah' | 'lectu
 export type Intention =
   | { type: 'acquis'; passages: Passage[] }
   | { type: 'revision'; sourates?: boolean; jours?: number[] }
-  | { type: 'apprentissage'; quantite?: { valeur: number; unite: 'page' | 'verset' }; depart?: Passage; jours?: number[] }
+  | { type: 'apprentissage'; quantite?: { valeur: number; unite: 'page' | 'verset' }; depart?: Passage; jours?: number[]; sens?: 'croissant' | 'decroissant' }
   | { type: 'jadid'; derniersJours?: number; passage?: Passage }
   | { type: 'passage'; cat: CatCle | string; passage?: Passage; mode?: 'quotidien' | 'repartir'; portee?: 'semaine' | 'periode'; jours?: number[]; nom?: string }
   | { type: 'repos'; jours: number[] }
@@ -31,6 +31,13 @@ const nombre = (m: string) => NOMBRES[m] ?? Number(m)
 const N = '(\\d+|une?|deux|trois|quatre|cinq|six|sept|huit|neuf|dix|onze|douze|quinze|vingt|trente)'
 
 const JOURS_NOMS: [RegExp, number][] = [[/\blundis?\b/, 1], [/\bmardis?\b/, 2], [/\bmercredis?\b/, 3], [/\bjeudis?\b/, 4], [/\bvendredis?\b/, 5], [/\bsamedis?\b/, 6], [/\bdimanches?\b/, 0]]
+/** Sens d'apprentissage évoqué : « à l'envers », « en partant de la fin », « d'An-Nas vers Al-Fatiha », « en remontant »… */
+export function sensCite(t: string): 'croissant' | 'decroissant' | undefined {
+  if (/(a l'envers|en partant de la fin|par la fin|en remontant|decroissant|ordre inverse|de (an-?)?nas vers|depuis (an-?)?nas|du dernier juz|du juz amma vers|de la fin vers le debut)/.test(t)) return 'decroissant'
+  if (/(dans l'ordre du mushaf|ordre croissant|croissant|de (al-?)?fatiha vers|du debut vers la fin)/.test(t)) return 'croissant'
+  return undefined
+}
+
 export function joursCites(t: string): number[] {
   const r = JOURS_NOMS.filter(([re]) => re.test(t)).map(([, j]) => j)
   if (/week-?end/.test(t)) r.push(6, 0)
@@ -218,7 +225,7 @@ export function comprendre(message: string, ref = aujourdhuiIso()): Intention[] 
     }
     if (cat === 'apprentissage') {
       const q = quantite(p)
-      r.push({ type: 'apprentissage', ...(q ? { quantite: q } : {}), ...(passages[0] ? { depart: passages[0] } : {}), ...(jours.length ? { jours } : {}) }); continue
+      r.push({ type: 'apprentissage', ...(q ? { quantite: q } : {}), ...(passages[0] ? { depart: passages[0] } : {}), ...(jours.length ? { jours } : {}), ...(sensCite(p) ? { sens: sensCite(p) } : {}) }); continue
     }
     if (cat === 'jadid') {
       const m = new RegExp(`${N} (?:derniers )?jours`).exec(p)

@@ -1,6 +1,7 @@
 // Onglet « Programme » de Mon Coran : vue Aujourd'hui / Semaine, navigation entre semaines,
 // et point d'entrée « Modifier mon programme » (création manuelle ou assistant coranique).
 
+import BandeauReajustement from './Reajustement'
 import { useEffect, useRef, useState } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { JOURS, JOURS_COURTS, MOIS, ajouterJours, aujourdhuiIso, dateAbregee, dateCourte, dateLongue, jourSemaine, lundiDe, versDate, type Tache } from './moteur'
@@ -219,6 +220,7 @@ export default function VueProgramme() {
           {segment('jour', 'Aujourd’hui')}{segment('semaine', 'Semaine')}
         </div>
       </div>
+      {!actif && <BandeauReajustement qui="eleve" />}
       {actif && (
         <p role="status" style={{ margin: '14px 0 0', padding: '10px 14px', borderRadius: 10, background: '#EFE3D2', fontSize: 13.5, lineHeight: 1.5 }}>
           <strong>« {actif.nom} »</strong> est ton programme en ce moment{actif.activation === 'dates' && actif.fin ? `, jusqu’au ${dateAbregee(actif.fin).replace(/\.$/, '')}` : ''}. Ton programme habituel reprendra ensuite, tel quel.
