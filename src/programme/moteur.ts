@@ -304,7 +304,15 @@ export function libelleVersets(iv: [number, number][]): { titre: string; detail:
   const p1 = Math.min(...iv.map(([i]) => pageVerset(refVerset(i).s, refVerset(i).a)))
   const p2 = Math.max(...iv.map(([, j]) => pageVerset(refVerset(j).s, refVerset(j).a)))
   const titre = noms.length === 1 ? nomSourate(noms[0]) : noms.length === 2 && Math.abs(noms[0] - noms[1]) === 1 ? `${nomSourate(noms[0])} → ${nomSourate(noms[1])}` : noms.map(nomSourate).join(' · ')
-  const detail = parSourate.length === 1 ? `${parSourate[0].texte} · ${plage(p1, p2)}` : `${parSourate.map((x) => `${nomSourate(x.s)} ${x.texte}`).join(' · ')} · ${plage(p1, p2)}`
+  // Pages réellement demandées : un passage sauté au milieu ne doit pas apparaître dans l'étendue affichée.
+  const blocs: [number, number][] = []
+  for (const [i, j] of [...iv].sort((x, y) => x[0] - y[0])) {
+    const a = pageVerset(refVerset(i).s, refVerset(i).a), b = pageVerset(refVerset(j).s, refVerset(j).a)
+    const der = blocs[blocs.length - 1]
+    if (der && a <= der[1] + 1) der[1] = Math.max(der[1], b); else blocs.push([a, b])
+  }
+  const lp = blocs.length === 1 ? plage(p1, p2) : 'p. ' + blocs.map(([a, b]) => (a === b ? `${a}` : `${a}–${b}`)).join(', ').replace(/, ([^,]*)$/, ' et $1')
+  const detail = parSourate.length === 1 ? `${parSourate[0].texte} · ${lp}` : `${parSourate.map((x) => `${nomSourate(x.s)} ${x.texte}`).join(' · ')} · ${lp}`
   return { titre, detail, pages: [p1, p2] }
 }
 
