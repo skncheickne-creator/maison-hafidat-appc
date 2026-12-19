@@ -11,12 +11,12 @@ import { JUZ_NOMS } from '../donnees/noms'
 import { EditeurPassage, Palette } from './Champs'
 import { CATEGORIES_BASE, JOURS, PALETTE, ajouterJours, aujourdhuiIso, dateAbregee, dateLongue, generer, joursEntre, jourSemaine, libellePassage, lundiDe, nbVersets, nomSourate,
   masqueRevision, nouvelId, pagesDe, pagesDuMasque, pagesJuz, premierVersetPage, type Categorie, type Consigne, type Parametres, type Passage, type Tache } from './moteur'
-import { enregistrerProgramme, programmeActuel } from './store'
+import { enregistrerProgramme, jadidSansApprentissage, programmeActuel } from './store'
 import { contexteEleve, validationSuivi } from './contexte'
 import { actualiserProgramme, retireesApresAjustement } from './reajuster'
-import { arrondiPages, memorise, statistiques, versetsAConsolider } from '../progression/calcul'
+import { arrondiPages, memorise, refVerset, statistiques, versetsAConsolider } from '../progression/calcul'
 import { progressionActuelle } from '../progression/store'
-import { CarteTache } from './VueProgramme'
+import { CarteTache, TEXTE_JADID_VIDE } from './VueProgramme'
 import { enregistrerAlternatif, nomAlternatif, programmeEnEdition } from './alternatifs'
 /** Programme alternatif en cours d'édition (« ?alt=… » dans l'adresse), sinon le programme habituel. */
 const altCourant = () => new URLSearchParams(window.location.search).get('alt')
@@ -105,6 +105,15 @@ function resumeCompact(c: Consigne, repos: number[]): { passage: string; jours: 
     if (AUTRES(c.cat)) jt += c.mode === 'quotidien' ? ' · le même passage' : c.portee === 'periode' ? ' · une fois sur la période' : ' · répartie sur la semaine'
   }
   return { passage, jours: jt }
+}
+
+/** Pourquoi une tâche ne produit rien sur la période : affiché, jamais passé sous silence. */
+function aucuneTache(c: Consigne): string {
+  if (c.cat === 'apprentissage') return 'Aucune portion : tout est déjà mémorisé à partir de ce départ, dans ce sens.'
+  if (c.cat === 'revision') return 'Aucune révision : aucun acquis à réviser.'
+  if (c.cat === 'jadid') return 'Aucun jadid : il faut d’abord un apprentissage.'
+  if (c.cat === 'recuperation' && c.acquisAuto) return 'Aucune récupération : aucun passage « à consolider » dans Mon Coran.'
+  return 'Aucune tâche sur cette période.'
 }
 
 /* ---------- Petits éléments ---------- */
@@ -279,6 +288,18 @@ function FeuilleTache({ initiale, nouvelle, categories, par, aApprentissage, onE
     const debut = par.debut, essai = { ...par, fin: ajouterJours(debut, 13) }
     return generer(essai, [{ ...c, jours: undefined, joursLibres: false }], contexteEleve()).find((x) => x.cat === 'apprentissage') ?? false
   }, [c, par])
+  // Départ et sens ne menant qu'à des passages déjà mémorisés : solutions proposées à l'élève.
+  const solutions = useMemo(() => {
+    if (premiere !== false || !c.passage) return null
+    const essai = { ...par, fin: ajouterJours(par.debut, 13) }
+    const premiereDe = (sensX: 'croissant' | 'decroissant', de: { s: number; a: number }) =>
+      generer(essai, [{ ...c, sens: sensX, jours: undefined, joursLibres: false, passage: finSelonSens({ type: 'versets', de, a: de }, sensX) }], contexteEleve()).find((x) => x.cat === 'apprentissage')
+    const de = c.passage.type === 'versets' ? c.passage.de : premierVersetPage(c.passage.de)
+    const autreSens: 'croissant' | 'decroissant' = sens === 'croissant' ? 'decroissant' : 'croissant'
+    const t1 = premiereDe(sens, DEPART[sens])
+    const depart = t1?.versets?.[0] ? refVerset(t1.versets[0][0]) : null
+    return { depart, nomDepart: t1?.titre, autreSens: premiereDe(autreSens, de) ? autreSens : null }
+  }, [premiere, c, par, sens])
   const nbAConsolider = useMemo(() => (c.cat === 'recuperation' ? versetsAConsolider(memo).reduce((s, x) => s + x, 0) : 0), [c.cat, memo])
   const pagesMem = useMemo(() => memorise(statistiques(memo).global), [memo])
   // Charge hebdomadaire des révisions : tous les acquis (ou la sélection) parcourus une fois par semaine.
@@ -340,7 +361,7 @@ function FeuilleTache({ initiale, nouvelle, categories, par, aApprentissage, onE
       pied={
         <div style={{ display: 'flex', alignItems: 'center', gap: 14 }}>
           {!nouvelle && <button type="button" onClick={onSupprimer} style={{ ...lienDiscret, color: '#B3261E', fontWeight: 400 }}>Supprimer</button>}
-          <button type="button" className="bouton" style={{ flex: 1, height: 50 }} disabled={joursEffectifs.length === 0 || vide} onClick={() => onEnregistrer(c)}>{nouvelle ? 'Ajouter' : 'Enregistrer'}</button>
+          <button type="button" className="bouton" style={{ flex: 1, height: 50 }} disabled={joursEffectifs.length === 0 || vide || premiere === false} onClick={() => onEnregistrer(c)}>{nouvelle ? 'Ajouter' : 'Enregistrer'}</button>
         </div>
       }>
 
@@ -363,7 +384,13 @@ function FeuilleTache({ initiale, nouvelle, categories, par, aApprentissage, onE
           <div role="status" style={{ marginTop: 14, padding: '12px 14px', borderRadius: 12, background: BEIGE_SOUTENU, fontSize: 14, lineHeight: 1.45 }}>
             {premiere
               ? <>Tu commenceras par <b>{premiere.titre}</b> <span className="discret">({premiere.detail})</span>. Ce que tu connais déjà est sauté.</>
-              : 'Dans ce sens, tout est déjà mémorisé à partir de ce point. Choisis un autre départ ou l’autre sens.'}
+              : <>
+                  <b>Tout est déjà mémorisé à partir de ce départ, dans ce sens.</b> Aucun apprentissage ne serait prévu.
+                  <span style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginTop: 10 }}>
+                    {solutions?.depart && <button type="button" className="bouton-contour" style={{ height: 36, fontSize: 13 }} onClick={() => change({ passage: finSelonSens({ type: 'versets', de: solutions.depart!, a: solutions.depart! }, sens) })}>Commencer à {solutions.nomDepart?.split(' → ')[0]}{solutions.depart.a > 1 ? ` v. ${solutions.depart.a}` : ''}</button>}
+                    {solutions?.autreSens && <button type="button" className="bouton-contour" style={{ height: 36, fontSize: 13 }} onClick={() => change({ sens: solutions.autreSens!, passage: finSelonSens(c.passage!, solutions.autreSens!) })}>{solutions.autreSens === 'croissant' ? 'Apprendre en avançant' : 'Apprendre en remontant'}</button>}
+                  </span>
+                </>}
           </div>
           <Rubrique titre="Combien par jour ?">
             <Segments etiquette="Quantité par jour" valeur={quantiteVersets ? null : c.quantite?.valeur === 0.5 ? '0.5' : c.quantite?.valeur === 1 ? '1' : c.quantite?.valeur === 2 ? '2' : null}
@@ -502,9 +529,13 @@ export default function EditeurManuel() {
   const actualise = useMemo(() => actualiserProgramme(ancien, par, consignes, progressionActuelle().memo, validationSuivi()), [ancien, par, consignes])
   const generees = actualise.taches
   const passeConserve = generees.some((t) => t.date < aujourdhuiIso())
+  const tachesParConsigne = (id: string) => generees.filter((t) => t.consigne === id).length
   const [taches, setTaches] = useState<Tache[]>(generees)
   const [ajuste, setAjuste] = useState(false)
   useEffect(() => { setTaches(generees); setAjuste(false) }, [generees])
+  /** Premier jour où le programme (re)commence : les jours d'avant, déjà passés, restent tels quels. */
+  const premierJour = taches.map((t) => t.date).filter((d) => d >= aujourdhuiIso()).sort()[0]
+
   const [menu, setMenu] = useState<string | null>(null)
   const [semaine, setSemaine] = useState(0)
   const fermerTache = useMemo(() => () => setTacheOuverte(null), [])
@@ -529,7 +560,8 @@ export default function EditeurManuel() {
       return
     }
     enregistrerProgramme({ parametres: par, consignes, categories, taches, source: 'manuel', retirees: [...actualise.retirees, ...retireesApresAjustement(generees, taches)] })
-    naviguer('/eleve/coran', { state: { message: 'Ton programme est enregistré. Il apparaît aussi dans ton suivi du jour.' } })
+    const debut = premierJour && premierJour > aujourdhuiIso() ? ` Il commence le ${dateLongue(premierJour).toLowerCase()}.` : ''
+    naviguer('/eleve/coran', { state: { message: `Ton programme est enregistré.${debut}` } })
   }
   const categorie = (cle: string) => categories.find((k) => k.cle === cle) ?? { cle, nom: cle, couleur: '#7A6456' }
   const champDate = { width: '100%', border: 0, borderBottom: '1px solid var(--sable-fonce)', background: 'none', padding: '6px 0 8px', font: '600 20px var(--titre)', color: 'var(--encre)', borderRadius: 0, minWidth: 0 } as const
@@ -544,6 +576,7 @@ export default function EditeurManuel() {
         </header>
         <h1 className="titre-page" style={{ fontSize: 30 }}>Aperçu de mon programme</h1>
         <p className="discret" style={{ margin: '6px 0 0', fontSize: 13.5 }}>Du {dateAbregee(par.debut)} au {dateAbregee(par.fin).replace(/\.$/, '')}. Touche une tâche pour la déplacer ou la retirer.</p>
+        {passeConserve && premierJour && <p role="status" style={{ margin: '10px 0 0', padding: '10px 14px', borderRadius: 10, background: BEIGE_SOUTENU, fontSize: 13.5, lineHeight: 1.45 }}>Les jours passés restent tels quels. Ton programme modifié commence le {dateLongue(premierJour).toLowerCase()}.</p>}
         {ajuste && <p style={{ margin: '8px 0 0', fontSize: 12.5, color: '#8A4B20' }}>Si tu reviens modifier ton travail, ces ajustements seront recalculés.</p>}
 
         {lundis.length > 1 && (
@@ -563,7 +596,7 @@ export default function EditeurManuel() {
             const repos = par.repos.includes(jourSemaine(d))
             return (
               <div key={d}>
-                <p style={{ margin: 0, fontSize: 12, letterSpacing: '0.1em', textTransform: 'uppercase', fontWeight: 700, color: repos ? '#A08A78' : 'var(--encre-douce)' }}>{dateLongue(d)}</p>
+                <p style={{ margin: 0, fontSize: 12, letterSpacing: '0.1em', textTransform: 'uppercase', fontWeight: 700, color: repos || d < aujourdhuiIso() ? '#A08A78' : 'var(--encre-douce)' }}>{dateLongue(d)}{d < aujourdhuiIso() && <span style={{ fontWeight: 400, letterSpacing: 0, textTransform: 'none' }}> · passé</span>}</p>
                 {duJour.length === 0 ? (
                   <p className="discret" style={{ margin: '4px 0 0', fontFamily: 'var(--titre)', fontStyle: 'italic', fontSize: 17 }}>{repos ? 'Jour de repos' : 'Rien de prévu'}</p>
                 ) : (
@@ -588,6 +621,7 @@ export default function EditeurManuel() {
                     ))}
                   </div>
                 )}
+                {d >= aujourdhuiIso() && jadidSansApprentissage({ ...programmeActuel(), parametres: par, consignes, taches }, d) && <p className="discret" style={{ margin: '6px 0 0', fontSize: 12.5 }}>{TEXTE_JADID_VIDE}</p>}
               </div>
             )
           })}
@@ -655,6 +689,7 @@ export default function EditeurManuel() {
                       <span style={{ display: 'block', fontSize: 11, letterSpacing: '0.13em', textTransform: 'uppercase', fontWeight: 700, color: k.couleur }}>{k.nom}</span>
                       <span style={{ display: 'block', marginTop: 3, fontFamily: 'var(--titre)', fontSize: 19, fontWeight: 600, lineHeight: 1.2 }}>{r.passage}</span>
                       <span className="discret" style={{ display: 'block', marginTop: 2, fontSize: 13 }}>{r.jours}</span>
+                      {periodeOk && tachesParConsigne(c.id) === 0 && <span style={{ display: 'block', marginTop: 4, fontSize: 12.5, color: '#B3261E' }}>{aucuneTache(c)}</span>}
                     </span>
                     <span style={{ alignSelf: 'center', color: 'var(--discret)' }}><IconeCrayon /></span>
                   </button>
@@ -668,7 +703,7 @@ export default function EditeurManuel() {
 
       <div style={{ marginTop: 30 }}>
         <button type="button" className="bouton large" disabled={!periodeOk || consignes.length === 0 || par.repos.length === 0} style={{ opacity: !periodeOk || consignes.length === 0 || par.repos.length === 0 ? 0.45 : 1 }}
-          onClick={() => { setSemaine(0); setEtape('apercu'); window.scrollTo({ top: 0 }) }}>Voir l’aperçu</button>
+          onClick={() => { const d = generees.map((x) => x.date).filter((x) => x >= aujourdhuiIso()).sort()[0]; setSemaine(Math.max(0, d ? lundis.indexOf(lundiDe(d)) : 0)); setEtape('apercu'); window.scrollTo({ top: 0 }) }}>Voir l’aperçu</button>
         {(consignes.length === 0 || par.repos.length === 0) && <p className="discret" style={{ margin: '8px 0 0', textAlign: 'center', fontSize: 12 }}>{par.repos.length === 0 ? 'Choisis d’abord tes jours de repos.' : 'Ajoute au moins une tâche.'}</p>}
       </div>
 

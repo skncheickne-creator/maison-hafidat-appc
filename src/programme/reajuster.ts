@@ -178,3 +178,27 @@ export function cycleRevisionsAJour(p: ProgrammeEleve | undefined, memo: Memoris
     .sort((x, y) => x.date.localeCompare(y.date))
   return { ...p, taches }
 }
+
+/**
+ * Jadid récent tenu à jour d'après l'apprentissage réellement validé : à partir d'aujourd'hui, chaque jadid reprend
+ * les derniers jours d'apprentissage validés dans le suivi (et, pour les jours à venir, ceux prévus d'ici là).
+ * Renvoie null quand rien ne change.
+ */
+export function jadidAJour(p: ProgrammeEleve | undefined, valide: Validation, aujourdhui = aujourdhuiIso()): Omit<ProgrammeEleve, 'maj'> | null {
+  if (!p || p.source === 'demo') return null
+  const jadids = p.consignes.filter((c) => c.cat === 'jadid' && !c.passage)
+  if (!jadids.length) return null
+  const depuis = aujourdhui < p.parametres.debut ? p.parametres.debut : aujourdhui
+  if (depuis > p.parametres.fin) return null
+  const ids = new Set(jadids.map((c) => c.id))
+  const concernee = (t: Tache) => !!t.consigne && ids.has(t.consigne) && t.date >= depuis && !t.manuel
+  const anciennes = p.taches.filter(concernee)
+  const appris = enApprentissage(p.taches.filter((t) => t.cat === 'apprentissage' && t.date >= depuis), apprisAvant(p, depuis, valide))
+  const sauter = new Set([...(p.retirees ?? []), ...p.taches.filter((t) => t.manuel && t.consigne && t.origine).map((t) => `${t.consigne}|${t.origine}`)])
+  const nouvelles = generer(p.parametres, jadids, { depuis, appris, sauter })
+  if (signature(anciennes) === signature(nouvelles)) return null
+  const parJour = new Map(anciennes.map((t) => [`${t.date}|${t.consigne}`, t.id]))
+  const taches = [...p.taches.filter((t) => !concernee(t)), ...nouvelles.map((t) => ({ ...t, id: parJour.get(`${t.date}|${t.consigne}`) ?? t.id }))]
+    .sort((x, y) => x.date.localeCompare(y.date))
+  return { ...p, taches }
+}

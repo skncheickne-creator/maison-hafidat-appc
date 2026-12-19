@@ -5,7 +5,7 @@ import BandeauReajustement from './Reajustement'
 import { useEffect, useRef, useState } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { JOURS, JOURS_COURTS, MOIS, ajouterJours, aujourdhuiIso, dateAbregee, dateCourte, dateLongue, jourSemaine, lundiDe, versDate, type Tache } from './moteur'
-import { categorieDe, useProgramme, type ProgrammeEleve } from './store'
+import { categorieDe, jadidSansApprentissage, useProgramme, type ProgrammeEleve } from './store'
 import { alternatifActif, creerAlternatif, majAlternatif, MOTIFS, supprimerAlternatif, useAlternatifs, type Motif, type ProgrammeAlternatif } from './alternatifs'
 import { moiId } from '../auth/session'
 
@@ -39,6 +39,16 @@ const boutonRond = { width: 40, height: 40, borderRadius: 20, border: '1px solid
 function etatJour(p: ProgrammeEleve, d: string): 'repos' | 'hors' | 'travail' {
   if (d < p.parametres.debut || d > p.parametres.fin) return p.taches.some((t) => t.date === d) ? 'travail' : 'hors'
   return p.parametres.repos.includes(jourSemaine(d)) ? 'repos' : 'travail'
+}
+
+export const TEXTE_JADID_VIDE = 'Jadid récent : rien à revoir ce jour-là, faute d’apprentissage validé les jours précédents.'
+
+/** Semaine affichée à l'ouverture : celle en cours, ou celle où commencent les prochaines tâches s'il n'en reste plus cette semaine. */
+function semaineInitiale(p: ProgrammeEleve, aujourdhui: string) {
+  const lundi = lundiDe(aujourdhui), dimanche = ajouterJours(lundi, 6)
+  if (p.taches.some((t) => t.date >= aujourdhui && t.date <= dimanche)) return lundi
+  const prochaine = p.taches.filter((t) => t.date > dimanche).map((t) => t.date).sort()[0]
+  return prochaine ? lundiDe(prochaine) : lundi
 }
 
 function libelleSemaine(lundi: string) {
@@ -105,6 +115,7 @@ function Semaine({ p, lundi, aujourdhui }: { p: ProgrammeEleve; lundi: string; a
                     {taches.map((t) => <CarteTache key={t.id} t={t} p={p} />)}
                   </div>
                 )}
+                {jadidSansApprentissage(p, d) && <p className="discret" style={{ margin: '8px 0 0', fontSize: 12.5 }}>{TEXTE_JADID_VIDE}</p>}
               </li>
             )
           })}
@@ -138,6 +149,7 @@ function Jour({ p, date, setDate, aujourdhui }: { p: ProgrammeEleve; date: strin
           <div style={{ marginTop: 12, display: 'flex', flexDirection: 'column', gap: 10 }}>
             {taches.map((t) => <CarteTache key={t.id} t={t} p={p} grande />)}
           </div>
+          {jadidSansApprentissage(p, date) && <p className="discret" style={{ margin: '10px 0 0', fontSize: 13, textAlign: 'center' }}>{TEXTE_JADID_VIDE}</p>}
           {date === aujourdhui && <Link to="/eleve/suivi" className="bouton large" style={{ marginTop: 18 }}>Renseigner mon suivi</Link>}
         </>
       )}
@@ -198,7 +210,7 @@ export default function VueProgramme() {
   // Le programme affiché est celui qui s'applique aujourd'hui ; le programme habituel n'est jamais modifié.
   const p = (actif?.programme ? { ...habituel, ...actif.programme } : habituel) as typeof habituel
   const [vue, setVue] = useState<'semaine' | 'jour'>('semaine')
-  const [lundi, setLundi] = useState(lundiDe(aujourdhui))
+  const [lundi, setLundi] = useState(() => semaineInitiale(p, aujourdhui))
   const [jour, setJour] = useState(aujourdhui)
   const [choix, setChoix] = useState(false)
   const location = useLocation()

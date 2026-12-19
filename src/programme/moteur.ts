@@ -505,7 +505,7 @@ export function generer(par: Parametres, consignes: Consigne[], ctx: Contexte = 
         if (precedents.length === 0) continue
         const iv = dansLOrdre(precedents.flatMap((x) => appris.get(x)!.flatMap(([i, j]) => Array.from({ length: j - i + 1 }, (_, m) => i + m))))
         const l = libelleVersets(iv)
-        ajoute(c, d, { titre: l.titre, detail: `${l.detail} · appris ces ${precedents.length} derniers jours`, pages: l.pages, versets: iv })
+        ajoute(c, d, { titre: l.titre, detail: `${l.detail} · ${precedents.length === 1 ? 'appris au dernier jour d’apprentissage' : `appris aux ${precedents.length} derniers jours d’apprentissage`}`, pages: l.pages, versets: iv })
       }
       continue
     }

@@ -5,7 +5,7 @@ import { useSyncExternalStore } from 'react'
 import { cleLocale, MODE_REEL } from '../auth/local'
 import { ecouterCible, lireCible } from '../donnees/cible'
 import { programme as programmeDemo } from '../donnees/demo'
-import { CATEGORIES_BASE, ajouterJours, aujourdhuiIso, lundiDe, nouvelId, type Categorie, type Consigne, type Parametres, type Tache } from './moteur'
+import { CATEGORIES_BASE, ajouterJours, aujourdhuiIso, joursTravail, lundiDe, nouvelId, type Categorie, type Consigne, type Parametres, type Tache } from './moteur'
 
 export interface ProgrammeEleve {
   parametres: Parametres
@@ -126,5 +126,11 @@ export function majAdapte(eleve: string, adapte: ProgrammeEleve['adapte']) {
 
 export const programmeActuel = lire
 export const tachesDu = (date: string, p = lire()) => p.taches.filter((t) => t.date === date)
+/** Jour de jadid récent sans rien à revoir : aucun apprentissage (validé, ou prévu juste avant) ces derniers jours. */
+export function jadidSansApprentissage(p: ProgrammeEleve, date: string): boolean {
+  if (!p.consignes?.length || date < p.parametres.debut || date > p.parametres.fin) return false
+  if (p.taches.some((t) => t.date === date && t.cat === 'jadid')) return false
+  return p.consignes.some((c) => c.cat === 'jadid' && !c.passage && joursTravail(p.parametres, c.jours, c.joursLibres).includes(date))
+}
 export const categorieDe = (cle: string, p = lire()): Categorie =>
   p.categories.find((c) => c.cle === cle) ?? CATEGORIES_BASE.find((c) => c.cle === cle) ?? { cle, nom: cle, couleur: '#7A6456' }

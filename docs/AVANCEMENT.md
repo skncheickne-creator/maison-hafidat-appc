@@ -152,3 +152,16 @@ Le script 11 corrige cette règle. Vérifié sur une base PostgreSQL 16 locale a
   (lundi), révisions de l'ancienne méthode remplacées dès aujourd'hui ; passé, tâches manuelles et identifiants
   conservés, aucune écriture si rien ne change.
 - Tests : 5/6/7 jours sur 187 pages dispersées (3 semaines, couverture exacte), sélection, cycle automatique (7 contrôles).
+
+## 19 décembre · « Seules les révisions apparaissent » après modification
+- Cause (reproduite en service réel simulé) : programme déjà en cours (révisions seules) modifié un samedi ; les trois
+  catégories étaient bien enregistrées, mais à partir du lundi suivant, et la vue comme l'aperçu s'ouvraient sur la
+  semaine en cours, faite des seuls jours passés (historique) — sans rien qui l'indique.
+- Vue : ouverture sur la semaine où commencent les prochaines tâches ; message « Il commence le lundi… ».
+- Aperçu : ouvert sur la semaine du premier jour modifié, jours passés marqués « passé », note explicite.
+- Jadid : `jadidAJour` (dans `CycleRevisions`, à chaque suivi) recalcule le jadid à partir d'aujourd'hui sur
+  l'apprentissage validé ; indication « rien à revoir » les jours sans apprentissage récent (`jadidSansApprentissage`).
+- Éditeur : départ + sens entièrement mémorisés → avertissement, « Ajouter » bloqué, propositions (autre départ,
+  autre sens) ; toute tâche qui ne produirait rien est signalée en rouge dans « Mon travail ».
+- Tests : service réel simulé (programme en cours et nouveau), jadid validé (6), avertissement (5), suites
+  existantes, crawl 416.
