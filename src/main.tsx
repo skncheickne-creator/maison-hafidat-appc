@@ -1,3 +1,4 @@
+import CycleRevisions from './programme/CycleRevisions'
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import { BrowserRouter, Navigate, Outlet, Route, Routes, useLocation } from 'react-router-dom'
@@ -96,6 +97,7 @@ function EspaceEleve() {
       <Demo />
       <div className={'espace-contenu' + (plein ? ' plein-ecran' : '')}><Outlet /></div>
       <EmbarquementNotifs />
+      <CycleRevisions />
       <Barre label="Navigation principale" espace="Espace élève" masquerSurMobile={plein} onglets={[
         { vers: '/eleve', libelle: 'Accueil', icone: <Maison />, fin: true },
         { vers: '/eleve/coran', libelle: 'Mon Coran', icone: <Livre /> },

@@ -5,7 +5,7 @@
 
 import { SOURATES } from '../donnees/mushaf'
 import { dernierIdSourate, idVerset, pageVerset, poidsVerset, versetsAConsolider, versetsMemorises, type Memorisation } from '../progression/calcul'
-import { aujourdhuiIso, generer, premierVersetPage, dernierVersetPage, type Consigne, type Contexte, type Parametres, type Tache } from './moteur'
+import { ajouterJours, aujourdhuiIso, generer, lundiDe, premierVersetPage, dernierVersetPage, type Consigne, type Contexte, type Parametres, type Tache } from './moteur'
 import type { ProgrammeEleve } from './store'
 
 /** Contexte de génération pour une progression (versets mémorisés). */
@@ -148,4 +148,33 @@ export function actualiserProgramme(ancien: ProgrammeEleve | undefined, par: Par
   const futures = ancien!.taches.filter((t) => t.manuel && t.date >= depuis && t.date <= par.fin && (!t.consigne || inchangee(t.consigne)))
   const retirees = (ancien!.retirees ?? []).filter((k) => { const [id, d] = k.split('|'); return d >= depuis && inchangee(id) })
   return { taches: recomposer(ancien!, par, consignes, futures, memo, depuis, new Set(retirees), valide), retirees }
+}
+
+const signature = (l: Tache[]) => l.map((t) => `${t.date}|${t.consigne}|${t.titre}|${t.detail}`).sort().join('\n')
+
+/**
+ * Cycle hebdomadaire des révisions tenu à jour sans action de l'élève : à partir du lundi suivant (le cycle de la
+ * semaine en cours n'est pas coupé), les révisions reprennent les acquis actuels de Mon Coran. Les révisions encore
+ * calculées avec l'ancienne méthode sont remplacées dès aujourd'hui. Le passé, les tâches déplacées ou retirées à la
+ * main et les autres catégories ne changent pas ; les tâches identiques gardent leur identifiant (suivi conservé).
+ * Renvoie null quand rien ne change.
+ */
+export function cycleRevisionsAJour(p: ProgrammeEleve | undefined, memo: Memorisation, aujourdhui = aujourdhuiIso()): Omit<ProgrammeEleve, 'maj'> | null {
+  if (!p || p.source === 'demo') return null
+  const revisions = p.consignes.filter((c) => c.cat === 'revision')
+  if (!revisions.length) return null
+  const ids = new Set(revisions.map((c) => c.id))
+  const concernee = (t: Tache, d: string) => !!t.consigne && ids.has(t.consigne) && t.date >= d && !t.manuel
+  const ancienneMethode = p.taches.some((t) => concernee(t, aujourdhui) && !t.versets)
+  let depuis = ancienneMethode ? aujourdhui : ajouterJours(lundiDe(aujourdhui), 7)
+  if (depuis < p.parametres.debut) depuis = p.parametres.debut
+  if (depuis > p.parametres.fin) return null
+  const anciennes = p.taches.filter((t) => concernee(t, depuis))
+  const sauter = new Set([...(p.retirees ?? []), ...p.taches.filter((t) => t.manuel && t.consigne && t.origine).map((t) => `${t.consigne}|${t.origine}`)])
+  const nouvelles = generer(p.parametres, revisions, { ...contexteDe(memo), depuis, sauter })
+  if (signature(anciennes) === signature(nouvelles)) return null
+  const parJour = new Map(anciennes.map((t) => [`${t.date}|${t.consigne}`, t.id]))
+  const taches = [...p.taches.filter((t) => !concernee(t, depuis)), ...nouvelles.map((t) => ({ ...t, id: parJour.get(`${t.date}|${t.consigne}`) ?? t.id }))]
+    .sort((x, y) => x.date.localeCompare(y.date))
+  return { ...p, taches }
 }

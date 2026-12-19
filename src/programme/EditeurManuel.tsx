@@ -10,7 +10,7 @@ import { Retour } from '../commun/Icones'
 import { JUZ_NOMS } from '../donnees/noms'
 import { EditeurPassage, Palette } from './Champs'
 import { CATEGORIES_BASE, JOURS, PALETTE, ajouterJours, aujourdhuiIso, dateAbregee, dateLongue, generer, joursEntre, jourSemaine, libellePassage, lundiDe, nbVersets, nomSourate,
-  nouvelId, pagesDe, pagesJuz, premierVersetPage, type Categorie, type Consigne, type Parametres, type Passage, type Tache } from './moteur'
+  masqueRevision, nouvelId, pagesDe, pagesDuMasque, pagesJuz, premierVersetPage, type Categorie, type Consigne, type Parametres, type Passage, type Tache } from './moteur'
 import { enregistrerProgramme, programmeActuel } from './store'
 import { contexteEleve, validationSuivi } from './contexte'
 import { actualiserProgramme, retireesApresAjustement } from './reajuster'
@@ -281,6 +281,18 @@ function FeuilleTache({ initiale, nouvelle, categories, par, aApprentissage, onE
   }, [c, par])
   const nbAConsolider = useMemo(() => (c.cat === 'recuperation' ? versetsAConsolider(memo).reduce((s, x) => s + x, 0) : 0), [c.cat, memo])
   const pagesMem = useMemo(() => memorise(statistiques(memo).global), [memo])
+  // Charge hebdomadaire des révisions : tous les acquis (ou la sélection) parcourus une fois par semaine.
+  const charge = useMemo(() => {
+    if (c.cat !== 'revision') return null
+    const m = masqueRevision(c, contexteEleve())
+    const pages = m ? pagesDuMasque(m) : 0
+    const n = joursEffectifs.length
+    if (!pages || !n) return null
+    const parJour = pages / n
+    const lo = Math.floor(parJour), hi = Math.ceil(parJour)
+    const quantite = parJour < 1 ? 'moins d’une page par jour' : lo === hi ? `${lo} page${lo > 1 ? 's' : ''} par jour` : `environ ${lo} à ${hi} pages par jour`
+    return `${pages >= 10 ? Math.round(pages) : arrondiPages(pages)} page${pages >= 2 ? 's' : ''} à réviser sur ${n} jour${n > 1 ? 's' : ''} par semaine, soit ${quantite}.`
+  }, [c, joursEffectifs.length, memo])
 
   const listePassages = (l: Passage[], maj: (l: Passage[]) => void, libelleAjout: string, defaut: Passage) => (
     <div style={{ display: 'flex', flexDirection: 'column' }}>
@@ -372,12 +384,13 @@ function FeuilleTache({ initiale, nouvelle, categories, par, aApprentissage, onE
         <>
           <Rubrique titre="Que veux-tu réviser ?">
             <DeuxChoix etiquette="Acquis à réviser" valeur={c.acquisAuto ? 'auto' : 'liste'}
-              options={[['auto', 'Tous mes acquis', pagesMem > 0 ? `${arrondiPages(pagesMem)} pages dans Mon Coran` : 'D’après Mon Coran'], ['liste', 'Une sélection', 'Je choisis les passages']]}
+              options={[['auto', 'Tous mes acquis', pagesMem > 0 ? `${pagesMem >= 10 ? Math.round(pagesMem) : arrondiPages(pagesMem)} pages dans Mon Coran` : 'D’après Mon Coran'], ['liste', 'Une sélection', 'Je choisis les passages']]}
               onChange={(v) => change(v === 'auto' ? { acquisAuto: true } : { acquisAuto: false, acquis: c.acquis?.length ? c.acquis : [{ type: 'pages', de: 582, a: 604 }] })} />
             {c.acquisAuto && pagesMem === 0 && <p style={{ margin: '10px 0 0', fontSize: 13, color: '#8A4B20' }}>Aucun acquis dans Mon Coran pour l’instant : renseigne-les, ou choisis une sélection.</p>}
             {!c.acquisAuto && <div style={{ marginTop: 12 }}>{listePassages(c.acquis ?? [], (l) => change({ acquis: l }), 'Ajouter un passage', { type: 'pages', de: 1, a: 21 })}</div>}
           </Rubrique>
           {jours()}
+          {charge && <p role="status" style={{ margin: '14px 0 0', padding: '12px 14px', borderRadius: 12, background: BEIGE_SOUTENU, fontSize: 14, lineHeight: 1.45 }}>{charge}</p>}
           <PlusOptions>
             <label style={{ display: 'flex', alignItems: 'center', gap: 10, fontSize: 15, padding: '6px 0' }}>
               <input type="checkbox" checked={!!c.sourates} onChange={(e) => change({ sourates: e.target.checked || undefined })} style={{ width: 18, height: 18, accentColor: 'var(--bordeaux)' }} />

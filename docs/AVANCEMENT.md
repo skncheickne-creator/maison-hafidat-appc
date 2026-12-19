@@ -141,3 +141,14 @@ Le script 11 corrige cette règle. Vérifié sur une base PostgreSQL 16 locale a
   déplacées (`origine`) et retirées ; ces jours sont laissés libres (`Contexte.sauter`) sans perdre leur contenu.
 - Bandeau de mise à jour raccourci.
 - Tests : 7 profils (14 cas, Deno), 13 contrôles navigateur, crawl 416.
+
+## 19 décembre · Révision sur un cycle hebdomadaire
+- Moteur : tous les acquis (ou la sélection, au verset près via `masqueRevision`) découpés en parts de poids égal
+  (pages au poids réel, sourates entières si demandé, versets s'il y a moins d'une page par jour) sur les jours de
+  révision de la semaine, du lundi au dimanche ; chaque jour garde sa part chaque semaine (`decouper`). Intitulés
+  limités aux versets acquis, sourates consécutives regroupées (« Al-Haqqa → An-Nas »).
+- Éditeur : indication dynamique « N pages à réviser sur X jours par semaine, soit environ a à b pages par jour ».
+- `CycleRevisions` (espace élève) + `cycleRevisionsAJour` : nouveaux acquis intégrés automatiquement au cycle suivant
+  (lundi), révisions de l'ancienne méthode remplacées dès aujourd'hui ; passé, tâches manuelles et identifiants
+  conservés, aucune écriture si rien ne change.
+- Tests : 5/6/7 jours sur 187 pages dispersées (3 semaines, couverture exacte), sélection, cycle automatique (7 contrôles).

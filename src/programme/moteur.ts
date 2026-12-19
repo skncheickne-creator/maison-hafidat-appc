@@ -321,7 +321,13 @@ export function libelleVersets(iv: [number, number][], compact = false): { titre
   })
   const p1 = Math.min(...iv.map(([i]) => pageVerset(refVerset(i).s, refVerset(i).a)))
   const p2 = Math.max(...iv.map(([, j]) => pageVerset(refVerset(j).s, refVerset(j).a)))
-  const titre = noms.length === 1 ? nomSourate(noms[0]) : noms.length === 2 && Math.abs(noms[0] - noms[1]) === 1 ? `${nomSourate(noms[0])} → ${nomSourate(noms[1])}` : noms.map(nomSourate).join(' · ')
+  let titre = noms.length === 1 ? nomSourate(noms[0]) : noms.length === 2 && Math.abs(noms[0] - noms[1]) === 1 ? `${nomSourate(noms[0])} → ${nomSourate(noms[1])}` : noms.map(nomSourate).join(' · ')
+  if (compact && noms.length > 2) {
+    // Révision : sourates qui se suivent regroupées (« Al-Haqqa → An-Nas »), groupes séparés par « · ».
+    const groupes: number[][] = []
+    for (const s of noms) { const g = groupes[groupes.length - 1]; if (g && s === g[g.length - 1] + 1) g.push(s); else groupes.push([s]) }
+    titre = groupes.map((g) => (g.length === 1 ? nomSourate(g[0]) : `${nomSourate(g[0])} → ${nomSourate(g[g.length - 1])}`)).join(' · ')
+  }
   // Pages réellement demandées : un passage sauté au milieu ne doit pas apparaître dans l'étendue affichée.
   const blocs: [number, number][] = []
   for (const [i, j] of [...iv].sort((x, y) => x[0] - y[0])) {
@@ -349,6 +355,57 @@ function libelleAcquis(pages: number[], masque: ArrayLike<number>) {
   if (!ids.size) return libelleIntervalles(pages)
   const iv = enIntervalles([...ids].sort((x, y) => x - y))
   return { ...libelleVersets(iv, true), versets: iv }
+}
+
+/** Versets à réviser : acquis de Mon Coran (« Tous mes acquis ») ou sélection, au verset près. */
+export function masqueRevision(c: Consigne, ctx: Contexte): ArrayLike<number> | null {
+  if (c.acquisAuto) return ctx.memorises ?? null
+  if (!c.acquis?.length) return null
+  const m = new Uint8Array(NB_VERSETS_TOTAL)
+  for (const p of c.acquis) {
+    const de = p.type === 'versets' ? p.de : premierVersetPage(Math.min(p.de, p.a))
+    const a = p.type === 'versets' ? p.a : dernierVersetPage(Math.max(p.de, p.a))
+    for (let v = idVerset(de.s, de.a); v <= idVerset(a.s, a.a); v++) m[v] = 1
+  }
+  return m
+}
+
+/** Nombre de pages (au poids réel des versets) d'un ensemble de versets. */
+export function pagesDuMasque(m: ArrayLike<number>): number {
+  let p = 0
+  for (let v = 0; v < m.length; v++) if (m[v]) p += poidsVerset(v)
+  return p
+}
+
+type Unite = { ids: number[]; poids: number }
+/**
+ * Unités de révision, limitées aux versets réellement acquis : pages (ou sourates entières si demandé) ; versets
+ * quand il y a moins d'une page par jour, pour que chaque jour ait sa part.
+ */
+function unitesRevision(m: ArrayLike<number>, parSourate: boolean, nbJours: number): Unite[] {
+  const u: Unite[] = []
+  const ajout = (de: number, a: number) => {
+    const ids: number[] = []; let poids = 0
+    for (let v = de; v <= a; v++) if (m[v]) { ids.push(v); poids += poidsVerset(v) }
+    if (ids.length) u.push({ ids, poids })
+  }
+  if (parSourate) for (let s = 1; s <= 114; s++) ajout(premierIdSourate(s), dernierIdSourate(s))
+  else for (let p = 1; p <= NB_PAGES; p++) { const de = premierVersetPage(p), a = dernierVersetPage(p); ajout(idVerset(de.s, de.a), idVerset(a.s, a.a)) }
+  const total = u.reduce((t, x) => t + x.poids, 0)
+  if (!parSourate && total < nbJours) return u.flatMap((x) => x.ids.map((v) => ({ ids: [v], poids: poidsVerset(v) })))
+  return u
+}
+
+/** Découpe les unités, dans l'ordre, en parts de poids proches des parts voulues (coupe au plus près de chaque cible). */
+function decouper(u: Unite[], parts: number[]): Unite[][] {
+  const total = u.reduce((t, x) => t + x.poids, 0), somme = parts.reduce((t, x) => t + x, 0) || 1
+  const r: Unite[][] = parts.map(() => [])
+  let i = 0, cumul = 0, cible = 0
+  parts.forEach((p, k) => {
+    cible += (total * p) / somme
+    while (i < u.length && (k === parts.length - 1 || cumul + u[i].poids / 2 <= cible + 1e-9)) { r[k].push(u[i]); cumul += u[i].poids; i++ }
+  })
+  return r
 }
 
 /** Découpe le parcours (déjà débarrassé des acquis) en portions quotidiennes. */
@@ -399,40 +456,21 @@ export function generer(par: Parametres, consignes: Consigne[], ctx: Contexte = 
     const jours = joursTravail(par, c.jours, c.joursLibres).filter((d) => !ctx.sauter?.has(`${c.id}|${d}`))
     if (jours.length === 0) continue
 
-    const acquisRevision = c.cat === 'revision' && c.acquisAuto && ctx.memorises ? passagesDeVersets(ctx.memorises) : c.acquis
-    if (c.cat === 'revision' && acquisRevision?.length) {
-      const pages = pagesAcquises(acquisRevision)
-      if (pages.length === 0) continue
+    if (c.cat === 'revision') {
+      // Cycle hebdomadaire : tous les acquis (ou la sélection) sont parcourus une fois par semaine, répartis
+      // équitablement sur les jours de révision ; chaque jour de la semaine garde sa part, semaine après semaine.
+      const masque = masqueRevision(c, ctx)
+      if (!masque) continue
       const motif = c.joursLibres && c.jours?.length ? [0, 1, 2, 3, 4, 5, 6].filter((j) => c.jours!.includes(j)) : c.jours?.length ? motifSemaine.filter((j) => c.jours!.includes(j)) : motifSemaine
-      const sommeSemaine = motif.reduce((t, j) => t + (par.allege.includes(j) ? 0.5 : 1), 0) || 1
-      if (c.sourates) {
-        const segs = segmentsSourates(pages)
-        const total = segs.reduce((t, g) => t + g.poids, 0)
-        // chaque sourate va au jour dont la part contient son milieu : la semaine reste équilibrée
-        let i = 0, cumul = 0, pos = 0
-        for (const d of jours) {
-          const fin = pos + (total * poids(d)) / sommeSemaine
-          const pris: Segment[] = []
-          while (pris.length < segs.length && cumul + segs[i % segs.length].poids / 2 < fin) {
-            const g = segs[i % segs.length]
-            pris.push(g); cumul += g.poids; i++
-          }
-          pos = fin
-          if (pris.length) ajoute(c, d, libelleSegments(pris))
-        }
-      } else {
-        const n = pages.length
-        let pos = 0
-        for (const d of jours) {
-          const part = (n * poids(d)) / sommeSemaine
-          const a = Math.round(pos), b = Math.max(a + 1, Math.round(pos + part))
-          pos = b > a ? pos + part : pos
-          const choisies: number[] = []
-          for (let k = a; k < b; k++) choisies.push(pages[k % n])
-          choisies.sort((x, y) => x - y)
-          const pagesJour = [...new Set(choisies)]
-          ajoute(c, d, c.acquisAuto && ctx.memorises ? libelleAcquis(pagesJour, ctx.memorises) : libelleIntervalles(pagesJour))
-        }
+      if (motif.length === 0) continue
+      motif.sort((x, y) => ((x + 6) % 7) - ((y + 6) % 7)) // la semaine commence le lundi
+      const parts = decouper(unitesRevision(masque, !!c.sourates, motif.length), motif.map((j) => (par.allege.includes(j) ? 0.5 : 1)))
+      for (const d of jours) {
+        const k = motif.indexOf(jourSemaine(d))
+        const ids = k < 0 ? [] : parts[k].flatMap((u) => u.ids)
+        if (!ids.length) continue
+        const iv = enIntervalles(ids)
+        ajoute(c, d, { ...libelleVersets(iv, true), versets: iv })
       }
       continue
     }
