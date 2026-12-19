@@ -165,3 +165,21 @@ Le script 11 corrige cette règle. Vérifié sur une base PostgreSQL 16 locale a
   autre sens) ; toute tâche qui ne produirait rien est signalée en rouge dans « Mon travail ».
 - Tests : service réel simulé (programme en cours et nouveau), jadid validé (6), avertissement (5), suites
   existantes, crawl 416.
+
+## 19 décembre · Notifications : « L'activation n'a pas abouti » (plusieurs comptes sur un appareil)
+- Cause : un appareil n'a qu'un abonnement Web Push, partagé par tous les comptes qui s'y connectent ; la table
+  `abonnements_push` (clé : endpoint, RLS « mes appareils ») le laissait au premier compte enregistré, et l'écriture
+  des autres comptes était refusée par la base → message d'échec. Rien ne le détachait à la déconnexion (le compte
+  précédent continuait de recevoir ses notifications sur l'appareil). Autres fragilités : abonnement créé avec une
+  ancienne clé réutilisé tel quel, notification d'essai bloquante, aucun détail sur l'étape en échec.
+- `push.ts` réécrit : états actif / à rétablir / jamais demandé / refusé / à installer ; étapes tracées
+  (autorisation, service, clé, abonnement, enregistrement) avec message adapté ; clé comparée et abonnement renouvelé ;
+  session renouvelée sur 401 ; clé gardée en mémoire ; essai non bloquant ; échec signalé au serveur.
+- Rattachement automatique au compte connecté (`Garde`, sans redemander l'autorisation), détachement à la déconnexion
+  (`seDeconnecter`), « Ne manque aucun rappel » n'apparaît plus si le rattachement silencieux réussit.
+- Fonction « 2026-12-19 · appareils » (livrable 16) : actions `appareil` (réattribution), `retirer-appareil`,
+  `rapport-appareil`, `etat-push` (admin) ; journal `journal_push` (envois acceptés / rejetés / expirés, événements
+  d'appareil, échecs d'activation), 30 jours. Repli côté application si la fonction n'est pas encore déployée.
+- Diagnostic : section « Notifications sur l'écran » (appareils, comptes, dernier rattachement, journal filtrable).
+- Tests : 20 scénarios navigateur (faux Supabase + faux Push), 17 contrôles de la fonction réelle (Deno, faux
+  service d'envoi HTTPS), tests notifications existants (24), crawl 416. Aucun script SQL nécessaire.

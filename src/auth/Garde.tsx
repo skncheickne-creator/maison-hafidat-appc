@@ -10,6 +10,7 @@ import { demarrerSynchro } from '../donnees/synchro'
 import { useProfils } from '../profil/store'
 import { useEquipe } from '../profil/equipe'
 import { definirCible } from '../donnees/cible'
+import { retablirSiPossible } from '../notifs/push'
 
 const roleRequis = (chemin: string): Role => (chemin.startsWith('/enseignante') ? 'enseignante' : chemin.startsWith('/eleve') ? 'eleve' : 'admin')
 const fond = { minHeight: '100dvh', background: '#FDF2EA', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', padding: 28, textAlign: 'center', gap: 14 } as const
@@ -36,6 +37,15 @@ export default function Garde() {
     if (!authConfiguree || !compte || donneesPretes) return
     demarrerSynchro().catch(() => setEchec(true))
   }, [compte, donneesPretes, essai])
+  // Notifications : l'appareil déjà autorisé est rattaché automatiquement au compte connecté (première connexion,
+  // reconnexion, changement de compte), sans rien redemander ; vérifié de nouveau au retour sur l'application.
+  useEffect(() => {
+    if (!authConfiguree || !compte?.id) return
+    void retablirSiPossible()
+    const surRetour = () => { if (document.visibilityState === 'visible') void retablirSiPossible() }
+    document.addEventListener('visibilitychange', surRetour)
+    return () => document.removeEventListener('visibilitychange', surRetour)
+  }, [compte?.id])
 
   if (!authConfiguree) return <Outlet />
   if (!pret) return <div style={fond} aria-busy="true" />

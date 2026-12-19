@@ -75,7 +75,10 @@ export async function seConnecter(email: string, motDePasse: string): Promise<Re
 
 export async function seDeconnecter() {
   generation++
-  const avait = !!etat.session
+  // Session pas encore relue (déconnexion demandée dès l'ouverture) : on la lit, pour détacher l'appareil.
+  const avait = !!etat.session || (authConfiguree && !!(await supabase().auth.getSession().catch(() => null))?.data.session)
+  // L'appareil cesse de recevoir les notifications de ce compte (avant de perdre la session qui l'autorise).
+  if (avait && authConfiguree) await import('../notifs/push').then((m) => m.detacherAppareil()).catch(() => null)
   publier({ pret: true, session: null, compte: null })
   if (authConfiguree) await supabase().auth.signOut()
   // Rechargement complet : aucune donnée de la personne précédente ne reste en mémoire sur l'appareil.

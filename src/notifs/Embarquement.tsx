@@ -12,7 +12,7 @@ import { MODE_REEL, cleLocale } from '../auth/local'
 import { moiId } from '../auth/session'
 import { FeuilleInstallation, plateforme, useInstallation } from '../commun/Installer'
 import { useNotifsAuto, type Insistance } from './auto'
-import { activerPush, etatPush, type EtatPush } from './push'
+import { activerPush, etatPush, synchroniserAppareil, type EtatPush } from './push'
 
 const CLE = 'mh-embarquement-notifs'
 const reporteJusqua = () => { try { return Number(localStorage.getItem(cleLocale(CLE)) ?? 0) } catch { return 0 } }
@@ -46,15 +46,24 @@ export default function EmbarquementNotifs() {
   const { installee } = useInstallation()
   useEffect(() => {
     if (!MODE_REEL) return
-    const verifier = () => { void etatPush().then(setEtat) }
-    verifier()
+    // Téléphone déjà autorisé mais appareil pas (encore) relié à ce compte : rattachement silencieux d'abord ;
+    // la fenêtre n'apparaît que si ce rattachement échoue.
+    const verifier = async () => {
+      const e = await etatPush()
+      if (e !== 'a-retablir') { setEtat(e); return }
+      const r = await synchroniserAppareil()
+      setEtat(r.ok ? 'actif' : r.etat)
+      if (!r.ok) { setMessage(r.message); setEchecTechnique(true) }
+    }
+    void verifier()
     // Retour depuis les réglages du téléphone : l'état est vérifié à nouveau.
-    const surRetour = () => { if (document.visibilityState === 'visible') verifier() }
+    const surRetour = () => { if (document.visibilityState === 'visible') void verifier() }
     document.addEventListener('visibilitychange', surRetour)
     return () => document.removeEventListener('visibilitychange', surRetour)
   }, [])
-  if (!etat || !['inactif', 'installer-ios', 'refuse'].includes(etat) || contourneSession) return null
-  const bloquant = insistance === 'bloquant'
+  if (!etat || !['inactif', 'installer-ios', 'refuse', 'a-retablir'].includes(etat) || contourneSession) return null
+  // Jamais bloquant pour un problème technique (téléphone déjà autorisé, rattachement impossible pour l'instant).
+  const bloquant = insistance === 'bloquant' && etat !== 'a-retablir'
   if (!bloquant && (ferme || reporteSession || (insistance === 'invitation' && Date.now() < reporteJusqua()))) return null
 
   const plusTard = () => {
@@ -64,18 +73,19 @@ export default function EmbarquementNotifs() {
   }
   const activer = async () => {
     setOccupe(true); setEchecTechnique(false)
-    const r = await activerPush()
-    setMessage(r.message)
-    const e = await etatPush()
-    setEtat(e)
+    const r = etat === 'a-retablir' ? await synchroniserAppareil({ essai: true }) : await activerPush()
+    setMessage(r.ok ? '' : r.message)
+    setEtat(r.etat)
     setOccupe(false)
     // Autorisation donnée mais enregistrement impossible (réseau, serveur) : on ne bloque pas l'élève.
-    if (!r.ok && e !== 'refuse') setEchecTechnique(true)
+    if (!r.ok && r.etat !== 'refuse') setEchecTechnique(true)
   }
   const ios = plateforme() === 'ios'
   const etapes = [
     ...(ios ? [{ titre: 'Installer l’application', fait: installee || etat !== 'installer-ios', texte: 'Sur iPhone, les notifications ne fonctionnent qu’avec l’application installée sur l’écran d’accueil.' }] : []),
-    { titre: 'Autoriser les notifications', fait: false, texte: 'Ton téléphone te demandera ton accord : choisis « Autoriser ».' },
+    etat === 'a-retablir'
+      ? { titre: 'Relier ce téléphone à ton compte', fait: false, texte: 'Ton téléphone autorise déjà les notifications : il reste à le relier à ton compte.' }
+      : { titre: 'Autoriser les notifications', fait: false, texte: 'Ton téléphone te demandera ton accord : choisis « Autoriser ».' },
   ]
   return (
     <div role="presentation" style={{ position: 'fixed', inset: 0, zIndex: 70, background: bloquant ? 'var(--beige, #FFF0DC)' : 'rgba(43,29,24,.42)', display: 'flex', alignItems: bloquant ? 'center' : 'flex-end', justifyContent: 'center', overflowY: 'auto' }}>
@@ -101,9 +111,9 @@ export default function EmbarquementNotifs() {
           <div style={{ display: 'grid', gap: 8, marginTop: 18 }}>
             {etat === 'installer-ios'
               ? <button type="button" className="bouton" style={{ width: '100%', borderRadius: 8 }} onClick={() => setInstaller(true)}>Voir comment installer</button>
-              : etat === 'inactif' && <button type="button" className="bouton" style={{ width: '100%', borderRadius: 8 }} disabled={occupe} onClick={activer}>{occupe ? 'Activation…' : 'Activer les notifications'}</button>}
+              : (etat === 'inactif' || etat === 'a-retablir') && <button type="button" className="bouton" style={{ width: '100%', borderRadius: 8 }} disabled={occupe} onClick={activer}>{occupe ? 'Activation…' : etat === 'a-retablir' ? 'Relier ce téléphone' : 'Activer les notifications'}</button>}
             {etat === 'refuse' && <button type="button" className="bouton" style={{ width: '100%', borderRadius: 8 }} onClick={() => void etatPush().then(setEtat)}>J’ai réactivé les notifications</button>}
-            {bloquant && echecTechnique && <button type="button" onClick={() => { contourneSession = true; setFerme(true) }} style={{ height: 44, border: 0, background: 'none', color: 'var(--discret)', font: '14px var(--texte)', cursor: 'pointer' }}>Continuer pour l’instant</button>}
+            {(bloquant || insistance === 'bloquant') && echecTechnique && <button type="button" onClick={() => { contourneSession = true; setFerme(true) }} style={{ height: 44, border: 0, background: 'none', color: 'var(--discret)', font: '14px var(--texte)', cursor: 'pointer' }}>Continuer pour l’instant</button>}
             {!bloquant && <button type="button" onClick={plusTard} style={{ height: 44, border: 0, background: 'none', color: 'var(--discret)', font: '14px var(--texte)', cursor: 'pointer' }}>Plus tard</button>}
           </div>
         </div>

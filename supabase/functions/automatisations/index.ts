@@ -21,7 +21,7 @@ import { createClient } from 'npm:@supabase/supabase-js@2'
 import webpush from 'npm:web-push@3.6.7'
 
 const APPLICATION = 'https://app.maisonhafidat.com'
-const VERSION = '2026-12-17 · annonces'
+const VERSION = '2026-12-19 · appareils'
 const SEUIL_ALERTE = 2
 const serveur = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!, { auth: { persistSession: false, autoRefreshToken: false } })
 
@@ -311,20 +311,42 @@ async function clesVapid() {
   return clesVapid()
 }
 
+/* Journal des notifications sur l'écran (administration seulement, via le diagnostic) : chaque tentative d'envoi
+   et la réponse du service d'envoi (Apple, Google, Mozilla, Microsoft), les appareils enregistrés ou réattribués,
+   les échecs d'activation signalés par les appareils. « Accepté » signifie accepté par le service d'envoi,
+   pas reçu ni lu sur le téléphone. Conservé 30 jours. */
+const JOURNAL = 'journal_push'
+const serviceDe = (endpoint: string) => {
+  const h = (() => { try { return new URL(endpoint).host } catch { return '' } })()
+  return h.includes('apple') ? 'Apple' : h.includes('google') ? 'Google' : h.includes('mozilla') ? 'Mozilla' : h.includes('windows') ? 'Microsoft' : h || 'inconnu'
+}
+const refAppareil = (endpoint: string) => `${serviceDe(endpoint)} …${endpoint.slice(-8)}`
+async function journaliser(e: Record<string, unknown>) {
+  const maintenant = new Date()
+  const { error } = await serveur.from('enregistrements').insert({ collection: JOURNAL, cle: `${maintenant.toISOString()}-${crypto.randomUUID().slice(0, 8)}`, eleve: null, enseignante: null, donnees: { date: maintenant.toISOString(), ...e } })
+  if (error) console.error('journal', error.message)
+  if (Math.random() < 0.05) await serveur.from('enregistrements').delete().eq('collection', JOURNAL).lt('maj_le', new Date(Date.now() - 30 * 864e5).toISOString())
+}
+
 async function pousser(comptes: string[], contenu: { id: string; titre: string; detail?: string; lien?: string; image?: string; action?: string }) {
   if (!comptes.length) return 0
-  const { data: appareils } = await serveur.from('abonnements_push').select('endpoint, cles').in('compte', comptes)
+  const { data: appareils } = await serveur.from('abonnements_push').select('endpoint, cles, compte').in('compte', comptes)
   if (!appareils?.length) return 0
   const v = await clesVapid()
   webpush.setVapidDetails('mailto:contact@maisonhafidat.com', v.publique, v.privee)
   let envoyes = 0
   for (const a of appareils as any[]) {
+    const base = { type: 'envoi', compte: a.compte, appareil: refAppareil(a.endpoint), service: serviceDe(a.endpoint), notification: contenu.id, titre: contenu.titre }
     try {
-      await webpush.sendNotification({ endpoint: a.endpoint, keys: a.cles }, JSON.stringify(contenu), { TTL: 60 * 60 * 12 })
+      const r = await webpush.sendNotification({ endpoint: a.endpoint, keys: a.cles }, JSON.stringify(contenu), { TTL: 60 * 60 * 12 })
       envoyes++
+      await journaliser({ ...base, resultat: 'accepte', statut: r?.statusCode ?? null })
     } catch (e: any) {
-      if (e?.statusCode === 404 || e?.statusCode === 410) await serveur.from('abonnements_push').delete().eq('endpoint', a.endpoint) // appareil désinscrit
-      else console.error('push', e?.statusCode, e?.body ?? String(e))
+      const statut = e?.statusCode ?? null
+      const raison = String(e?.body || e?.message || e).slice(0, 300)
+      if (statut === 404 || statut === 410) await serveur.from('abonnements_push').delete().eq('endpoint', a.endpoint) // appareil désinscrit
+      else console.error('push', statut, raison)
+      await journaliser({ ...base, resultat: statut === 404 || statut === 410 ? 'expire' : 'rejete', statut, raison })
     }
   }
   return envoyes
@@ -850,6 +872,45 @@ Deno.serve(async (req) => {
       const { data: moi } = await serveur.from('comptes').select('role, statut').eq('id', auth.user.id).maybeSingle()
       if (moi?.role !== 'admin' || moi.statut === 'suspendu') return repondre(403, { erreur: 'reserve-admin' })
       return repondre(200, await moteurNotifs())
+    }
+    if (corps.action === 'appareil') {
+      // Enregistrement de l'appareil pour la personne connectée. Un même téléphone n'a qu'un abonnement, partagé par
+      // tous les comptes qui s'y connectent : il est rattaché au dernier compte connecté (jamais à deux comptes à la fois).
+      const endpoint = String(corps.endpoint ?? ''), cles = corps.cles ?? {}
+      if (!/^https:\/\//.test(endpoint) || endpoint.length > 1000 || typeof cles.p256dh !== 'string' || typeof cles.auth !== 'string') return repondre(400, { erreur: 'abonnement-invalide' })
+      const { data: avant } = await serveur.from('abonnements_push').select('compte').eq('endpoint', endpoint).maybeSingle()
+      const { error } = await serveur.from('abonnements_push').upsert({ endpoint, compte: auth.user.id, cles: { p256dh: cles.p256dh, auth: cles.auth }, appareil: String(corps.appareil ?? '').slice(0, 200), cree_le: new Date().toISOString() }, { onConflict: 'endpoint' })
+      if (error) { await journaliser({ type: 'appareil', evenement: 'refuse', compte: auth.user.id, appareil: refAppareil(endpoint), raison: error.message }); return repondre(500, { erreur: error.message }) }
+      if (!avant || avant.compte !== auth.user.id) await journaliser({ type: 'appareil', evenement: avant ? 'reattribue' : 'nouveau', compte: auth.user.id, ancien: avant?.compte ?? null, appareil: refAppareil(endpoint), detail: String(corps.appareil ?? '').slice(0, 200) })
+      return repondre(200, { ok: true, reattribue: !!avant && avant.compte !== auth.user.id })
+    }
+    if (corps.action === 'retirer-appareil') {
+      // Déconnexion : l'appareil cesse de recevoir les notifications de ce compte.
+      const endpoint = String(corps.endpoint ?? '')
+      const { count } = await serveur.from('abonnements_push').delete({ count: 'exact' }).eq('endpoint', endpoint).eq('compte', auth.user.id)
+      if (count) await journaliser({ type: 'appareil', evenement: 'retire', compte: auth.user.id, appareil: refAppareil(endpoint) })
+      return repondre(200, { ok: true })
+    }
+    if (corps.action === 'rapport-appareil') {
+      // Échec d'activation signalé par un appareil : visible dans le diagnostic de l'administration.
+      await journaliser({ type: 'activation', resultat: 'echec', compte: auth.user.id, etape: String(corps.etape ?? '').slice(0, 40), raison: String(corps.detail ?? '').slice(0, 300), detail: String(corps.appareil ?? '').slice(0, 200) })
+      return repondre(200, { ok: true })
+    }
+    if (corps.action === 'etat-push') {
+      // Diagnostic de l'administration : appareils abonnés, comptes associés, journal des derniers envois.
+      const { data: moi } = await serveur.from('comptes').select('role, statut').eq('id', auth.user.id).maybeSingle()
+      if (moi?.role !== 'admin' || moi.statut === 'suspendu') return repondre(403, { erreur: 'reserve-admin' })
+      const { data: appareils } = await serveur.from('abonnements_push').select('endpoint, compte, appareil, cree_le').order('cree_le', { ascending: false })
+      const { data: journal } = await serveur.from('enregistrements').select('donnees').eq('collection', JOURNAL).order('cle', { ascending: false }).limit(150)
+      const ids = [...new Set([...(appareils ?? []).map((a: any) => a.compte), ...(journal ?? []).flatMap((j: any) => [j.donnees.compte, j.donnees.ancien]).filter(Boolean)])]
+      const { data: comptes } = ids.length ? await serveur.from('comptes').select('id, prenom, nom, role, email, statut').in('id', ids) : { data: [] }
+      const v = await clesVapid()
+      return repondre(200, {
+        version: VERSION, cle: v.publique.slice(0, 12),
+        appareils: (appareils ?? []).map((a: any) => ({ appareil: refAppareil(a.endpoint), service: serviceDe(a.endpoint), compte: a.compte, detail: a.appareil, le: a.cree_le })),
+        journal: (journal ?? []).map((j: any) => j.donnees),
+        comptes: comptes ?? [],
+      })
     }
     if (corps.action === 'essai') {
       const n = await pousser([auth.user.id], { id: 'essai', titre: 'Maison Hafidat', detail: 'Les notifications sont bien activées sur cet appareil.', lien: '/' })

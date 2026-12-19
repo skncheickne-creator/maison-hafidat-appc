@@ -7,6 +7,7 @@ import { supabase, PROJET } from '../auth/client'
 import { etatPush } from '../notifs/push'
 import { lireErreursSynchro } from '../donnees/synchro'
 import CadreAdmin, { EnTeteAdmin, Note, Section } from './ui'
+import DiagnosticNotifs from './DiagnosticNotifs'
 
 type Etat = 'ok' | 'non' | 'inconnu'
 interface Ligne { nom: string; etat: Etat; detail: string; action?: string }
@@ -14,7 +15,7 @@ const TACHES: Record<string, string> = {
   'mh-rappel-soir': 'Rappel du suivi (soir)', 'mh-alertes': 'Alertes aux enseignantes (matin)', 'mh-rappel-cours': 'Rappel avant les cours',
   'mh-campagnes': 'Notifications programmées', 'mh-paiements': 'Rappels de paiement',
 }
-const VERSION_ATTENDUE = '2026-12-17 · annonces'
+const VERSION_ATTENDUE = '2026-12-19 · appareils'
 
 type EtatFonction = { version: string; brevo: boolean; vapid: boolean }
 const NOM_FONCTION = 'Fonction serveur « automatisations » (depuis cet appareil)'
@@ -51,7 +52,8 @@ async function sonderFonction(sb: ReturnType<typeof supabase>): Promise<{ ligne:
   const code = String(r.corps.erreur ?? '')
   if (r.statut === 200 && typeof r.corps.version === 'string') {
     const e = r.corps as unknown as EtatFonction
-    return { etat: e, ligne: { nom: NOM_FONCTION, etat: e.version === VERSION_ATTENDUE ? 'ok' : 'non', detail: `Version ${e.version}${e.version === VERSION_ATTENDUE ? '' : ` (attendue : ${VERSION_ATTENDUE})`}.` } }
+    return { etat: e, ligne: { nom: NOM_FONCTION, etat: e.version === VERSION_ATTENDUE ? 'ok' : 'non', detail: `Version ${e.version}${e.version === VERSION_ATTENDUE ? '' : ` (attendue : ${VERSION_ATTENDUE})`}.`,
+      action: e.version === VERSION_ATTENDUE ? undefined : 'Remplacer le code par celui du fichier « 16 - Fonction automatisations.ts » : Supabase › Edge Functions › automatisations › Code, puis « Deploy ». Les notifications fonctionnent déjà sans cela ; la mise à jour ajoute le détail des envois ci-dessous.' } }
   }
   const detail = code === 'action' ? 'Ancienne version installée : elle ne connaît pas le diagnostic.'
     : r.statut === 401 ? `La fonction ne reconnaît pas votre connexion (401${code ? ` · ${code}` : ''}). Déconnectez-vous puis reconnectez-vous ; si cela persiste, vérifiez que « Verify JWT » est désactivé.`
@@ -121,7 +123,8 @@ async function diagnostiquer(): Promise<Ligne[]> {
   const refus = lireErreursSynchro()
   l.push({ nom: 'Envois en attente sur cet appareil', etat: refus.length ? 'non' : 'ok', detail: refus.length ? refus.map((r) => `${r.collection} : ${r.message}`).join(' · ') : 'Aucun refus du serveur.', action: refus.some((r) => r.collection === 'message') ? 'Exécuter le script SQL 12 dans Supabase › SQL Editor (messages du groupe pédagogique).' : undefined })
   const n = await etatPush().catch(() => 'inconnu')
-  l.push({ nom: 'Notifications sur cet appareil', etat: n === 'actif' ? 'ok' : n === 'refuse' ? 'non' : 'inconnu', detail: n === 'actif' ? 'Activées.' : n === 'refuse' ? 'Refusées dans le navigateur.' : 'Non activées sur cet appareil.' })
+  const textes: Record<string, string> = { actif: 'Activées et reliées à ce compte.', 'a-retablir': 'Autorisées par l’appareil, à relier à ce compte (fait automatiquement à l’ouverture).', inactif: 'Autorisation jamais demandée sur cet appareil.', refuse: 'Refusées dans les réglages de l’appareil.', 'installer-ios': 'iPhone : application à installer sur l’écran d’accueil.', indisponible: 'Navigateur sans notifications.' }
+  l.push({ nom: 'Notifications sur cet appareil', etat: n === 'actif' ? 'ok' : n === 'refuse' ? 'non' : 'inconnu', detail: textes[n] ?? 'État inconnu.' })
   return l
 }
 
@@ -153,6 +156,7 @@ export default function DiagnosticAdmin() {
     <CadreAdmin actif="parametres">
       <EnTeteAdmin titre="Diagnostic" surtitre="Paramètres" retour="/admin/parametres" actions={MODE_REEL ? <button type="button" className="a-btn-contour" disabled={encours} onClick={() => void lancer()}>{encours ? 'Vérification…' : 'Vérifier à nouveau'}</button> : undefined} />
       <Section titre="Installation">{contenu}</Section>
+      {MODE_REEL && <DiagnosticNotifs />}
       <Note>Ce diagnostic ne lit aucune donnée d’élève et n’envoie aucun message. Le guide des dernières interventions indique quoi faire pour chaque ligne « À faire ».</Note>
     </CadreAdmin>
   )
