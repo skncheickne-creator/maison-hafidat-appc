@@ -12,9 +12,9 @@ import { EditeurPassage, Palette } from './Champs'
 import { CATEGORIES_BASE, JOURS, PALETTE, ajouterJours, aujourdhuiIso, dateAbregee, dateLongue, generer, joursEntre, jourSemaine, libellePassage, lundiDe, nbVersets, nomSourate,
   nouvelId, pagesDe, pagesJuz, premierVersetPage, type Categorie, type Consigne, type Parametres, type Passage, type Tache } from './moteur'
 import { enregistrerProgramme, programmeActuel } from './store'
-import { contexteEleve } from './contexte'
-import { retireesApresAjustement } from './reajuster'
-import { arrondiPages, memorise, statistiques } from '../progression/calcul'
+import { contexteEleve, validationSuivi } from './contexte'
+import { actualiserProgramme, retireesApresAjustement } from './reajuster'
+import { arrondiPages, memorise, statistiques, versetsAConsolider } from '../progression/calcul'
 import { progressionActuelle } from '../progression/store'
 import { CarteTache } from './VueProgramme'
 import { enregistrerAlternatif, nomAlternatif, programmeEnEdition } from './alternatifs'
@@ -41,17 +41,20 @@ function brouillonInitial(): Brouillon {
 }
 
 const AUTRES = (cat: string) => !['revision', 'apprentissage', 'jadid'].includes(cat)
-/** Un parcours d'apprentissage va du point de départ jusqu'à la fin du Coran, dans le sens choisi. */
+/** Un parcours d'apprentissage va du point de départ jusqu'au bout du Coran, dans le sens choisi. */
 function finSelonSens(p: Passage, sens: 'croissant' | 'decroissant'): Passage {
   if (sens === 'decroissant') return p.type === 'pages' ? { type: 'versets', de: premierVersetPage(p.de), a: { s: 1, a: 7 } } : { ...p, a: { s: 1, a: 7 } }
   return p.type === 'pages' ? { ...p, a: 604 } : { ...p, a: { s: 114, a: 6 } }
 }
+/** Départ proposé selon le sens : An-Nas en remontant, Al-Baqara en avançant (les acquis sont sautés ensuite). */
+const DEPART: Record<'croissant' | 'decroissant', { s: number; a: number }> = { croissant: { s: 2, a: 1 }, decroissant: { s: 114, a: 1 } }
 
 function consigneVierge(cat: string): Consigne {
   const base = { id: nouvelId('c'), cat, mode: 'repartir' as const }
   if (cat === 'revision') return { ...base, acquis: [], acquisAuto: true }
-  if (cat === 'apprentissage') return { ...base, passage: { type: 'versets', de: { s: 68, a: 1 }, a: { s: 114, a: 6 } }, quantite: { valeur: 0.5, unite: 'page' } }
+  if (cat === 'apprentissage') return { ...base, sens: 'decroissant', passage: { type: 'versets', de: DEPART.decroissant, a: { s: 1, a: 7 } }, quantite: { valeur: 0.5, unite: 'page' } }
   if (cat === 'jadid') return { ...base, mode: 'quotidien', derniersJours: 5 }
+  if (cat === 'recuperation') return { ...base, portee: 'semaine', acquisAuto: true, passages: [] }
   return { ...base, portee: 'semaine', passages: [{ type: 'pages', de: 2, a: 11 }] }
 }
 const passagesDe = (c: Consigne): Passage[] => (c.passages?.length ? c.passages : c.passage ? [c.passage] : [])
@@ -91,10 +94,11 @@ function resumeCompact(c: Consigne, repos: number[]): { passage: string; jours: 
   const jours = c.jours?.length ? c.jours : ORDRE.filter((j) => !repos.includes(j))
   let jt = phraseJours(jours)
   let passage: string
-  if (c.cat === 'revision') passage = (c.acquis ?? []).map(nomPassage).join(' + ') + (c.sourates ? ' · sourates entières' : '')
+  if (c.cat === 'revision') passage = (c.acquisAuto ? 'Mes acquis de Mon Coran' : (c.acquis ?? []).map(nomPassage).join(' + ')) + (c.sourates ? ' · sourates entières' : '')
+  else if (c.cat === 'recuperation' && c.acquisAuto) passage = 'Mes passages à consolider'
   else if (c.cat === 'apprentissage' && c.passage) {
     const d = c.passage.type === 'pages' ? `Page ${c.passage.de}` : c.passage.de.a > 1 ? `${nomSourate(c.passage.de.s)}, verset ${c.passage.de.a}` : nomSourate(c.passage.de.s)
-    passage = `${d} · ${quantiteTexte(c.quantite)}`
+    passage = `${d} · ${c.sens === 'decroissant' ? 'en remontant' : 'en avançant'} · ${quantiteTexte(c.quantite)}`
   } else if (c.cat === 'jadid' && !c.passage) passage = `Mes ${c.derniersJours ?? 5} derniers jours d’apprentissage`
   else {
     passage = passagesDe(c).map(nomPassage).join(' + ')
@@ -192,132 +196,237 @@ const Compteur = ({ valeur, min, max, onChange, avant, apres, etiquette }: { val
 
 /* ---------- Panneau d'une tâche ---------- */
 
-function FeuilleTache({ initiale, nouvelle, categories, repos, aApprentissage, onEnregistrer, onSupprimer, onFermer }: {
-  initiale: Consigne; nouvelle: boolean; categories: Categorie[]; repos: number[]; aApprentissage: boolean
+/** Paramètres secondaires, repliés par défaut. */
+function PlusOptions({ children }: { children: React.ReactNode }) {
+  const [ouvert, setOuvert] = useState(false)
+  return (
+    <section style={{ marginTop: 22 }}>
+      <button type="button" aria-expanded={ouvert} onClick={() => setOuvert(!ouvert)} style={{ ...lienDiscret, display: 'flex', alignItems: 'center', gap: 6, color: 'var(--encre-douce)' }}>
+        Plus d’options
+        <svg width="14" height="14" viewBox="0 0 24 24" {...trait} style={{ transform: ouvert ? 'rotate(180deg)' : 'none', transition: 'transform 160ms' }}><path d="M6 9l6 6 6-6" /></svg>
+      </button>
+      {ouvert && <div style={{ animation: 'apparition 180ms ease-out' }}>{children}</div>}
+    </section>
+  )
+}
+
+/** Choix visuel entre deux options, avec une ligne d'explication chacune. */
+function DeuxChoix<T extends string>({ valeur, options, onChange, etiquette }: { valeur: T; options: [T, string, string][]; onChange: (v: T) => void; etiquette: string }) {
+  return (
+    <div role="radiogroup" aria-label={etiquette} style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
+      {options.map(([v, titre, sous]) => {
+        const actif = v === valeur
+        return (
+          <button key={v} type="button" role="radio" aria-checked={actif} onClick={() => onChange(v)}
+            style={{ textAlign: 'left', padding: '12px 12px 11px', borderRadius: 12, border: `1.5px solid ${actif ? 'var(--bordeaux)' : 'rgba(110,38,51,0.16)'}`, background: actif ? 'var(--beige-clair)' : 'transparent', color: 'var(--encre)' }}>
+            <span style={{ display: 'block', fontWeight: 700, fontSize: 14, color: actif ? 'var(--bordeaux)' : 'var(--encre)' }}>{titre}</span>
+            <span className="discret" style={{ display: 'block', marginTop: 3, fontSize: 12.5, lineHeight: 1.35 }}>{sous}</span>
+          </button>
+        )
+      })}
+    </div>
+  )
+}
+
+const DESCRIPTIONS: Record<string, string> = {
+  apprentissage: 'Apprendre de nouveaux passages',
+  revision: 'Revoir ce que je connais déjà',
+  jadid: 'Consolider ce que je viens d’apprendre',
+  recuperation: 'Reprendre un passage oublié ou fragile',
+  tilawah: 'Réciter ou lire régulièrement',
+  lecture: 'Lire un passage',
+}
+
+function FeuilleChoixCategorie({ categories, onChoisir, onFermer }: { categories: Categorie[]; onChoisir: (cle: string) => void; onFermer: () => void }) {
+  return (
+    <Feuille titre="Que veux-tu ajouter ?" onFermer={onFermer}>
+      <ul style={{ listStyle: 'none', margin: '4px 0 0', padding: 0 }}>
+        {categories.map((k) => (
+          <li key={k.cle}>
+            <button type="button" onClick={() => onChoisir(k.cle)}
+              style={{ width: '100%', display: 'flex', alignItems: 'stretch', gap: 14, border: 0, borderBottom: '1px solid var(--sable)', background: 'none', padding: '14px 0', textAlign: 'left', color: 'var(--encre)' }}>
+              <span aria-hidden="true" style={{ width: 3, borderRadius: 2, background: k.couleur, flexShrink: 0 }} />
+              <span style={{ flex: 1 }}>
+                <span style={{ display: 'block', fontFamily: 'var(--titre)', fontSize: 20, fontWeight: 600 }}>{k.nom}</span>
+                {DESCRIPTIONS[k.cle] && <span className="discret" style={{ display: 'block', fontSize: 13, marginTop: 2 }}>{DESCRIPTIONS[k.cle]}</span>}
+              </span>
+            </button>
+          </li>
+        ))}
+      </ul>
+    </Feuille>
+  )
+}
+
+function FeuilleTache({ initiale, nouvelle, categories, par, aApprentissage, onEnregistrer, onSupprimer, onFermer }: {
+  initiale: Consigne; nouvelle: boolean; categories: Categorie[]; par: Parametres; aApprentissage: boolean
   onEnregistrer: (c: Consigne) => void; onSupprimer: () => void; onFermer: () => void
 }) {
+  const repos = par.repos
   const [c, setC] = useState<Consigne>(initiale)
   const change = (m: Partial<Consigne>) => setC({ ...c, ...m })
   const passages = passagesDe(c)
   const setPassages = (l: Passage[]) => change({ passages: l, passage: l[0] })
   const joursEffectifs = c.jours?.length ? c.jours : ORDRE.filter((j) => !repos.includes(j))
   const [quantiteVersets, setQuantiteVersets] = useState(c.quantite?.unite === 'verset')
+  const k = categories.find((x) => x.cle === c.cat) ?? { cle: c.cat, nom: c.cat, couleur: '#7A6456' }
+  const memo = progressionActuelle().memo
+  const sens = c.sens ?? 'croissant'
+
+  // Première portion réelle (acquis de Mon Coran déjà sautés), pour que l'élève voie tout de suite par où elle commence.
+  const premiere = useMemo(() => {
+    if (c.cat !== 'apprentissage' || !c.passage || !c.quantite) return null
+    const debut = par.debut, essai = { ...par, fin: ajouterJours(debut, 13) }
+    return generer(essai, [{ ...c, jours: undefined, joursLibres: false }], contexteEleve()).find((x) => x.cat === 'apprentissage') ?? false
+  }, [c, par])
+  const nbAConsolider = useMemo(() => (c.cat === 'recuperation' ? versetsAConsolider(memo).reduce((s, x) => s + x, 0) : 0), [c.cat, memo])
+  const pagesMem = useMemo(() => memorise(statistiques(memo).global), [memo])
 
   const listePassages = (l: Passage[], maj: (l: Passage[]) => void, libelleAjout: string, defaut: Passage) => (
     <div style={{ display: 'flex', flexDirection: 'column' }}>
-      {l.map((p, k) => (
-        <div key={k} style={{ padding: '12px 0', borderTop: k ? '1px solid var(--sable)' : 'none' }}>
+      {l.map((p, i) => (
+        <div key={i} style={{ padding: '12px 0', borderTop: i ? '1px solid var(--sable)' : 'none' }}>
           {l.length > 1 && (
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
-              <span className="discret" style={{ fontSize: 12.5 }}>Passage {k + 1}</span>
-              <button type="button" onClick={() => maj(l.filter((_, i) => i !== k))} style={{ ...lienDiscret, padding: 0, fontSize: 12.5, color: '#B3261E', fontWeight: 400 }}>Retirer</button>
+              <span className="discret" style={{ fontSize: 12.5 }}>Passage {i + 1}</span>
+              <button type="button" onClick={() => maj(l.filter((_, x) => x !== i))} style={{ ...lienDiscret, padding: 0, fontSize: 12.5, color: '#B3261E', fontWeight: 400 }}>Retirer</button>
             </div>
           )}
-          <EditeurPassage valeur={p} onChange={(np) => maj(l.map((x, i) => (i === k ? np : x)))} />
+          <EditeurPassage valeur={p} onChange={(np) => maj(l.map((x, y) => (y === i ? np : x)))} />
         </div>
       ))}
       <button type="button" onClick={() => maj([...l, defaut])} style={lienDiscret}>+ {libelleAjout}</button>
     </div>
   )
 
+  const frequence = (
+    <Rubrique titre="Répartition">
+      <div role="radiogroup" aria-label="Répartition" style={{ display: 'flex', flexDirection: 'column' }}>
+        {([['repartir', 'semaine', 'Réparti sur la semaine'], ['quotidien', undefined, 'Le même passage chaque jour'], ['repartir', 'periode', 'Une seule fois sur toute la période']] as const).map(([m, po, l]) => {
+          const actif = c.mode === m && (m === 'quotidien' || (c.portee ?? 'semaine') === po)
+          return (
+            <button key={l} type="button" role="radio" aria-checked={actif} onClick={() => change({ mode: m, portee: po })}
+              style={{ display: 'flex', alignItems: 'center', gap: 12, border: 0, background: 'none', padding: '9px 0', fontSize: 15, color: 'var(--encre)', textAlign: 'left' }}>
+              <span aria-hidden="true" style={{ width: 20, height: 20, borderRadius: 10, border: `1.5px solid ${actif ? 'var(--bordeaux)' : '#C9B49E'}`, display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
+                {actif && <span style={{ width: 10, height: 10, borderRadius: 5, background: 'var(--bordeaux)' }} />}
+              </span>{l}
+            </button>
+          )
+        })}
+      </div>
+    </Rubrique>
+  )
+  const jours = (titre = 'Quels jours ?') => (
+    <Rubrique titre={titre}>
+      <CerclesJours etiquette={titre} valeur={joursEffectifs} onChange={(j) => change({ jours: j, joursLibres: true })} />
+    </Rubrique>
+  )
+  const vide = (c.cat === 'revision' && !c.acquisAuto && !(c.acquis ?? []).length) || (c.cat === 'recuperation' && !c.acquisAuto && !passages.length)
+
   return (
-    <Feuille titre={nouvelle ? 'Nouvelle tâche' : 'Modifier la tâche'} onFermer={onFermer}
+    <Feuille titre={k.nom} onFermer={onFermer}
       pied={
         <div style={{ display: 'flex', alignItems: 'center', gap: 14 }}>
           {!nouvelle && <button type="button" onClick={onSupprimer} style={{ ...lienDiscret, color: '#B3261E', fontWeight: 400 }}>Supprimer</button>}
-          <button type="button" className="bouton" style={{ flex: 1, height: 50 }} disabled={joursEffectifs.length === 0} onClick={() => onEnregistrer(c)}>Enregistrer</button>
+          <button type="button" className="bouton" style={{ flex: 1, height: 50 }} disabled={joursEffectifs.length === 0 || vide} onClick={() => onEnregistrer(c)}>{nouvelle ? 'Ajouter' : 'Enregistrer'}</button>
         </div>
       }>
-      <Rubrique titre="Catégorie">
-        <div style={{ position: 'relative' }}>
-          <span aria-hidden="true" style={{ position: 'absolute', left: 14, top: '50%', transform: 'translateY(-50%)', width: 10, height: 10, borderRadius: 5, background: (categories.find((k) => k.cle === c.cat) ?? categories[0]).couleur, pointerEvents: 'none' }} />
-          <select aria-label="Catégorie" value={c.cat} onChange={(e) => { if (e.target.value !== c.cat) setC({ ...consigneVierge(e.target.value), id: c.id, jours: c.jours, joursLibres: c.joursLibres }) }}
-            style={{ width: '100%', height: 48, borderRadius: 10, border: '1px solid var(--sable-fonce)', background: 'var(--beige-clair)', padding: '0 40px 0 34px', font: '16px var(--texte)', color: 'var(--encre)', appearance: 'none', WebkitAppearance: 'none' }}>
-            {categories.map((k) => <option key={k.cle} value={k.cle}>{k.nom}</option>)}
-          </select>
-          <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="var(--encre-douce)" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" style={{ position: 'absolute', right: 14, top: '50%', transform: 'translateY(-50%)', pointerEvents: 'none' }}><path d="M6 9l6 6 6-6" /></svg>
-        </div>
-      </Rubrique>
-
-      {c.cat === 'revision' && (
-        <>
-          <Rubrique titre="Mes acquis à réviser" aide="Tes révisions seront automatiquement réparties sur les jours sélectionnés.">
-            <Segments etiquette="Acquis à réviser" valeur={c.acquisAuto ? 'auto' : 'liste'} options={[['auto', 'Mes acquis de Mon Coran'], ['liste', 'Une sélection']]}
-              onChange={(v) => change(v === 'auto' ? { acquisAuto: true } : { acquisAuto: false, acquis: c.acquis?.length ? c.acquis : [{ type: 'pages', de: 582, a: 604 }] })} />
-            {c.acquisAuto
-              ? <p style={{ margin: '10px 0 0', fontSize: 13.5, lineHeight: 1.5 }}>{(() => { const n = memorise(statistiques(progressionActuelle().memo).global); return n > 0 ? `${arrondiPages(n)} pages mémorisées dans Mon Coran. Elles sont reprises à chaque actualisation : tes nouveaux acquis s’y ajoutent automatiquement.` : 'Aucun acquis n’est encore renseigné dans Mon Coran : renseigne-les d’abord, ou choisis « Une sélection ».' })()}</p>
-              : <div style={{ marginTop: 12 }}>{listePassages(c.acquis ?? [], (l) => change({ acquis: l }), 'Ajouter un passage', { type: 'pages', de: 1, a: 21 })}</div>}
-          </Rubrique>
-        </>
-      )}
 
       {c.cat === 'apprentissage' && c.passage && (
         <>
-          <Rubrique titre="Sens d’apprentissage">
-            <Segments etiquette="Sens d’apprentissage" valeur={c.sens ?? 'croissant'} options={[['croissant', 'Al-Fatiha → An-Nas'], ['decroissant', 'An-Nas → Al-Fatiha']]}
-              onChange={(v) => { const sens = v as 'croissant' | 'decroissant'; change({ sens, passage: finSelonSens(c.passage!, sens) }) }} />
+          <Rubrique titre="Par où commences-tu ?">
+            <EditeurPassage debutSeulement valeur={c.passage} onChange={(p) => change({ passage: finSelonSens(p, sens) })} />
           </Rubrique>
-          <Rubrique titre="Point de départ">
-            <EditeurPassage debutSeulement valeur={c.passage} onChange={(p) => change({ passage: finSelonSens(p, c.sens ?? 'croissant') })} />
+          <Rubrique titre="Dans quel sens ?">
+            <DeuxChoix etiquette="Sens d’apprentissage" valeur={sens}
+              options={[['decroissant', 'En remontant', 'D’An-Nas vers Al-Baqara'], ['croissant', 'En avançant', 'D’Al-Baqara vers An-Nas']]}
+              onChange={(v) => {
+                // Départ encore celui proposé par défaut : il suit le sens choisi.
+                const d = c.passage!.type === 'versets' ? c.passage!.de : null
+                const parDefaut = d && d.s === DEPART[sens].s && d.a === DEPART[sens].a
+                const p: Passage = parDefaut ? { type: 'versets', de: DEPART[v], a: DEPART[v] } : c.passage!
+                change({ sens: v, passage: finSelonSens(p, v) })
+              }} />
           </Rubrique>
-          <Rubrique titre="Passages déjà mémorisés" aide="D’après Mon Coran, au verset près. Si un passage connu se trouve sur ton parcours, tu passes directement au suivant.">
-            <Segments etiquette="Passages déjà mémorisés" valeur={c.ignorerAcquis ? 'inclure' : 'sauter'} options={[['sauter', 'Les sauter'], ['inclure', 'Les apprendre aussi']]}
-              onChange={(v) => change({ ignorerAcquis: v === 'inclure' })} />
-            {!c.ignorerAcquis && (
-              <div style={{ marginTop: 12 }}>
-                <p className="discret" style={{ margin: '0 0 6px', fontSize: 13 }}>Passages connus à réapprendre malgré tout (facultatif) :</p>
-                {listePassages(c.reapprendre ?? [], (l) => change({ reapprendre: l.length ? l : undefined }), 'Ajouter un passage à réapprendre', { type: 'versets', de: { s: 78, a: 1 }, a: { s: 78, a: 40 } })}
-              </div>
-            )}
-          </Rubrique>
-          <Rubrique titre="Chaque jour">
-            <Segments etiquette="Quantité par jour" valeur={quantiteVersets ? 'v' : c.quantite?.valeur === 0.5 ? '0.5' : c.quantite?.valeur === 1 ? '1' : c.quantite?.valeur === 2 ? '2' : null}
-              options={[['0.5', '½ page'], ['1', '1 page'], ['2', '2 pages'], ['v', 'Versets']]}
-              onChange={(v) => { if (v === 'v') { setQuantiteVersets(true); change({ quantite: { valeur: c.quantite?.unite === 'verset' ? c.quantite.valeur : 5, unite: 'verset' } }) } else { setQuantiteVersets(false); change({ quantite: { valeur: Number(v), unite: 'page' } }) } }} />
+          <div role="status" style={{ marginTop: 14, padding: '12px 14px', borderRadius: 12, background: BEIGE_SOUTENU, fontSize: 14, lineHeight: 1.45 }}>
+            {premiere
+              ? <>Tu commenceras par <b>{premiere.titre}</b> <span className="discret">({premiere.detail})</span>. Ce que tu connais déjà est sauté.</>
+              : 'Dans ce sens, tout est déjà mémorisé à partir de ce point. Choisis un autre départ ou l’autre sens.'}
+          </div>
+          <Rubrique titre="Combien par jour ?">
+            <Segments etiquette="Quantité par jour" valeur={quantiteVersets ? null : c.quantite?.valeur === 0.5 ? '0.5' : c.quantite?.valeur === 1 ? '1' : c.quantite?.valeur === 2 ? '2' : null}
+              options={[['0.5', '½ page'], ['1', '1 page'], ['2', '2 pages']]}
+              onChange={(v) => { setQuantiteVersets(false); change({ quantite: { valeur: Number(v), unite: 'page' } }) }} />
             {quantiteVersets && <div style={{ marginTop: 12 }}><Compteur etiquette="versets par jour" valeur={c.quantite?.valeur ?? 5} min={1} max={50} apres="versets" onChange={(v) => change({ quantite: { valeur: v, unite: 'verset' } })} /></div>}
           </Rubrique>
+          {jours()}
+          {!quantiteVersets && (
+            <PlusOptions>
+              <button type="button" onClick={() => { setQuantiteVersets(true); change({ quantite: { valeur: 5, unite: 'verset' } }) }} style={lienDiscret}>Compter en versets plutôt qu’en pages</button>
+            </PlusOptions>
+          )}
+        </>
+      )}
+
+      {c.cat === 'revision' && (
+        <>
+          <Rubrique titre="Que veux-tu réviser ?">
+            <DeuxChoix etiquette="Acquis à réviser" valeur={c.acquisAuto ? 'auto' : 'liste'}
+              options={[['auto', 'Tous mes acquis', pagesMem > 0 ? `${arrondiPages(pagesMem)} pages dans Mon Coran` : 'D’après Mon Coran'], ['liste', 'Une sélection', 'Je choisis les passages']]}
+              onChange={(v) => change(v === 'auto' ? { acquisAuto: true } : { acquisAuto: false, acquis: c.acquis?.length ? c.acquis : [{ type: 'pages', de: 582, a: 604 }] })} />
+            {c.acquisAuto && pagesMem === 0 && <p style={{ margin: '10px 0 0', fontSize: 13, color: '#8A4B20' }}>Aucun acquis dans Mon Coran pour l’instant : renseigne-les, ou choisis une sélection.</p>}
+            {!c.acquisAuto && <div style={{ marginTop: 12 }}>{listePassages(c.acquis ?? [], (l) => change({ acquis: l }), 'Ajouter un passage', { type: 'pages', de: 1, a: 21 })}</div>}
+          </Rubrique>
+          {jours()}
+          <PlusOptions>
+            <label style={{ display: 'flex', alignItems: 'center', gap: 10, fontSize: 15, padding: '6px 0' }}>
+              <input type="checkbox" checked={!!c.sourates} onChange={(e) => change({ sourates: e.target.checked || undefined })} style={{ width: 18, height: 18, accentColor: 'var(--bordeaux)' }} />
+              Réviser par sourates entières
+            </label>
+          </PlusOptions>
         </>
       )}
 
       {c.cat === 'jadid' && (
-        <Rubrique titre="À revoir chaque jour">
-          <Segments etiquette="Source du jadid" valeur={c.passage ? 'fixe' : 'recent'} options={[['recent', 'Mes derniers jours'], ['fixe', 'Un passage fixe']]}
-            onChange={(v) => change(v === 'fixe' ? { passage: { type: 'pages', de: 562, a: 564 } } : { passage: undefined, passages: undefined })} />
-          {!c.passage ? (
-            <div style={{ marginTop: 14 }}>
-              <Compteur etiquette="jours" valeur={c.derniersJours ?? 5} min={1} max={14} avant="les" apres="derniers jours" onChange={(v) => change({ derniersJours: v })} />
-              {!aApprentissage && <p style={{ margin: '10px 0 0', fontSize: 12.5, color: '#8A4B20' }}>Ajoute aussi une tâche d’apprentissage pour que ce calcul fonctionne.</p>}
-            </div>
-          ) : (
-            <div style={{ marginTop: 12 }}><EditeurPassage valeur={c.passage} onChange={(p) => change({ passage: p })} /></div>
-          )}
-        </Rubrique>
-      )}
-
-      {AUTRES(c.cat) && (
         <>
-          <Rubrique titre="Passages">{listePassages(passages, setPassages, 'Ajouter un autre passage', { type: 'pages', de: 1, a: 5 })}</Rubrique>
-          <Rubrique titre="Fréquence">
-            <div role="radiogroup" aria-label="Fréquence" style={{ display: 'flex', flexDirection: 'column' }}>
-              {([['quotidien', undefined, 'Le même passage chaque jour'], ['repartir', 'semaine', 'Réparti sur la semaine'], ['repartir', 'periode', 'Une seule fois sur toute la période']] as const).map(([m, po, l]) => {
-                const actif = c.mode === m && (m === 'quotidien' || (c.portee ?? 'semaine') === po)
-                return (
-                  <button key={l} type="button" role="radio" aria-checked={actif} onClick={() => change({ mode: m, portee: po })}
-                    style={{ display: 'flex', alignItems: 'center', gap: 12, border: 0, background: 'none', padding: '9px 0', fontSize: 15, color: 'var(--encre)', textAlign: 'left' }}>
-                    <span aria-hidden="true" style={{ width: 20, height: 20, borderRadius: 10, border: `1.5px solid ${actif ? 'var(--bordeaux)' : '#C9B49E'}`, display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
-                      {actif && <span style={{ width: 10, height: 10, borderRadius: 5, background: 'var(--bordeaux)' }} />}
-                    </span>{l}
-                  </button>
-                )
-              })}
-            </div>
-          </Rubrique>
+          {!c.passage ? (
+            <Rubrique titre="Que veux-tu revoir ?">
+              <Compteur etiquette="jours" valeur={c.derniersJours ?? 5} min={1} max={14} avant="mes" apres="derniers jours d’apprentissage" onChange={(v) => change({ derniersJours: v })} />
+              {!aApprentissage && <p style={{ margin: '10px 0 0', fontSize: 12.5, color: '#8A4B20' }}>Ajoute aussi ton apprentissage : le jadid en dépend.</p>}
+            </Rubrique>
+          ) : (
+            <Rubrique titre="Passage à revoir chaque jour"><EditeurPassage valeur={c.passage} onChange={(p) => change({ passage: p })} /></Rubrique>
+          )}
+          {jours()}
+          <PlusOptions>
+            <button type="button" onClick={() => change(c.passage ? { passage: undefined, passages: undefined } : { passage: { type: 'pages', de: 562, a: 564 } })} style={lienDiscret}>
+              {c.passage ? 'Revenir à mes derniers jours d’apprentissage' : 'Choisir plutôt un passage fixe'}
+            </button>
+          </PlusOptions>
         </>
       )}
 
-      <Rubrique titre="Jours concernés">
-        <CerclesJours etiquette="Jours concernés" valeur={joursEffectifs} onChange={(j) => change({ jours: j, joursLibres: true })} />
-      </Rubrique>
+      {c.cat === 'recuperation' && (
+        <>
+          <Rubrique titre="Que veux-tu reprendre ?">
+            <DeuxChoix etiquette="Passages à reprendre" valeur={c.acquisAuto ? 'auto' : 'liste'}
+              options={[['auto', 'Mes passages fragiles', nbAConsolider ? `« À consolider » dans Mon Coran` : 'D’après Mon Coran'], ['liste', 'Une sélection', 'Je choisis les passages']]}
+              onChange={(v) => change(v === 'auto' ? { acquisAuto: true } : { acquisAuto: false, passages: passages.length ? passages : [{ type: 'pages', de: 2, a: 5 }] })} />
+            {c.acquisAuto && nbAConsolider === 0 && <p style={{ margin: '10px 0 0', fontSize: 13, color: '#8A4B20' }}>Aucun passage « à consolider » dans Mon Coran pour l’instant : choisis une sélection.</p>}
+            {!c.acquisAuto && <div style={{ marginTop: 12 }}>{listePassages(passages, setPassages, 'Ajouter un passage', { type: 'pages', de: 1, a: 5 })}</div>}
+          </Rubrique>
+          {jours()}
+          <PlusOptions>{frequence}</PlusOptions>
+        </>
+      )}
+
+      {AUTRES(c.cat) && c.cat !== 'recuperation' && (
+        <>
+          <Rubrique titre="Quel passage ?">{listePassages(passages, setPassages, 'Ajouter un autre passage', { type: 'pages', de: 1, a: 5 })}</Rubrique>
+          {jours()}
+          <PlusOptions>{frequence}</PlusOptions>
+        </>
+      )}
     </Feuille>
   )
 }
@@ -369,11 +478,17 @@ export default function EditeurManuel() {
   const [b, setB] = useState<Brouillon>(brouillonInitial)
   const { parametres: par, consignes, categories } = b
   const [tacheOuverte, setTacheOuverte] = useState<{ c: Consigne; nouvelle: boolean } | null>(null)
+  const [choixOuvert, setChoixOuvert] = useState(false)
+  const fermerChoix = useMemo(() => () => setChoixOuvert(false), [])
+  // Programme en cours de modification : ses jours passés restent tels quels, la suite est recalculée.
+  const ancien = useMemo(() => programmeEnEdition(altCourant(), programmeActuel()), [])
   const [categoriesOuvertes, setCategoriesOuvertes] = useState(false)
   const [alerte, setAlerte] = useState<string | null>(null)
   const [etape, setEtape] = useState<'travail' | 'apercu'>('travail')
 
-  const generees = useMemo(() => generer(par, consignes, contexteEleve()), [par, consignes])
+  const actualise = useMemo(() => actualiserProgramme(ancien, par, consignes, progressionActuelle().memo, validationSuivi()), [ancien, par, consignes])
+  const generees = actualise.taches
+  const passeConserve = generees.some((t) => t.date < aujourdhuiIso())
   const [taches, setTaches] = useState<Tache[]>(generees)
   const [ajuste, setAjuste] = useState(false)
   useEffect(() => { setTaches(generees); setAjuste(false) }, [generees])
@@ -396,11 +511,11 @@ export default function EditeurManuel() {
   const valider = () => {
     const alt = altCourant()
     if (alt) {
-      enregistrerAlternatif(alt, { parametres: par, consignes, categories, taches, source: 'manuel', retirees: retireesApresAjustement(generees, taches) })
+      enregistrerAlternatif(alt, { parametres: par, consignes, categories, taches, source: 'manuel', retirees: [...actualise.retirees, ...retireesApresAjustement(generees, taches)] })
       naviguer('/eleve/coran', { state: { message: `« ${nomAlternatif(alt)} » est enregistré. Ton programme habituel reste inchangé.` } })
       return
     }
-    enregistrerProgramme({ parametres: par, consignes, categories, taches, source: 'manuel', retirees: retireesApresAjustement(generees, taches) })
+    enregistrerProgramme({ parametres: par, consignes, categories, taches, source: 'manuel', retirees: [...actualise.retirees, ...retireesApresAjustement(generees, taches)] })
     naviguer('/eleve/coran', { state: { message: 'Ton programme est enregistré. Il apparaît aussi dans ton suivi du jour.' } })
   }
   const categorie = (cle: string) => categories.find((k) => k.cle === cle) ?? { cle, nom: cle, couleur: '#7A6456' }
@@ -415,8 +530,8 @@ export default function EditeurManuel() {
           <p style={sousTitre}>Étape 2 sur 2</p>
         </header>
         <h1 className="titre-page" style={{ fontSize: 30 }}>Aperçu de mon programme</h1>
-        <p className="discret" style={{ margin: '6px 0 0', fontSize: 13.5 }}>Du {dateAbregee(par.debut)} au {dateAbregee(par.fin)} · {taches.length} tâche{taches.length > 1 ? 's' : ''}. Touche une tâche pour la déplacer ou la retirer.</p>
-        {ajuste && <p style={{ margin: '8px 0 0', fontSize: 12.5, color: '#8A4B20' }}>Tu as ajusté certains jours. Revenir modifier ton travail recalculera l’aperçu.</p>}
+        <p className="discret" style={{ margin: '6px 0 0', fontSize: 13.5 }}>Du {dateAbregee(par.debut)} au {dateAbregee(par.fin).replace(/\.$/, '')}. Touche une tâche pour la déplacer ou la retirer.</p>
+        {ajuste && <p style={{ margin: '8px 0 0', fontSize: 12.5, color: '#8A4B20' }}>Si tu reviens modifier ton travail, ces ajustements seront recalculés.</p>}
 
         {lundis.length > 1 && (
           <div role="tablist" aria-label="Semaines" style={{ display: 'flex', gap: 20, overflowX: 'auto', marginTop: 16, borderBottom: '1px solid var(--sable)', scrollbarWidth: 'none' }}>
@@ -448,7 +563,7 @@ export default function EditeurManuel() {
                         {menu === t.id && (
                           <div style={{ display: 'flex', gap: 14, flexWrap: 'wrap', alignItems: 'center', padding: '8px 2px 2px', animation: 'apparition 180ms ease-out' }}>
                             <label style={{ fontSize: 13, display: 'flex', alignItems: 'center', gap: 6 }}>Déplacer au
-                              <select value={t.date} onChange={(e) => { setTaches(taches.map((x) => (x.id === t.id ? { ...x, date: e.target.value, manuel: true } : x)).sort((x, y) => x.date.localeCompare(y.date))); setAjuste(true); setMenu(null) }}
+                              <select value={t.date} onChange={(e) => { setTaches(taches.map((x) => (x.id === t.id ? { ...x, date: e.target.value, manuel: true, origine: x.origine ?? x.date } : x)).sort((x, y) => x.date.localeCompare(y.date))); setAjuste(true); setMenu(null) }}
                                 style={{ height: 34, borderRadius: 8, border: '1px solid var(--sable-fonce)', background: 'var(--beige-clair)', font: '16px var(--texte)', maxWidth: 190 }}>
                                 {dates.map((x) => <option key={x} value={x}>{JOURS[jourSemaine(x)]} {x.slice(8)}/{x.slice(5, 7)}</option>)}
                               </select>
@@ -467,8 +582,8 @@ export default function EditeurManuel() {
 
         <div style={{ marginTop: 28 }}>
           <button type="button" className="bouton large" disabled={taches.length === 0} onClick={valider}>Valider mon programme</button>
-          <button type="button" onClick={() => setEtape('travail')} style={{ ...lienDiscret, display: 'block', margin: '10px auto 0', fontWeight: 400, color: 'var(--encre-douce)' }}>Revenir modifier mon travail</button>
-          <p className="discret" style={{ margin: '6px 0 0', textAlign: 'center', fontSize: 12 }}>Il remplacera ton programme actuel et sera relié à ton suivi quotidien.</p>
+          <button type="button" onClick={() => setEtape('travail')} style={{ ...lienDiscret, display: 'block', margin: '10px auto 0', fontWeight: 400, color: 'var(--encre-douce)' }}>Revenir en arrière</button>
+          <p className="discret" style={{ margin: '6px 0 0', textAlign: 'center', fontSize: 12 }}>{passeConserve ? 'Les jours déjà passés ne changent pas.' : 'Il remplacera ton programme actuel.'}</p>
         </div>
       </div>
     )
@@ -503,7 +618,7 @@ export default function EditeurManuel() {
             setAlerte(null); setPar({ repos: j })
           }} />
         </div>
-        <p role={alerte ? 'alert' : undefined} style={{ margin: '8px 0 0', fontSize: 12.5, minHeight: 18, color: alerte ? '#B3261E' : 'var(--bordeaux)' }}>{alerte ?? (par.repos.length ? '' : 'Sélectionne tes jours de repos.')}</p>
+        <p role={alerte ? 'alert' : undefined} style={{ margin: '8px 0 0', fontSize: 12.5, minHeight: 18, color: alerte ? '#B3261E' : 'var(--bordeaux)' }}>{alerte ?? (par.repos.length ? '' : 'Touche tes jours de repos.')}</p>
       </section>
 
       <section aria-label="Mon travail" style={{ marginTop: 28 }}>
@@ -512,7 +627,7 @@ export default function EditeurManuel() {
           <button type="button" aria-label="Personnaliser les catégories" onClick={() => setCategoriesOuvertes(true)} style={{ ...boutonIcone, marginRight: -10 }}><IconeReglages /></button>
         </div>
 
-        <p className="discret" style={{ margin: '4px 0 0', fontSize: 13.5, lineHeight: 1.5 }}>Ajoute une tâche pour chaque catégorie de travail : révision, apprentissage, tilawah…</p>
+        {consignes.length === 0 && <p className="discret" style={{ margin: '4px 0 0', fontSize: 13.5, lineHeight: 1.5 }}>Commence par ton apprentissage ou tes révisions.</p>}
         {consignes.length === 0 ? null : (
           <ul style={{ listStyle: 'none', margin: '6px 0 0', padding: 0 }}>
             {consignes.map((c) => {
@@ -535,21 +650,25 @@ export default function EditeurManuel() {
             })}
           </ul>
         )}
-        <button type="button" onClick={() => setTacheOuverte({ c: consigneVierge('revision'), nouvelle: true })} style={{ ...lienDiscret, marginTop: 6 }}>+ Ajouter une tâche</button>
+        <button type="button" onClick={() => setChoixOuvert(true)} style={{ ...lienDiscret, marginTop: 6 }}>+ Ajouter une tâche</button>
       </section>
 
       <div style={{ marginTop: 30 }}>
         <button type="button" className="bouton large" disabled={!periodeOk || consignes.length === 0 || par.repos.length === 0} style={{ opacity: !periodeOk || consignes.length === 0 || par.repos.length === 0 ? 0.45 : 1 }}
-          onClick={() => { setSemaine(0); setEtape('apercu'); window.scrollTo({ top: 0 }) }}>Générer mon programme</button>
-        {(consignes.length === 0 || par.repos.length === 0) && <p className="discret" style={{ margin: '8px 0 0', textAlign: 'center', fontSize: 12 }}>{par.repos.length === 0 ? 'Sélectionne tes jours de repos pour générer ton programme.' : 'Ajoute au moins une tâche pour générer ton programme.'}</p>}
+          onClick={() => { setSemaine(0); setEtape('apercu'); window.scrollTo({ top: 0 }) }}>Voir l’aperçu</button>
+        {(consignes.length === 0 || par.repos.length === 0) && <p className="discret" style={{ margin: '8px 0 0', textAlign: 'center', fontSize: 12 }}>{par.repos.length === 0 ? 'Choisis d’abord tes jours de repos.' : 'Ajoute au moins une tâche.'}</p>}
       </div>
 
       {tacheOuverte && (
-        <FeuilleTache initiale={tacheOuverte.c} nouvelle={tacheOuverte.nouvelle} categories={categories} repos={par.repos}
+        <FeuilleTache initiale={tacheOuverte.c} nouvelle={tacheOuverte.nouvelle} categories={categories} par={par}
           aApprentissage={consignes.some((x) => x.cat === 'apprentissage')}
           onEnregistrer={enregistrerTache}
           onSupprimer={() => { setB({ ...b, consignes: consignes.filter((x) => x.id !== tacheOuverte.c.id) }); setTacheOuverte(null) }}
           onFermer={fermerTache} />
+      )}
+      {choixOuvert && (
+        <FeuilleChoixCategorie categories={categories} onFermer={fermerChoix}
+          onChoisir={(cle) => { setChoixOuvert(false); setTacheOuverte({ c: consigneVierge(cle), nouvelle: true }) }} />
       )}
       {categoriesOuvertes && (
         <FeuilleCategories categories={categories} consignes={consignes} onFermer={fermerCategories}

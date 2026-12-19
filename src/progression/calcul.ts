@@ -138,6 +138,14 @@ export const premierIdSourate = (s: number) => decalage[s]
 export const dernierIdSourate = (s: number) => decalage[s] + SOURATES[s - 1][1] - 1
 
 /** Versets réellement mémorisés (maîtrisés ou à consolider) : la base du programme. */
+/** Versets « à consolider » (fragilisés) : source automatique de la récupération. */
+export function versetsAConsolider(m: Memorisation): Uint8Array {
+  const q = qualitesVersets(m)
+  const r = new Uint8Array(NB_VERSETS_TOTAL)
+  for (let v = 0; v < NB_VERSETS_TOTAL; v++) if (q[v] === 'consolider') r[v] = 1
+  return r
+}
+
 export function versetsMemorises(m: Memorisation): Uint8Array {
   const q = qualitesVersets(m)
   const r = new Uint8Array(NB_VERSETS_TOTAL)

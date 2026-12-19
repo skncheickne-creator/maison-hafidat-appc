@@ -94,10 +94,12 @@ export function EditeurPassage({ valeur, onChange, debutSeulement = false }: { v
           {Array.from({ length: 30 }, (_, i) => <option key={i} value={i + 1}>Juz {i + 1}</option>)}
         </select>
       )}
-      <p style={{ margin: 0, fontSize: 13, color: 'var(--encre-douce)' }}>
-        <span style={{ fontFamily: 'var(--titre)', fontSize: 17, fontWeight: 600, color: 'var(--encre)' }}>{debutSeulement ? `À partir de ${valeur.type === 'pages' ? `la page ${valeur.de}` : `${lib.titre.split(' → ')[0]} ${valeur.de.s}:${valeur.de.a}`}` : lib.titre}</span>
-        {!debutSeulement && <> · {lib.detail}</>}
-      </p>
+      {/* Départ d'un apprentissage : la première portion réelle est affichée par l'éditeur, inutile de le répéter. */}
+      {!debutSeulement && (
+        <p style={{ margin: 0, fontSize: 13, color: 'var(--encre-douce)' }}>
+          <span style={{ fontFamily: 'var(--titre)', fontSize: 17, fontWeight: 600, color: 'var(--encre)' }}>{lib.titre}</span> · {lib.detail}
+        </p>
+      )}
     </div>
   )
 }

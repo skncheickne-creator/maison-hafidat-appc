@@ -4,12 +4,18 @@
 //   réajustement à partir d'aujourd'hui, sans toucher au passé ni aux tâches déplacées, ajoutées ou retirées à la main.
 
 import { SOURATES } from '../donnees/mushaf'
-import { dernierIdSourate, idVerset, pageVerset, poidsVerset, versetsMemorises, type Memorisation } from '../progression/calcul'
-import { aujourdhuiIso, generer, premierVersetPage, dernierVersetPage, type Consigne, type Contexte, type Tache } from './moteur'
+import { dernierIdSourate, idVerset, pageVerset, poidsVerset, versetsAConsolider, versetsMemorises, type Memorisation } from '../progression/calcul'
+import { aujourdhuiIso, generer, premierVersetPage, dernierVersetPage, type Consigne, type Contexte, type Parametres, type Tache } from './moteur'
 import type { ProgrammeEleve } from './store'
 
 /** Contexte de génération pour une progression (versets mémorisés). */
-export const contexteDe = (memo: Memorisation): Contexte => ({ memorises: versetsMemorises(memo) })
+export const contexteDe = (memo: Memorisation): Contexte => ({ memorises: versetsMemorises(memo), aConsolider: versetsAConsolider(memo) })
+
+/**
+ * Une tâche d'apprentissage passée n'est acquise que si l'élève l'a validée (« fait » dans son suivi).
+ * Un passage seulement programmé revient donc dans la suite du parcours.
+ */
+export type Validation = (t: Tache) => boolean
 
 /** Tâches générées que l'élève a retirées dans l'aperçu (pour ne jamais les recréer). */
 export function retireesApresAjustement(generees: Tache[], gardees: Tache[]): string[] {
@@ -41,9 +47,11 @@ export function versetsTache(t: Tache): number[] {
 }
 
 /** Versets travaillés en apprentissage avant une date (suite du parcours et jadid). */
-export function apprisAvant(p: ProgrammeEleve, date: string): Record<string, [number, number][]> {
-  const r: Record<string, [number, number][]> = {}
-  for (const t of p.taches.filter((x) => x.cat === 'apprentissage' && x.date < date)) {
+export function apprisAvant(p: Pick<ProgrammeEleve, 'taches'>, date: string, valide?: Validation): Record<string, [number, number][]> {
+  return enApprentissage(p.taches.filter((x) => x.cat === 'apprentissage' && x.date < date && (!valide || valide(x))))
+}
+function enApprentissage(taches: Tache[], r: Record<string, [number, number][]> = {}): Record<string, [number, number][]> {
+  for (const t of taches) {
     const ids = versetsTache(t).sort((a, b) => a - b)
     const iv: [number, number][] = []
     for (const v of ids) { const d = iv[iv.length - 1]; if (d && v === d[1] + 1) d[1] = v; else iv.push([v, v]) }
@@ -103,17 +111,41 @@ const pageDuVerset = (v: number) => { let lo = 1, hi = 114; while (lo < hi) { co
  * - révision : acquis réels de Mon Coran (si demandé).
  * Le passé, les tâches déplacées ou ajoutées à la main, les tâches retirées et les autres catégories ne changent pas.
  */
-export function reajusterProgramme(p: ProgrammeEleve, memo: Memorisation, o: { apprentissage: boolean; revision: boolean }, aujourdhui = aujourdhuiIso()): Omit<ProgrammeEleve, 'maj'> {
+export function reajusterProgramme(p: ProgrammeEleve, memo: Memorisation, o: { apprentissage: boolean; revision: boolean; valide?: Validation }, aujourdhui = aujourdhuiIso()): Omit<ProgrammeEleve, 'maj'> {
   const depuis = aujourdhui > p.parametres.debut ? aujourdhui : p.parametres.debut
   if (depuis > p.parametres.fin) return p
   const consignes: Consigne[] = p.consignes.map((c) => (o.revision && c.cat === 'revision' ? { ...c, acquisAuto: true } : c))
   const cats = new Set([...(o.apprentissage ? ['apprentissage', 'jadid'] : []), ...(o.revision ? ['revision'] : [])])
   const concernee = (c?: Consigne) => !!c && cats.has(c.cat) && !(c.cat === 'jadid' && c.passage)
   const consigneDe = (t: Tache) => consignes.find((x) => x.id === t.consigne)
-  const gardees = p.taches.filter((t) => t.date < depuis || t.manuel || !concernee(consigneDe(t)))
-  const retirees = new Set(p.retirees ?? [])
-  const nouvelles = generer(p.parametres, consignes.filter(concernee), { ...contexteDe(memo), depuis, appris: apprisAvant(p, depuis) })
-    .filter((t) => !retirees.has(`${t.consigne}|${t.date}`))
-  const taches = [...gardees, ...nouvelles].sort((x, y) => x.date.localeCompare(y.date))
+  const futures = p.taches.filter((t) => t.date >= depuis && (t.manuel || !concernee(consigneDe(t))))
+  const taches = recomposer(p, p.parametres, consignes.filter(concernee), futures, memo, depuis, new Set(p.retirees ?? []), o.valide)
   return { ...p, consignes, taches }
+}
+
+/** Passé conservé + tâches à venir gardées + nouvelles tâches, sans recréer ni les retirées ni les déplacées. */
+function recomposer(ancien: Pick<ProgrammeEleve, 'taches'>, par: Parametres, aGenerer: Consigne[], futures: Tache[], memo: Memorisation, depuis: string, retirees: Set<string>, valide?: Validation): Tache[] {
+  const passe = ancien.taches.filter((t) => t.date < depuis && t.date >= par.debut)
+  // Apprentissage validé avant aujourd'hui, et passages déjà placés à la main plus tard : pas de doublon.
+  const appris = enApprentissage(futures.filter((t) => t.cat === 'apprentissage'), apprisAvant(ancien, depuis, valide))
+  const deplacees = new Set(futures.filter((t) => t.consigne && t.origine).map((t) => `${t.consigne}|${t.origine}`))
+  const nouvelles = generer(par, aGenerer, { ...contexteDe(memo), depuis, appris, sauter: new Set([...retirees, ...deplacees]) })
+  return [...passe, ...futures, ...nouvelles].sort((x, y) => x.date.localeCompare(y.date))
+}
+
+/**
+ * Programme modifié dans l'éditeur alors qu'il est déjà en cours : les jours passés restent tels quels (historique et
+ * suivi), la suite est recalculée à partir d'aujourd'hui avec les acquis de Mon Coran et l'apprentissage réellement
+ * validé. Les tâches à venir déplacées à la main et les tâches retirées restent respectées pour les consignes inchangées.
+ */
+export function actualiserProgramme(ancien: ProgrammeEleve | undefined, par: Parametres, consignes: Consigne[], memo: Memorisation, valide?: Validation, aujourdhui = aujourdhuiIso()): { taches: Tache[]; retirees: string[] } {
+  const enCours = !!ancien && ancien.source !== 'demo' && ancien.taches.length > 0 && par.debut < aujourdhui
+  if (!enCours) return { taches: generer(par, consignes, contexteDe(memo)), retirees: [] }
+  const depuis = aujourdhui
+  if (depuis > par.fin) return { taches: ancien!.taches.filter((t) => t.date >= par.debut && t.date <= par.fin), retirees: ancien!.retirees ?? [] }
+  const avant = new Map(ancien!.consignes.map((c) => [c.id, JSON.stringify(c)]))
+  const inchangee = (id?: string) => !!id && consignes.some((c) => c.id === id && avant.get(id) === JSON.stringify(c))
+  const futures = ancien!.taches.filter((t) => t.manuel && t.date >= depuis && t.date <= par.fin && (!t.consigne || inchangee(t.consigne)))
+  const retirees = (ancien!.retirees ?? []).filter((k) => { const [id, d] = k.split('|'); return d >= depuis && inchangee(id) })
+  return { taches: recomposer(ancien!, par, consignes, futures, memo, depuis, new Set(retirees), valide), retirees }
 }

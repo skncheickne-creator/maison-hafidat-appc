@@ -46,6 +46,10 @@ export interface Consigne {
 export interface Contexte {
   /** Versets mémorisés (1 = maîtrisé ou à consolider), indexés par idVerset. */
   memorises?: ArrayLike<number>
+  /** Versets à consolider (fragilisés) : récupération automatique. */
+  aConsolider?: ArrayLike<number>
+  /** Jours à laisser libres pour une consigne (« consigne|date » : retirés ou déplacés à la main) ; le contenu passe au jour suivant. */
+  sauter?: Set<string>
   /** Ne produire que les tâches à partir de cette date (actualisation : le passé est conservé tel quel). */
   depuis?: string
   /** Versets déjà travaillés en apprentissage avant « depuis », par date (suite du parcours et jadid). */
@@ -66,6 +70,8 @@ export interface Tache {
   consigne?: string
   /** Versets couverts (intervalles d'index globaux) : apprentissage et jadid. */
   versets?: [number, number][]
+  /** Date prévue à l'origine d'une tâche déplacée à la main (pour ne pas la recréer à cette date). */
+  origine?: string
   /** Tâche déplacée ou ajoutée à la main : jamais remplacée lors d'une actualisation. */
   manuel?: boolean
 }
@@ -273,6 +279,18 @@ export function ordreApprentissage(passage: Passage, sens: Sens = 'croissant'): 
 }
 
 /** Regroupe des index de versets en intervalles contigus. */
+/** Intervalles dans l'ordre d'apprentissage (en remontant : fin d'une sourate, puis la sourate précédente). */
+function dansLOrdre(ids: number[]): [number, number][] {
+  const r: [number, number][] = [], vus = new Set<number>()
+  for (const v of ids) {
+    if (vus.has(v)) continue
+    vus.add(v)
+    const der = r[r.length - 1]
+    if (der && v === der[1] + 1) der[1] = v; else r.push([v, v])
+  }
+  return r
+}
+
 export function enIntervalles(ids: number[]): [number, number][] {
   const r: [number, number][] = []
   for (const v of [...ids].sort((x, y) => x - y)) {
@@ -283,7 +301,7 @@ export function enIntervalles(ids: number[]): [number, number][] {
 }
 
 /** Libellé d'une portion faite d'un ou plusieurs intervalles de versets (découpés par sourate). */
-export function libelleVersets(iv: [number, number][]): { titre: string; detail: string; pages: [number, number] } {
+export function libelleVersets(iv: [number, number][], compact = false): { titre: string; detail: string; pages: [number, number] } {
   const morceaux: { s: number; a1: number; a2: number }[] = []
   for (const [i, j] of iv) {
     let v = i
@@ -312,8 +330,25 @@ export function libelleVersets(iv: [number, number][]): { titre: string; detail:
     if (der && a <= der[1] + 1) der[1] = Math.max(der[1], b); else blocs.push([a, b])
   }
   const lp = blocs.length === 1 ? plage(p1, p2) : 'p. ' + blocs.map(([a, b]) => (a === b ? `${a}` : `${a}–${b}`)).join(', ').replace(/, ([^,]*)$/, ' et $1')
-  const detail = parSourate.length === 1 ? `${parSourate[0].texte} · ${lp}` : `${parSourate.map((x) => `${nomSourate(x.s)} ${x.texte}`).join(' · ')} · ${lp}`
+  // Compact (révisions) : les sourates entières sont déjà nommées dans le titre, seules les portions sont précisées.
+  const portions = compact ? parSourate.filter((x) => x.texte !== 'sourate entière') : parSourate
+  const detail = parSourate.length === 1 ? `${parSourate[0].texte} · ${lp}` : [...portions.map((x) => `${nomSourate(x.s)} ${x.texte}`), lp].join(' · ')
   return { titre, detail, pages: [p1, p2] }
+}
+
+/**
+ * Libellé de pages de révision limité aux versets réellement acquis : une page partagée avec une sourate non apprise
+ * n'affiche que la partie connue (ex. « Al-Mulk · v. 23–30 · p. 564 » et non « Al-Mulk → Al-Qalam »).
+ */
+function libelleAcquis(pages: number[], masque: ArrayLike<number>) {
+  const ids = new Set<number>()
+  for (const p of pages) {
+    const de = premierVersetPage(p), a = dernierVersetPage(p)
+    for (let v = idVerset(de.s, de.a); v <= idVerset(a.s, a.a); v++) if (masque[v]) ids.add(v)
+  }
+  if (!ids.size) return libelleIntervalles(pages)
+  const iv = enIntervalles([...ids].sort((x, y) => x - y))
+  return { ...libelleVersets(iv, true), versets: iv }
 }
 
 /** Découpe le parcours (déjà débarrassé des acquis) en portions quotidiennes. */
@@ -361,7 +396,7 @@ export function generer(par: Parametres, consignes: Consigne[], ctx: Contexte = 
   const ordre = [...consignes].sort((x, y) => (x.cat === 'apprentissage' ? -1 : 0) - (y.cat === 'apprentissage' ? -1 : 0))
 
   for (const c of ordre) {
-    const jours = joursTravail(par, c.jours, c.joursLibres)
+    const jours = joursTravail(par, c.jours, c.joursLibres).filter((d) => !ctx.sauter?.has(`${c.id}|${d}`))
     if (jours.length === 0) continue
 
     const acquisRevision = c.cat === 'revision' && c.acquisAuto && ctx.memorises ? passagesDeVersets(ctx.memorises) : c.acquis
@@ -395,7 +430,8 @@ export function generer(par: Parametres, consignes: Consigne[], ctx: Contexte = 
           const choisies: number[] = []
           for (let k = a; k < b; k++) choisies.push(pages[k % n])
           choisies.sort((x, y) => x - y)
-          ajoute(c, d, libelleIntervalles([...new Set(choisies)]))
+          const pagesJour = [...new Set(choisies)]
+          ajoute(c, d, c.acquisAuto && ctx.memorises ? libelleAcquis(pagesJour, ctx.memorises) : libelleIntervalles(pagesJour))
         }
       }
       continue
@@ -415,9 +451,9 @@ export function generer(par: Parametres, consignes: Consigne[], ctx: Contexte = 
         const { ids, suite } = portionSuivante(liste, k, pas)
         k = suite
         if (!ids.length) continue
-        const iv = enIntervalles(ids)
+        const iv = dansLOrdre(ids)
         ajoute(c, d, { ...libelleVersets(iv), versets: iv })
-        appris.set(d, iv)
+        appris.set(d, [...(appris.get(d) ?? []), ...iv])
       }
       continue
     }
@@ -429,14 +465,15 @@ export function generer(par: Parametres, consignes: Consigne[], ctx: Contexte = 
       for (const d of jours) {
         const precedents = joursAppr.filter((x) => x < d).slice(-n)
         if (precedents.length === 0) continue
-        const iv = enIntervalles(precedents.flatMap((x) => appris.get(x)!.flatMap(([i, j]) => Array.from({ length: j - i + 1 }, (_, m) => i + m))))
+        const iv = dansLOrdre(precedents.flatMap((x) => appris.get(x)!.flatMap(([i, j]) => Array.from({ length: j - i + 1 }, (_, m) => i + m))))
         const l = libelleVersets(iv)
         ajoute(c, d, { titre: l.titre, detail: `${l.detail} · appris ces ${precedents.length} derniers jours`, pages: l.pages, versets: iv })
       }
       continue
     }
 
-    const liste = c.passages?.length ? c.passages : c.passage ? [c.passage] : []
+    // Récupération automatique : les passages marqués « à consolider » dans Mon Coran, à chaque génération.
+    const liste = c.cat === 'recuperation' && c.acquisAuto ? (ctx.aConsolider ? passagesDeVersets(ctx.aConsolider) : []) : c.passages?.length ? c.passages : c.passage ? [c.passage] : []
     if (liste.length === 0) continue
     if (c.mode === 'quotidien') {
       for (const d of jours) for (const p of liste) ajoute(c, d, { ...libellePassage(p), pages: pagesDe(p) })
@@ -459,7 +496,8 @@ export function generer(par: Parametres, consignes: Consigne[], ctx: Contexte = 
         const a = Math.round(pos), b = k === g.length - 1 ? n : Math.round(pos + (n * poids(d)) / total)
         pos += (n * poids(d)) / total
         if (b <= a) return
-        ajoute(c, d, libelleIntervalles(pagesListe.slice(a, b)))
+        const pagesJour = pagesListe.slice(a, b)
+        ajoute(c, d, c.cat === 'recuperation' && c.acquisAuto && ctx.aConsolider ? libelleAcquis(pagesJour, ctx.aConsolider) : libelleIntervalles(pagesJour))
       })
     }
   }

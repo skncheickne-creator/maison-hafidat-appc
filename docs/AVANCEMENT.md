@@ -125,3 +125,19 @@ Le script 11 corrige cette règle. Vérifié sur une base PostgreSQL 16 locale a
   révision « Mes acquis de Mon Coran » ; l'assistant comprend « à l'envers », « en partant de la fin »…
 - Tests : 35 contrôles moteur (5 profils dont acquis dispersés et décroissant), 11 contrôles de réajustement,
   10 contrôles navigateur, crawl 416.
+
+## 19 décembre · Générateur simplifié, apprentissage entièrement automatique
+- Apprentissage : options « Les sauter / Les apprendre aussi / passages à réapprendre » retirées de l'éditeur (les
+  consignes existantes qui les utilisent restent respectées par le moteur). Quatre questions : départ, sens
+  (« En remontant » An-Nas → Al-Baqara, « En avançant » Al-Baqara → An-Nas ; versets toujours dans l'ordre habituel),
+  quantité, jours. Aperçu immédiat de la première portion réelle (« Tu commenceras par… »).
+- Ajout d'une tâche : choix visuel de la catégorie avec une ligne d'explication ; chaque catégorie n'affiche que ses
+  réglages ; secondaires dans « Plus d'options » (versets, sourates entières, passage fixe du jadid, répartition).
+- Récupération : par défaut les passages « à consolider » de Mon Coran (`acquisAuto`, `Contexte.aConsolider`).
+- Révision et récupération automatiques : intitulés limités aux versets réellement acquis (`libelleAcquis`).
+- Libellés multi-sourates dans l'ordre d'apprentissage (`dansLOrdre`).
+- Programmé ≠ acquis : `validationSuivi` (« fait » dans le suivi) ; un apprentissage passé non validé revient dans la
+  suite du parcours. Modifier un programme en cours (`actualiserProgramme`) garde les jours passés, les tâches
+  déplacées (`origine`) et retirées ; ces jours sont laissés libres (`Contexte.sauter`) sans perdre leur contenu.
+- Bandeau de mise à jour raccourci.
+- Tests : 7 profils (14 cas, Deno), 13 contrôles navigateur, crawl 416.
