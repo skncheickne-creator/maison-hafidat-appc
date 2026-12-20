@@ -87,20 +87,9 @@ export function analyserProgramme(p: ProgrammeEleve | undefined, memo: Memorisat
     }))
     return versetsTache(t).some((v) => m[v] && !exception.has(v))
   })
-  // Révision figée : pages mémorisées qu'aucune consigne de révision ne couvre.
-  let pagesHorsRevision = 0
-  const revisions = p.consignes.filter((c) => c.cat === 'revision')
-  if (revisions.length && !revisions.some((c) => c.acquisAuto)) {
-    const couvertes = new Set<number>()
-    for (const c of revisions) for (const x of c.acquis ?? []) {
-      const de = x.type === 'versets' ? pageVerset(x.de.s, x.de.a) : Math.min(x.de, x.a)
-      const a = x.type === 'versets' ? pageVerset(x.a.s, x.a.a) : Math.max(x.de, x.a)
-      for (let k = de; k <= a; k++) couvertes.add(k)
-    }
-    const pagesMem = new Set<number>()
-    for (let v = 0; v < m.length; v++) if (m[v]) { const page = pageDuVerset(v); pagesMem.add(page) }
-    pagesHorsRevision = [...pagesMem].filter((x) => !couvertes.has(x)).length
-  }
+  // Une sélection personnalisée de révision est un choix de l'élève : elle n'est jamais proposée au remplacement
+  // par l'ensemble des acquis (les révisions « Tous mes acquis » suivent déjà Mon Coran d'elles-mêmes).
+  const pagesHorsRevision = 0
   return { apprentissageSurAcquis, pagesHorsRevision, aReajuster: apprentissageSurAcquis.length > 0 || pagesHorsRevision > 0 }
 }
 const pageDuVerset = (v: number) => { let lo = 1, hi = 114; while (lo < hi) { const md = (lo + hi + 1) >> 1; if (idVerset(md, 1) <= v) lo = md; else hi = md - 1 } return pageVerset(lo, v - idVerset(lo, 1) + 1) }
@@ -166,7 +155,10 @@ export function cycleRevisionsAJour(p: ProgrammeEleve | undefined, memo: Memoris
   const ids = new Set(revisions.map((c) => c.id))
   const concernee = (t: Tache, d: string) => !!t.consigne && ids.has(t.consigne) && t.date >= d && !t.manuel
   const ancienneMethode = p.taches.some((t) => concernee(t, aujourdhui) && !t.versets)
-  let depuis = ancienneMethode ? aujourdhui : ajouterJours(lundiDe(aujourdhui), 7)
+  // Révision restée sans aucune tâche à venir (ex. sélection saisie d'An-Nas vers Al-Humaza, auparavant non reconnue) :
+  // rétablie dès aujourd'hui, sans attendre le cycle suivant.
+  const sansTache = revisions.some((c) => !p.taches.some((t) => t.consigne === c.id && t.date >= aujourdhui))
+  let depuis = ancienneMethode || sansTache ? aujourdhui : ajouterJours(lundiDe(aujourdhui), 7)
   if (depuis < p.parametres.debut) depuis = p.parametres.debut
   if (depuis > p.parametres.fin) return null
   const anciennes = p.taches.filter((t) => concernee(t, depuis))

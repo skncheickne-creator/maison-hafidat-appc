@@ -183,3 +183,17 @@ Le script 11 corrige cette règle. Vérifié sur une base PostgreSQL 16 locale a
 - Diagnostic : section « Notifications sur l'écran » (appareils, comptes, dernier rattachement, journal filtrable).
 - Tests : 20 scénarios navigateur (faux Supabase + faux Push), 17 contrôles de la fonction réelle (Deno, faux
   service d'envoi HTTPS), tests notifications existants (24), crawl 416. Aucun script SQL nécessaire.
+
+## 20 décembre · Révision personnalisée saisie d'An-Nas vers Al-Humaza
+- Cause : la sélection était parcourue du premier au dernier verset saisi ; à l'envers (114 → 104) la boucle était
+  vide → « Aucune révision : aucun acquis à réviser ». De plus l'analyse des programmes croyait alors les acquis hors
+  révision et proposait de remplacer la sélection par « Tous mes acquis ».
+- `versetsDuPassage` : mêmes versets dans les deux sens ; à l'envers, sourates en remontant (« Du An-Nas v. 1 au
+  Al-Humaza v. 9 » = An-Nas depuis le v. 1, sourates intermédiaires, Al-Humaza v. 1–9), versets toujours dans l'ordre
+  naturel ; pages saisies à l'envers idem. `versetsRevision` + `unitesRevision` : répartition hebdomadaire dans l'ordre
+  choisi (libellés « An-Nas → Al-Falaq »).
+- Une sélection personnalisée n'est plus jamais proposée au remplacement par l'ensemble des acquis.
+- Programmes existants : une révision restée sans tâche est rétablie dès aujourd'hui (`cycleRevisionsAJour`),
+  historique intact.
+- Tests : 5 cas × 2 sens (sourates, pages, Juz, partiels), programme existant, parcours navigateur complet dans les
+  deux sens (éditeur → aperçu → validation → jour → semaine), suites existantes, crawl 416.

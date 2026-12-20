@@ -325,7 +325,11 @@ export function libelleVersets(iv: [number, number][], compact = false): { titre
   if (compact && noms.length > 2) {
     // Révision : sourates qui se suivent regroupées (« Al-Haqqa → An-Nas »), groupes séparés par « · ».
     const groupes: number[][] = []
-    for (const s of noms) { const g = groupes[groupes.length - 1]; if (g && s === g[g.length - 1] + 1) g.push(s); else groupes.push([s]) }
+    // Dans le sens de lecture : « Al-Humaza → An-Nas » en avançant, « An-Nas → Al-Humaza » en remontant.
+    for (const s of noms) {
+      const g = groupes[groupes.length - 1], d = g ? s - g[g.length - 1] : 0
+      if (g && Math.abs(d) === 1 && (g.length === 1 || d === g[1] - g[0])) g.push(s); else groupes.push([s])
+    }
     titre = groupes.map((g) => (g.length === 1 ? nomSourate(g[0]) : `${nomSourate(g[0])} → ${nomSourate(g[g.length - 1])}`)).join(' · ')
   }
   // Pages réellement demandées : un passage sauté au milieu ne doit pas apparaître dans l'étendue affichée.
@@ -357,42 +361,70 @@ function libelleAcquis(pages: number[], masque: ArrayLike<number>) {
   return { ...libelleVersets(iv, true), versets: iv }
 }
 
-/** Versets à réviser : acquis de Mon Coran (« Tous mes acquis ») ou sélection, au verset près. */
-export function masqueRevision(c: Consigne, ctx: Contexte): ArrayLike<number> | null {
-  if (c.acquisAuto) return ctx.memorises ?? null
-  if (!c.acquis?.length) return null
-  const m = new Uint8Array(NB_VERSETS_TOTAL)
-  for (const p of c.acquis) {
-    const de = p.type === 'versets' ? p.de : premierVersetPage(Math.min(p.de, p.a))
-    const a = p.type === 'versets' ? p.a : dernierVersetPage(Math.max(p.de, p.a))
-    for (let v = idVerset(de.s, de.a); v <= idVerset(a.s, a.a); v++) m[v] = 1
+/**
+ * Versets d'un passage dans l'ordre choisi par l'élève. Sélection saisie à l'envers (« An-Nas → Al-Humaza », pages
+ * 604 → 600) : les sourates sont parcourues en remontant, les versets restent dans leur ordre naturel à l'intérieur
+ * de chaque sourate. Les deux sens désignent exactement les mêmes versets.
+ */
+export function versetsDuPassage(p: Passage): number[] {
+  const de = p.type === 'versets' ? p.de : premierVersetPage(Math.min(p.de, p.a))
+  const a = p.type === 'versets' ? p.a : dernierVersetPage(Math.max(p.de, p.a))
+  const i = idVerset(de.s, de.a), j = idVerset(a.s, a.a)
+  const lo = Math.min(i, j), hi = Math.max(i, j)
+  const ids = Array.from({ length: hi - lo + 1 }, (_, k) => lo + k)
+  const aLEnvers = p.type === 'versets' ? i > j : p.de > p.a
+  if (!aLEnvers) return ids
+  const r: number[] = []
+  if (p.type === 'versets' && p.de.s > p.a.s) {
+    // « Du An-Nas v. 1 au Al-Humaza v. 9 » en remontant : An-Nas à partir du verset 1 jusqu'à sa fin, les sourates
+    // intermédiaires entières, puis Al-Humaza du verset 1 au verset 9 (toujours dans l'ordre naturel des versets).
+    for (let s = p.de.s; s >= p.a.s; s--) {
+      const d = s === p.de.s ? idVerset(s, p.de.a) : premierIdSourate(s)
+      const f = s === p.a.s ? idVerset(s, p.a.a) : dernierIdSourate(s)
+      for (let v = d; v <= f; v++) r.push(v)
+    }
+    return r
   }
-  return m
+  for (let s = refVerset(hi).s; s >= refVerset(lo).s; s--) for (let v = Math.max(lo, premierIdSourate(s)); v <= Math.min(hi, dernierIdSourate(s)); v++) r.push(v)
+  return r
 }
 
-/** Nombre de pages (au poids réel des versets) d'un ensemble de versets. */
-export function pagesDuMasque(m: ArrayLike<number>): number {
-  let p = 0
-  for (let v = 0; v < m.length; v++) if (m[v]) p += poidsVerset(v)
-  return p
+/** Versets à réviser, dans l'ordre de révision : acquis de Mon Coran (ordre du Mushaf) ou sélection (ordre choisi). */
+export function versetsRevision(c: Consigne, ctx: Contexte): number[] | null {
+  if (c.acquisAuto) {
+    if (!ctx.memorises) return null
+    const r: number[] = []
+    for (let v = 0; v < ctx.memorises.length; v++) if (ctx.memorises[v]) r.push(v)
+    return r
+  }
+  if (!c.acquis?.length) return null
+  const vus = new Set<number>(), r: number[] = []
+  for (const p of c.acquis) for (const v of versetsDuPassage(p)) if (!vus.has(v)) { vus.add(v); r.push(v) }
+  return r
 }
+
+/** Nombre de pages (au poids réel des versets) d'une liste de versets. */
+export const pagesDesVersets = (ids: number[]) => ids.reduce((t, v) => t + poidsVerset(v), 0)
 
 type Unite = { ids: number[]; poids: number }
 /**
  * Unités de révision, limitées aux versets réellement acquis : pages (ou sourates entières si demandé) ; versets
  * quand il y a moins d'une page par jour, pour que chaque jour ait sa part.
  */
-function unitesRevision(m: ArrayLike<number>, parSourate: boolean, nbJours: number): Unite[] {
+function unitesRevision(ids: number[], parSourate: boolean, nbJours: number): Unite[] {
+  // Unités dans l'ordre de révision : une page (ou une sourate entière si demandé), coupée au changement de sourate
+  // quand la révision remonte ; versets seuls quand il y a moins d'une page par jour.
+  const total = pagesDesVersets(ids)
+  if (!parSourate && total < nbJours) return ids.map((v) => ({ ids: [v], poids: poidsVerset(v) }))
   const u: Unite[] = []
-  const ajout = (de: number, a: number) => {
-    const ids: number[] = []; let poids = 0
-    for (let v = de; v <= a; v++) if (m[v]) { ids.push(v); poids += poidsVerset(v) }
-    if (ids.length) u.push({ ids, poids })
+  let cour: Unite | null = null, cleCour = ''
+  for (let k = 0; k < ids.length; k++) {
+    const v = ids[k], r = refVerset(v)
+    const cle = parSourate ? `s${r.s}` : `p${pageVerset(r.s, r.a)}`
+    const suite = k > 0 && v === ids[k - 1] + 1
+    if (!cour || cle !== cleCour || !suite) { cour = { ids: [], poids: 0 }; u.push(cour); cleCour = cle }
+    cour.ids.push(v); cour.poids += poidsVerset(v)
   }
-  if (parSourate) for (let s = 1; s <= 114; s++) ajout(premierIdSourate(s), dernierIdSourate(s))
-  else for (let p = 1; p <= NB_PAGES; p++) { const de = premierVersetPage(p), a = dernierVersetPage(p); ajout(idVerset(de.s, de.a), idVerset(a.s, a.a)) }
-  const total = u.reduce((t, x) => t + x.poids, 0)
-  if (!parSourate && total < nbJours) return u.flatMap((x) => x.ids.map((v) => ({ ids: [v], poids: poidsVerset(v) })))
   return u
 }
 
@@ -459,17 +491,17 @@ export function generer(par: Parametres, consignes: Consigne[], ctx: Contexte = 
     if (c.cat === 'revision') {
       // Cycle hebdomadaire : tous les acquis (ou la sélection) sont parcourus une fois par semaine, répartis
       // équitablement sur les jours de révision ; chaque jour de la semaine garde sa part, semaine après semaine.
-      const masque = masqueRevision(c, ctx)
-      if (!masque) continue
+      const aReviser = versetsRevision(c, ctx)
+      if (!aReviser?.length) continue
       const motif = c.joursLibres && c.jours?.length ? [0, 1, 2, 3, 4, 5, 6].filter((j) => c.jours!.includes(j)) : c.jours?.length ? motifSemaine.filter((j) => c.jours!.includes(j)) : motifSemaine
       if (motif.length === 0) continue
       motif.sort((x, y) => ((x + 6) % 7) - ((y + 6) % 7)) // la semaine commence le lundi
-      const parts = decouper(unitesRevision(masque, !!c.sourates, motif.length), motif.map((j) => (par.allege.includes(j) ? 0.5 : 1)))
+      const parts = decouper(unitesRevision(aReviser, !!c.sourates, motif.length), motif.map((j) => (par.allege.includes(j) ? 0.5 : 1)))
       for (const d of jours) {
         const k = motif.indexOf(jourSemaine(d))
         const ids = k < 0 ? [] : parts[k].flatMap((u) => u.ids)
         if (!ids.length) continue
-        const iv = enIntervalles(ids)
+        const iv = dansLOrdre(ids)
         ajoute(c, d, { ...libelleVersets(iv, true), versets: iv })
       }
       continue

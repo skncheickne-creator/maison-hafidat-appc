@@ -10,7 +10,7 @@ import { Retour } from '../commun/Icones'
 import { JUZ_NOMS } from '../donnees/noms'
 import { EditeurPassage, Palette } from './Champs'
 import { CATEGORIES_BASE, JOURS, PALETTE, ajouterJours, aujourdhuiIso, dateAbregee, dateLongue, generer, joursEntre, jourSemaine, libellePassage, lundiDe, nbVersets, nomSourate,
-  masqueRevision, nouvelId, pagesDe, pagesDuMasque, pagesJuz, premierVersetPage, type Categorie, type Consigne, type Parametres, type Passage, type Tache } from './moteur'
+  nouvelId, pagesDe, pagesDesVersets, versetsRevision, pagesJuz, premierVersetPage, type Categorie, type Consigne, type Parametres, type Passage, type Tache } from './moteur'
 import { enregistrerProgramme, jadidSansApprentissage, programmeActuel } from './store'
 import { contexteEleve, validationSuivi } from './contexte'
 import { actualiserProgramme, retireesApresAjustement } from './reajuster'
@@ -305,8 +305,8 @@ function FeuilleTache({ initiale, nouvelle, categories, par, aApprentissage, onE
   // Charge hebdomadaire des révisions : tous les acquis (ou la sélection) parcourus une fois par semaine.
   const charge = useMemo(() => {
     if (c.cat !== 'revision') return null
-    const m = masqueRevision(c, contexteEleve())
-    const pages = m ? pagesDuMasque(m) : 0
+    const ids = versetsRevision(c, contexteEleve())
+    const pages = ids ? pagesDesVersets(ids) : 0
     const n = joursEffectifs.length
     if (!pages || !n) return null
     const parJour = pages / n
