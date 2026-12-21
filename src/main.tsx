@@ -1,3 +1,5 @@
+import CategoriesAdmin from './admin/Categories'
+import ProgrammeEleveEnseignante from './programme/ProgrammeEnseignante'
 import CycleRevisions from './programme/CycleRevisions'
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
@@ -195,6 +197,7 @@ createRoot(document.getElementById('root')!).render(
           <Route path="eleves" element={<ListeEleves />} />
           <Route path="eleves/:eleve" element={<ProgressionEleve />} />
           <Route path="eleves/:eleve/fiches" element={<ListeFichesEnseignante />} />
+          <Route path="eleves/:eleve/programme" element={<ProgrammeEleveEnseignante />} />
           <Route path="eleves/:eleve/suivis" element={<SuivisEleve />} />
           <Route path="eleves/:eleve/fiches/:id" element={<FormulaireFiche />} />
           <Route path="eleves/:eleve/devoirs" element={<DevoirsEnseignante />} />
@@ -233,6 +236,7 @@ createRoot(document.getElementById('root')!).render(
         <Route path="/admin/enseignantes/:id" element={<DossierEnseignanteAdmin />} />
         <Route path="/admin/enseignantes/:id/documents/:doc" element={<EditeurDocPro />} />
         <Route path="/admin/pedagogie" element={<PedagogieAdmin />} />
+        <Route path="/admin/categories" element={<CategoriesAdmin />} />
         <Route path="/admin/contacts" element={<ContactsAdmin />} />
         <Route path="/admin/messages" element={<MessagesAdmin />} />
         <Route path="/admin/messages/nouveau" element={<NouveauMessage />} />

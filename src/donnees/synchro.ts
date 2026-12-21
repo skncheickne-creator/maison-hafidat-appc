@@ -34,6 +34,7 @@ import { cleReponse, ecouterSondages, injecterSondages, lireSondages, type Repon
 import { ecouterAlternatifs, injecterAlternatifs, lireAlternatifs, type ProgrammeAlternatif } from '../programme/alternatifs'
 import { ecouterNotifsServeur, injecterNotifsServeur, lireNotifsServeur, type NotifServeur } from '../notifs/store'
 import { injecterAnnoncesRecues, type AnnonceRecue } from '../annonces/recues'
+import { ecouterCategoriesPeda, injecterCategoriesPeda, lireCategoriesPeda, type CategoriePeda } from '../pedagogie/categories'
 import { calculerDestinataire, ecouterNotifsAuto, injecterNotifsAuto, lireNotifsAuto, type GroupeEleves, type NotifAuto, type NotifDestinataire, type ReglagesNotif, type Variante } from '../notifs/auto'
 
 interface Ligne { collection: string; cle: string; eleve: string | null; enseignante: string | null; donnees: unknown }
@@ -181,6 +182,16 @@ const tableauAdmin = <K extends CleAdmin>(collection: string, cle: K, options: P
   ...options,
 })
 const parEleveAdmin = (x: { eleve?: string }) => ({ eleve: x.eleve ?? null, enseignante: null })
+
+// Catégories pédagogiques modifiées ou ajoutées (la liste de base reste dans l'application). Lues par toutes ;
+// écrites par l'administration, et par une enseignante pour les catégories qu'elle ajoute (clé « ens-<dossier>-… »).
+LIAISONS.push({
+  collection: 'categorie_pedagogique', roles: ['admin', 'eleve', 'enseignante'], cree: true,
+  ecrit: (role, cle, moi) => role === 'admin' || (role === 'enseignante' && !!moi && cle.startsWith(`ens-${moi}-`)),
+  extraire: () => Object.fromEntries(Object.values(lireCategoriesPeda()).map((c) => [c.cle, { eleve: null, enseignante: c.par ?? null, donnees: c }])),
+  injecter: (l) => injecterCategoriesPeda([...l.map((x) => x.donnees as CategoriePeda), ...Object.values(lireCategoriesPeda()).filter((c) => c.par && !l.some((x) => x.cle === c.cle))]),
+  ecouter: ecouterCategoriesPeda,
+})
 
 LIAISONS.push(
   tableauAdmin('paiement', 'paiements', { portee: parEleveAdmin }),

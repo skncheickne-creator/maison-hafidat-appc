@@ -14,6 +14,7 @@ import { ResultatsEvaluations } from '../evaluations/Resultats'
 import { useMesEleves } from '../donnees/mesEleves'
 import { PageJuz, PageSourate } from './Pages'
 import { definirCible } from '../donnees/cible'
+import { ResumeProgramme } from '../programme/ProgrammeEnseignante'
 
 /** Élève de l'adresse, ouverte pour la progression et le programme. */
 export function useEleveParam() { const { eleve = '' } = useParams(); definirCible(eleve); return eleve }
@@ -36,6 +37,7 @@ export function ListeEleves() {
               <AvatarPerso p={e} taille={42} />
               <span><span style={{ fontFamily: 'var(--titre)', fontSize: 20, fontWeight: 600 }}>{e.prenom} {e.nom}</span><span className="discret" style={{ display: 'block', fontSize: 12.5 }}>Progression</span></span>
             </Link>
+            <Link to={`/enseignante/eleves/${e.id}/programme`} style={{ height: 36, padding: '0 12px', display: 'inline-flex', alignItems: 'center', border: '1px solid var(--bordeaux)', borderRadius: 7, color: 'var(--bordeaux)', fontSize: 13, fontWeight: 700, textDecoration: 'none' }}>Programme</Link>
             <Link to={`/enseignante/eleves/${e.id}/suivis`} style={{ height: 36, padding: '0 12px', display: 'inline-flex', alignItems: 'center', border: '1px solid var(--bordeaux)', borderRadius: 7, color: 'var(--bordeaux)', fontSize: 13, fontWeight: 700, textDecoration: 'none' }}>Suivis</Link>
             <Link to={`/enseignante/eleves/${e.id}/fiches`} style={{ height: 36, padding: '0 12px', display: 'inline-flex', alignItems: 'center', border: '1px solid var(--bordeaux)', borderRadius: 7, color: 'var(--bordeaux)', fontSize: 13, fontWeight: 700, textDecoration: 'none' }}>Fiches de suivi</Link>
             <Link to={`/enseignante/eleves/${e.id}/devoirs`} style={{ height: 36, padding: '0 12px', display: 'inline-flex', alignItems: 'center', border: '1px solid var(--bordeaux)', borderRadius: 7, color: 'var(--bordeaux)', fontSize: 13, fontWeight: 700, textDecoration: 'none' }}>Devoirs</Link>
@@ -60,11 +62,13 @@ export function ProgressionEleve() {
       <h1 className="titre-page" style={{ marginTop: 6 }}>Progression de {prenom}</h1>
       <p className="discret" style={{ margin: '6px 0 0', fontSize: 13 }}>Vos mises à jour apparaissent aussitôt chez {prenom}, avec votre nom.</p>
       <p style={{ display: 'flex', gap: 18, flexWrap: 'wrap', margin: '10px 0 0' }}>
+        <Link to={`/enseignante/eleves/${eleve}/programme`} style={{ fontSize: 13.5, color: 'var(--bordeaux)', fontWeight: 700 }}>Programme ›</Link>
         <Link to={`/enseignante/eleves/${eleve}/suivis`} style={{ fontSize: 13.5, color: 'var(--bordeaux)', fontWeight: 700 }}>Suivis quotidiens ›</Link>
         <Link to={`/enseignante/eleves/${eleve}/fiches`} style={{ fontSize: 13.5, color: 'var(--bordeaux)', fontWeight: 700 }}>Fiches de suivi ›</Link>
         <Link to={`/enseignante/eleves/${eleve}/devoirs`} style={{ fontSize: 13.5, color: 'var(--bordeaux)', fontWeight: 700 }}>Devoirs ›</Link>
         <Link to={`/enseignante/eleves/${eleve}/evaluations`} style={{ fontSize: 13.5, color: 'var(--bordeaux)', fontWeight: 700 }}>Évaluations ›</Link>
       </p>
+      <ResumeProgramme eleve={eleve} prenom={prenom} />
       <BandeauReajustement qui="enseignante" prenom={prenom} />
       <Tracker base={`/enseignante/eleves/${eleve}`} auteur={useAuteur()} />
     </div>

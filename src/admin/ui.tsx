@@ -68,6 +68,7 @@ export const RUBRIQUES: Rubrique[] = [
   { cle: 'formations', nom: 'Formations et séminaires', lien: '/admin/formations', icone: IA.calendrier, groupe: 'Pédagogie', etat: 'partiel', detail: 'Séminaires, chapitres, replays et supports' },
   { cle: 'planning', nom: 'Planning des cours', lien: '/admin/planning', icone: IA.calendrier, groupe: 'Pédagogie', etat: 'partiel', detail: 'Créneaux, reports, absences et rattrapages' },
   { cle: 'calendrier', nom: 'Calendrier de l’institut', lien: '/admin/calendrier', icone: IA.calendrier, groupe: 'Pédagogie', etat: 'demo', detail: 'Vacances, séminaires, réunions et fermetures' },
+  { cle: 'categories', nom: 'Catégories pédagogiques', lien: '/admin/categories', icone: IA.suivi, groupe: 'Pédagogie', permission: 'pedagogie', etat: 'partiel', detail: 'Révision, Tajwid, Nourania… : noms, couleurs, ordre, archives' },
   { cle: 'ressources', nom: 'Ressources', lien: '/admin/contenus', icone: IA.ressources, groupe: 'Pédagogie', permission: 'ressources', etat: 'partiel', detail: 'Bibliothèque des élèves' },
 
   { cle: 'emails', nom: 'E-mails', lien: '/admin/emails', icone: IA.email, groupe: 'Communication', permission: 'emails', etat: 'service', detail: 'Rédaction, modèles, brouillons et programmation' },

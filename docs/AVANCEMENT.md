@@ -197,3 +197,28 @@ Le script 11 corrige cette règle. Vérifié sur une base PostgreSQL 16 locale a
   historique intact.
 - Tests : 5 cas × 2 sens (sourates, pages, Juz, partiels), programme existant, parcours navigateur complet dans les
   deux sens (éditeur → aperçu → validation → jour → semaine), suites existantes, crawl 416.
+
+## 21 décembre · Programme vu par l'enseignante, installation, connexion, catégories, avatars
+- Enseignante : rubrique « Programme de révision et d'apprentissage » dans la fiche de l'élève (résumé de la semaine)
+  et page `/enseignante/eleves/:eleve/programme` (`ProgrammeEnseignante.tsx`) : vues Jour / Semaine, semaines
+  précédentes et suivantes, catégories, passages, jours de repos, état d'après le suivi (Fait, En partie, Non fait,
+  À faire, Suivi non renseigné) ; programme particulier : tâches de la projection `adapte`, sans nom ni motif.
+- Installation : manifeste (id, purpose any, apple-touch-icon 180), `mobile-web-app-capable` ; instructions selon le
+  système, la version d'iOS et le navigateur (`contexteInstallation` : Safari, Chrome/Edge/Firefox iOS ≥ 16.4 ou non,
+  navigateurs intégrés Instagram/Facebook/TikTok…, Samsung Internet, navigateur Xiaomi, Chrome Android) ; dépannage
+  « s'ouvre comme une page Internet » ; adresse de l'application ; page mot de passe : marges de sécurité et rappel
+  d'ouvrir l'icône.
+- Connexion : mise en page en classes CSS (`.connexion`, `.cnx-*`) : photo rognée par le haut sur écran court (logo
+  calé par marges en % de la largeur), espacements resserrés ≤ 700 px et ≤ 620 px, deux colonnes sur écran large et
+  téléphone à l'horizontale ; « Se connecter » visible sans défiler de 375×667 à 1440×900.
+- Catégories pédagogiques (`pedagogie/categories.ts`, `ChoixCategorie.tsx`, `admin/Categories.tsx`) : 14 de base
+  (les 13 demandées + Prononciation existante ; « Méthode » devient « Méthodologie », même clé), administration :
+  renommer, réordonner, couleur, archiver, créer ; enseignante : « ＋ Nouvelle catégorie… » (clé ens-<dossier>-…) ;
+  fiches de cours, travail à effectuer, points à retravailler, devoirs (nouveau champ `categorie`), programmes
+  (« Autres catégories »). Nom et couleur gardés avec chaque élément. Collection `categorie_pedagogique`, SQL 016
+  (livrable 17) pour la lecture par toutes et l'écriture des enseignantes.
+- Avatars : `AvatarCompte` (identifiant réel → profil à jour, photo comprise) dans les contacts de la messagerie,
+  la fiche de cours de l'élève, « À accompagner » ; les avatars figés (terre, sable) ne servent plus que de repli.
+- Tests : 24 contrôles multi-rôles (faux Supabase), 10 contrôles d'installation (8 appareils/navigateurs), RLS 016
+  sur PostgreSQL 16, mesures de la connexion sur 11 formats, régressions (crawl 416, notifications 24, appareils 20,
+  éditeur 13, sens 17, moteur 8 suites).

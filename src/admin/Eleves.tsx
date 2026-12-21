@@ -5,7 +5,8 @@ import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'reac
 import AvatarPerso from '../commun/AvatarPerso'
 import { avatars } from '../commun/AvatarFemme'
 import { useMessagerie } from '../commun/messagerieStore'
-import { useCoursEleve, useCoursEnseignante, CATS_TRAVAIL, supprimerEvaluation } from '../cours/store'
+import { useCoursEleve, useCoursEnseignante, supprimerEvaluation } from '../cours/store'
+import { infoCategorie } from '../pedagogie/categories'
 import { ResultatsEvaluations } from '../evaluations/Resultats'
 import { resultatsDe, useEvaluations } from '../evaluations/store'
 import { statistiques, arrondiPages } from '../progression/calcul'
@@ -376,7 +377,7 @@ function PedagogieEleve({ id }: { id: string }) {
           {devoirs.length > 0 && (
             <div style={{ marginTop: 12 }}>
               <p style={{ margin: '0 0 6px', fontWeight: 700, fontSize: 13.5 }}>Consignes du dernier cours ({dateFr(fiches[0].date)})</p>
-              <ul className="liste">{devoirs.map((x, i) => <li key={i}><span className="a-badge" style={{ background: '#F3E4CC', color: CATS_TRAVAIL[x.cat].couleur, marginRight: 8 }}>{CATS_TRAVAIL[x.cat].nom}</span>{x.texte}</li>)}</ul>
+              <ul className="liste">{devoirs.map((x, i) => <li key={i}><span className="a-badge" style={{ background: '#F3E4CC', color: infoCategorie(x.cat, x).couleur, marginRight: 8 }}>{infoCategorie(x.cat, x).nom}</span>{x.texte}</li>)}</ul>
             </div>
           )}
         </Section>
@@ -385,7 +386,7 @@ function PedagogieEleve({ id }: { id: string }) {
       <Section titre="Points à retravailler">
         {points.filter((x) => !x.acquisLe).length || pointsEval.length ? (
           <ul className="liste">
-            {points.filter((x) => !x.acquisLe).map((x) => <li key={x.id}><span className="a-badge" style={{ background: '#F3E4CC', color: CATS_TRAVAIL[x.cat].couleur, marginRight: 8 }}>{CATS_TRAVAIL[x.cat].nom}</span>{x.texte}</li>)}
+            {points.filter((x) => !x.acquisLe).map((x) => <li key={x.id}><span className="a-badge" style={{ background: '#F3E4CC', color: infoCategorie(x.cat, x).couleur, marginRight: 8 }}>{infoCategorie(x.cat, x).nom}</span>{x.texte}</li>)}
             {pointsEval.map((x, i) => <li key={`ev${i}`}><span className="a-badge" style={{ background: '#E1E5EA', color: '#3F5A6B', marginRight: 8 }}>Évaluation</span>{x.texte} <span className="discret" style={{ fontSize: 12.5 }}>· {x.source}</span></li>)}
           </ul>
         ) : <Vide>Aucun point en cours.</Vide>}

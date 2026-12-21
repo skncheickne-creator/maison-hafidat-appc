@@ -1,6 +1,8 @@
 // Côté enseignante : fiches de suivi d'une élève (démonstration : Maryam).
 // Ce qu'elle remplit ici apparaît chez l'élève (accueil et Mon Coran › Cours), sauf la note privée.
 
+import ChoixCategorie from '../pedagogie/ChoixCategorie'
+import { infoCategorie, instantane } from '../pedagogie/categories'
 import { useEffect, useState } from 'react'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { Retour } from '../commun/Icones'
@@ -9,7 +11,7 @@ import { useEquipe } from '../profil/equipe'
 import { moiId } from '../auth/session'
 import { MODE_REEL } from '../auth/local'
 import { aujourdhuiIso, dateCourte, dateLongue } from '../programme/moteur'
-import { CATS_TRAVAIL, enregistrerFiche, enregistrerPoints, nouvelIdCours, useCoursEnseignante, type CatTravail, type Element, type Fiche, type Point } from './store'
+import { enregistrerFiche, enregistrerPoints, nouvelIdCours, useCoursEnseignante, type Element, type Fiche, type Point } from './store'
 
 /** Élève ouverte (paramètre de l'adresse) et nom de l'enseignante connectée. */
 function useEleveOuverte() {
@@ -22,7 +24,6 @@ function useEleveOuverte() {
 const sousTitre = { margin: 0, fontSize: 11, letterSpacing: '0.14em', textTransform: 'uppercase' as const, fontWeight: 700, color: 'var(--discret)' }
 const champ = { width: '100%', borderRadius: 8, border: '1px solid var(--sable-fonce)', background: 'var(--beige-clair)', padding: '10px 12px', font: '16px/1.45 var(--texte)', color: 'var(--encre)' } as const
 const lienDiscret = { border: 0, background: 'none', padding: '8px 0', color: 'var(--bordeaux)', fontSize: 14, fontWeight: 700, textAlign: 'left' as const }
-const CATS = Object.keys(CATS_TRAVAIL) as CatTravail[]
 
 const EnTete = ({ retour, etiquette }: { retour: string; etiquette: string }) => (
   <header style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
@@ -64,17 +65,14 @@ function ListeElements({ titre, elements, onChange, ajout }: { titre: string; el
       <p style={sousTitre}>{titre}</p>
       <div style={{ marginTop: 8, display: 'flex', flexDirection: 'column', gap: 10 }}>
         {elements.map((e, k) => (
-          <div key={k} style={{ display: 'flex', gap: 8, alignItems: 'flex-start' }}>
-            <select aria-label="Catégorie" value={e.cat} onChange={(x) => onChange(elements.map((y, i) => (i === k ? { ...y, cat: x.target.value as CatTravail } : y)))}
-              style={{ ...champ, width: 140, flexShrink: 0, padding: '10px 8px', borderLeft: `3px solid ${CATS_TRAVAIL[e.cat].couleur}` }}>
-              {CATS.map((c) => <option key={c} value={c}>{CATS_TRAVAIL[c].nom}</option>)}
-            </select>
-            <input aria-label="Texte" value={e.texte} onChange={(x) => onChange(elements.map((y, i) => (i === k ? { ...y, texte: x.target.value } : y)))} style={{ ...champ, flex: 1, minWidth: 0 }} />
+          <div key={k} style={{ display: 'flex', gap: 8, alignItems: 'flex-start', flexWrap: 'wrap' }}>
+            <ChoixCategorie valeur={e.cat} enseignante={moiId('amina')} largeur={150} onChange={(cat) => onChange(elements.map((y, i) => (i === k ? { ...y, cat, ...instantane(cat) } : y)))} />
+            <input aria-label="Texte" value={e.texte} onChange={(x) => onChange(elements.map((y, i) => (i === k ? { ...y, texte: x.target.value } : y)))} style={{ ...champ, flex: 1, minWidth: 160 }} />
             <button type="button" aria-label="Retirer" onClick={() => onChange(elements.filter((_, i) => i !== k))} style={{ border: 0, background: 'none', color: '#B3261E', width: 32, height: 44, flexShrink: 0 }}>✕</button>
           </div>
         ))}
       </div>
-      <button type="button" onClick={() => onChange([...elements, { cat: 'apprentissage', texte: '' }])} style={lienDiscret}>+ {ajout}</button>
+      <button type="button" onClick={() => onChange([...elements, { cat: 'apprentissage', texte: '', ...instantane('apprentissage') }])} style={lienDiscret}>+ {ajout}</button>
     </section>
   )
 }
@@ -99,9 +97,9 @@ export function FormulaireFiche() {
 
   const enregistrer = () => {
     if (!f.appreciation.trim()) { setErreur('Ajoutez une appréciation pour l’élève.'); return }
-    const fiche: Fiche = { ...f, devoirs: f.devoirs.filter((d) => d.texte.trim()), recitation: f.recitation?.passage.trim() ? f.recitation : undefined, notePrivee: f.notePrivee?.trim() || undefined }
+    const fiche: Fiche = { ...f, devoirs: f.devoirs.filter((d) => d.texte.trim()).map((d) => ({ ...d, ...instantane(d.cat) })), recitation: f.recitation?.passage.trim() ? f.recitation : undefined, notePrivee: f.notePrivee?.trim() || undefined }
     enregistrerFiche(fiche, nouvelle)
-    enregistrerPoints(ID_ELEVE, [...points, ...nouveauxPoints.filter((p) => p.texte.trim()).map((p) => ({ id: nouvelIdCours('p'), eleve: ID_ELEVE, cat: p.cat, texte: p.texte.trim(), depuis: f.date }))])
+    enregistrerPoints(ID_ELEVE, [...points, ...nouveauxPoints.filter((p) => p.texte.trim()).map((p) => ({ id: nouvelIdCours('p'), eleve: ID_ELEVE, cat: p.cat, ...instantane(p.cat), texte: p.texte.trim(), depuis: f.date }))])
     naviguer(BASE)
   }
 
@@ -138,7 +136,8 @@ export function FormulaireFiche() {
         <ul style={{ listStyle: 'none', margin: '6px 0 0', padding: 0 }}>
           {points.map((p) => (
             <li key={p.id} style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '10px 0', borderBottom: '1px solid var(--sable)' }}>
-              <span aria-hidden="true" style={{ width: 2, alignSelf: 'stretch', background: CATS_TRAVAIL[p.cat].couleur }} />
+              <span aria-hidden="true" style={{ width: 2, alignSelf: 'stretch', background: infoCategorie(p.cat, p).couleur }} />
+              <span style={{ fontSize: 10.5, letterSpacing: '0.12em', textTransform: 'uppercase', fontWeight: 700, color: infoCategorie(p.cat, p).couleur, flexShrink: 0 }}>{infoCategorie(p.cat, p).nom}</span>
               {p.acquisLe ? (
                 <span style={{ flex: 1, fontSize: 14.5, color: 'var(--discret)', textDecoration: 'line-through' }}>{p.texte}</span>
               ) : (

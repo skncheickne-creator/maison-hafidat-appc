@@ -15,6 +15,9 @@ export interface Devoir {
   eleve: string
   enseignante: string // identifiant de l'enseignante
   titre: string
+  categorie?: string // catégorie pédagogique (pedagogie/categories.ts), avec son nom et sa couleur au moment de l'envoi
+  catNom?: string
+  catCouleur?: string
   consignes: string
   echeance?: string // AAAA-MM-JJ
   pieces: PieceMessage[] // documents, images, audios (dont l'enregistrement de l'enseignante)

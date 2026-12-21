@@ -1,3 +1,4 @@
+import AvatarCompte from './AvatarCompte'
 import { useEffect, useRef, useState } from 'react'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { Retour } from './Icones'
@@ -73,7 +74,7 @@ export function ListeMessagerie({ espace, conversations: base, onglets, base: ch
               <li key={c.id} style={{ flexShrink: 0 }}>
                 <button type="button" onClick={() => naviguer(`${chemin}/${discussionAvec(c)}`)} aria-label={`Écrire à ${c.prenom}`}
                   style={{ background: 'none', border: 0, padding: 0, width: 72, display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 8, color: 'var(--encre)' }}>
-                  <AvatarFemme style={c.avatar} taille={60} label="" />
+                  <AvatarCompte id={c.id} repli={c.avatar} taille={60} />
                   <span style={{ fontSize: 12.5, whiteSpace: 'nowrap' }}>{c.prenom}</span>
                 </button>
               </li>
@@ -175,7 +176,7 @@ export function Contacts({ espace, conversations: base, annuaire: annuaireDemo, 
               const ajoute = contacts.includes(c.id)
               return (
                 <li key={c.id} style={{ display: 'flex', alignItems: 'center', gap: 14 }}>
-                  <AvatarFemme style={c.avatar} taille={48} label="" />
+                  <AvatarCompte id={c.id} repli={c.avatar} taille={48} />
                   <span style={{ flex: 1, minWidth: 0 }}>
                     <span style={{ display: 'block', fontSize: 15.5, fontWeight: 700 }}>{c.nom}</span>
                     <span className="discret" style={{ display: 'block', fontSize: 13 }}>{c.role}</span>

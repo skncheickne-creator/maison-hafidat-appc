@@ -5,18 +5,14 @@
 import { useSyncExternalStore } from 'react'
 import { cleLocale, demoOu } from '../auth/local'
 import { ajouterNotifPubliee } from '../ressources/store'
+import { infoCategorie } from '../pedagogie/categories'
 
-export type CatTravail = 'revision' | 'apprentissage' | 'tajwid' | 'prononciation' | 'tilawah' | 'methode'
-export const CATS_TRAVAIL: Record<CatTravail, { nom: string; couleur: string }> = {
-  revision: { nom: 'Révision', couleur: '#6E2633' },
-  apprentissage: { nom: 'Apprentissage', couleur: '#8A5A3C' },
-  tajwid: { nom: 'Tajwid', couleur: '#3F5A6B' },
-  prononciation: { nom: 'Prononciation', couleur: '#7A4E6B' },
-  tilawah: { nom: 'Tilawah', couleur: '#5E6B3A' },
-  methode: { nom: 'Méthode', couleur: '#A3803F' },
-}
+// Catégories : voir pedagogie/categories.ts (liste de base, réglages de l'administration, ajouts des enseignantes).
+export type CatTravail = string
+/** Ancien nom conservé : nom et couleur d'une catégorie (liste à jour, ou nom gardé avec l'élément). */
+export const CATS_TRAVAIL = new Proxy({} as Record<string, { nom: string; couleur: string }>, { get: (_, cle) => infoCategorie(String(cle)) })
 
-export interface Element { cat: CatTravail; texte: string }
+export interface Element { cat: CatTravail; texte: string; catNom?: string; catCouleur?: string }
 export interface Fiche {
   id: string
   eleve: string
@@ -30,7 +26,7 @@ export interface Fiche {
   notePrivee?: string          // réservée à l'équipe, jamais montrée à l'élève
   publieeLe?: string           // date et heure de la dernière publication (notification de l'élève)
 }
-export interface Point { id: string; eleve: string; cat: CatTravail; texte: string; depuis: string; acquisLe?: string }
+export interface Point { id: string; eleve: string; cat: CatTravail; texte: string; depuis: string; acquisLe?: string; catNom?: string; catCouleur?: string }
 export interface Evaluation {
   id: string; eleve: string; titre: string; type: string; date: string; note: number; sur: number
   appreciation: string; corrections: string[]; enseignante: string

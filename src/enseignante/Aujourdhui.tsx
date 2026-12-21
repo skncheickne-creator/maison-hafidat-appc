@@ -77,7 +77,7 @@ export default function Aujourdhui() {
   const coursDuJour = planning.filter((c) => c.date.toDateString() === new Date().toDateString())
   const ds = useSuivis(); useProgrammes()
   const aAccompagner = mesEleves.map((e) => ({ e, n: joursManquants(e.id, 7, ds).length })).filter((x) => x.n >= SEUIL_ALERTE)
-    .map(({ e, n }) => ({ id: e.id, prenom: e.prenom, raison: `${n} jours sans suivi cette semaine (jours de repos non comptés)`, lien: `/enseignante/eleves/${e.id}/suivis`, action: 'Voir ses suivis', avatar: avatars[(e.avatar as CleAvatar)] ?? avatars.sable }))
+    .map(({ e, n }) => ({ id: e.id, prenom: e.prenom, raison: `${n} jours sans suivi cette semaine (jours de repos non comptés)`, lien: `/enseignante/eleves/${e.id}/suivis`, action: 'Voir ses suivis', avatar: avatars[(e.avatar as CleAvatar)] ?? avatars.sable, profil: e }))
 
   return (
     <div className="ecran">

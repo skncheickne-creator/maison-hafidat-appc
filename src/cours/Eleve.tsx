@@ -2,11 +2,14 @@
 // onglet Cours de Mon Coran (Fiches de suivi, Évaluations) et pages de détail.
 // Tout est lu dans les données partagées avec l'enseignante, sans la note privée.
 
+import { useProfils } from '../profil/store'
+import AvatarCompte from '../commun/AvatarCompte'
 import { Link, useParams, useSearchParams } from 'react-router-dom'
 import AvatarFemme, { avatars } from '../commun/AvatarFemme'
 import { Retour } from '../commun/Icones'
 import { dateCourte, dateLongue, MOIS } from '../programme/moteur'
-import { CATS_TRAVAIL, useCoursEleve, type CatTravail, type Element } from './store'
+import { useCoursEleve, type Element } from './store'
+import { infoCategorie, listeCategoriesPeda, useCategoriesPeda } from '../pedagogie/categories'
 import { moiId } from '../auth/session'
 import { MesCours } from '../planning/Eleve'
 import { EvaluationsInstitut } from '../evaluations/Eleve'
@@ -19,17 +22,26 @@ const sousTitre = { margin: 0, fontSize: 11, letterSpacing: '0.14em', textTransf
 const boutonRect = { display: 'flex', alignItems: 'center', justifyContent: 'center', width: '100%', height: 46, borderRadius: 8, background: 'var(--bordeaux)', color: 'var(--beige)', fontSize: 14, fontWeight: 700, textDecoration: 'none' } as const
 const lienDiscret = { fontSize: 12.5, color: 'var(--bordeaux)' } as const
 
+/** Avatar à jour de l'enseignante de l'élève (photo ou avatar choisi par elle). */
+function AvatarMonEnseignante({ taille }: { taille: number }) {
+  const ens = useProfils().eleves[eleveMoi()]?.enseignanteId
+  return <AvatarCompte id={ens ? `enseignante:${ens}` : undefined} repli={avatars.terre} taille={taille} />
+}
+
 const heure = (dt: string) => { const [h, m] = dt.slice(11, 16).split(':'); return m === '00' ? `${Number(h)} h` : `${Number(h)} h ${m}` }
 
 function ParCategorie({ elements, compact = false }: { elements: Element[]; compact?: boolean }) {
-  const groupes = (Object.keys(CATS_TRAVAIL) as CatTravail[]).map((c) => ({ c, items: elements.filter((e) => e.cat === c) })).filter((g) => g.items.length)
+  useCategoriesPeda()
+  // Dans l'ordre choisi par l'administration ; une catégorie inconnue (ajoutée ailleurs, pas encore chargée) à la fin.
+  const ordre = [...listeCategoriesPeda().map((x) => x.cle), ...elements.map((e) => e.cat)]
+  const groupes = [...new Set(ordre)].map((c) => ({ c, items: elements.filter((e) => e.cat === c) })).filter((g) => g.items.length)
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: compact ? 12 : 16 }}>
       {groupes.map(({ c, items }) => (
         <div key={c} style={{ display: 'flex', gap: 12 }}>
-          <span aria-hidden="true" style={{ width: 2, borderRadius: 1, background: CATS_TRAVAIL[c].couleur, flexShrink: 0 }} />
+          <span aria-hidden="true" style={{ width: 2, borderRadius: 1, background: infoCategorie(c, items[0]).couleur, flexShrink: 0 }} />
           <div style={{ minWidth: 0 }}>
-            <p style={{ margin: 0, fontSize: 10.5, letterSpacing: '0.14em', textTransform: 'uppercase', fontWeight: 700, color: CATS_TRAVAIL[c].couleur }}>{CATS_TRAVAIL[c].nom}</p>
+            <p style={{ margin: 0, fontSize: 10.5, letterSpacing: '0.14em', textTransform: 'uppercase', fontWeight: 700, color: infoCategorie(c, items[0]).couleur }}>{infoCategorie(c, items[0]).nom}</p>
             {items.map((e, k) => <p key={k} style={{ margin: '3px 0 0', fontSize: 15, lineHeight: 1.45 }}>{e.texte}</p>)}
           </div>
         </div>
@@ -61,7 +73,7 @@ export function MonDernierCours() {
     <section className="section" aria-label="Mon dernier cours">
       <h2 className="titre-rubrique">Mon dernier cours</h2>
       <div style={{ marginTop: 14, display: 'flex', alignItems: 'center', gap: 12 }}>
-        <AvatarFemme style={avatars.terre} taille={44} label="" />
+        <AvatarMonEnseignante taille={44} />
         <div>
           <p style={{ margin: 0, fontSize: 15.5, fontWeight: 700, lineHeight: 1.25 }}>{derniere.enseignante}</p>
           <p className="discret" style={{ margin: '2px 0 0', fontSize: 12.5 }}>{dateLongue(derniere.date)}</p>
@@ -88,9 +100,9 @@ export function MesPoints() {
         <ul style={{ listStyle: 'none', margin: '4px 0 0', padding: 0 }}>
           {points.slice(0, 2).map((p, k) => (
             <li key={p.id} style={{ padding: '12px 0', borderBottom: k < Math.min(points.length, 2) - 1 ? '1px solid var(--sable)' : 'none', display: 'flex', gap: 12 }}>
-              <span aria-hidden="true" style={{ width: 2, borderRadius: 1, background: CATS_TRAVAIL[p.cat].couleur, flexShrink: 0 }} />
+              <span aria-hidden="true" style={{ width: 2, borderRadius: 1, background: infoCategorie(p.cat, p).couleur, flexShrink: 0 }} />
               <span>
-                <span style={{ display: 'block', fontSize: 10.5, letterSpacing: '0.14em', textTransform: 'uppercase', fontWeight: 700, color: CATS_TRAVAIL[p.cat].couleur }}>{CATS_TRAVAIL[p.cat].nom}</span>
+                <span style={{ display: 'block', fontSize: 10.5, letterSpacing: '0.14em', textTransform: 'uppercase', fontWeight: 700, color: infoCategorie(p.cat, p).couleur }}>{infoCategorie(p.cat, p).nom}</span>
                 <span style={{ display: 'block', marginTop: 2, fontSize: 15 }}>{p.texte}</span>
               </span>
             </li>
@@ -221,7 +233,7 @@ export function PageFiche() {
       <EnTete retour="/eleve/coran?onglet=cours" etiquette="Fiche de suivi" />
       <h1 className="titre-page" style={{ fontSize: 30 }}>{dateLongue(f.date)}</h1>
       <div style={{ marginTop: 12, display: 'flex', alignItems: 'center', gap: 12 }}>
-        <AvatarFemme style={avatars.terre} taille={40} label="" />
+        <AvatarMonEnseignante taille={40} />
         <p style={{ margin: 0, fontSize: 15, fontWeight: 700 }}>{f.enseignante}</p>
       </div>
 
@@ -286,9 +298,9 @@ export function PagePoints() {
           <ul style={{ listStyle: 'none', margin: 0, padding: 0 }}>
             {points.map((p) => (
               <li key={p.id} style={{ padding: '12px 0', borderBottom: '1px solid var(--sable)', display: 'flex', gap: 12 }}>
-                <span aria-hidden="true" style={{ width: 2, borderRadius: 1, background: CATS_TRAVAIL[p.cat].couleur, flexShrink: 0 }} />
+                <span aria-hidden="true" style={{ width: 2, borderRadius: 1, background: infoCategorie(p.cat, p).couleur, flexShrink: 0 }} />
                 <span style={{ flex: 1 }}>
-                  <span style={{ display: 'block', fontSize: 10.5, letterSpacing: '0.14em', textTransform: 'uppercase', fontWeight: 700, color: CATS_TRAVAIL[p.cat].couleur }}>{CATS_TRAVAIL[p.cat].nom}</span>
+                  <span style={{ display: 'block', fontSize: 10.5, letterSpacing: '0.14em', textTransform: 'uppercase', fontWeight: 700, color: infoCategorie(p.cat, p).couleur }}>{infoCategorie(p.cat, p).nom}</span>
                   <span style={{ display: 'block', marginTop: 2, fontSize: 15 }}>{p.texte}</span>
                   <span className="discret" style={{ display: 'block', marginTop: 2, fontSize: 12 }}>depuis le {dateCourte(p.depuis)}</span>
                 </span>

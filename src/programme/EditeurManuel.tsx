@@ -4,6 +4,7 @@
 // 2. un aperçu complet de la période, où l'on vérifie, corrige (déplacer, retirer) puis valide.
 // Toutes les règles de calcul restent celles du moteur.
 
+import { useCategoriesPeda } from '../pedagogie/categories'
 import { useEffect, useMemo, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { Retour } from '../commun/Icones'
@@ -246,23 +247,34 @@ const DESCRIPTIONS: Record<string, string> = {
   lecture: 'Lire un passage',
 }
 
-function FeuilleChoixCategorie({ categories, onChoisir, onFermer }: { categories: Categorie[]; onChoisir: (cle: string) => void; onFermer: () => void }) {
+function FeuilleChoixCategorie({ categories, onChoisir, onFermer }: { categories: Categorie[]; onChoisir: (cle: string, nouvelle?: Categorie) => void; onFermer: () => void }) {
+  // Catégories pédagogiques de l'institut (Nourania, Tajwid…) pas encore dans ce programme : proposées à la suite.
+  const peda = useCategoriesPeda().filter((c) => !c.archivee && !categories.some((k) => k.cle === c.cle) && !['revision', 'apprentissage', 'jadid', 'recuperation', 'tilawah', 'lecture'].includes(c.cle))
+  const ligne = (k: Categorie, nouvelle?: boolean) => (
+    <li key={k.cle}>
+      <button type="button" onClick={() => onChoisir(k.cle, nouvelle ? k : undefined)}
+        style={{ width: '100%', display: 'flex', alignItems: 'stretch', gap: 14, border: 0, borderBottom: '1px solid var(--sable)', background: 'none', padding: '14px 0', textAlign: 'left', color: 'var(--encre)' }}>
+        <span aria-hidden="true" style={{ width: 3, borderRadius: 2, background: k.couleur, flexShrink: 0 }} />
+        <span style={{ flex: 1 }}>
+          <span style={{ display: 'block', fontFamily: 'var(--titre)', fontSize: 20, fontWeight: 600 }}>{k.nom}</span>
+          {DESCRIPTIONS[k.cle] && <span className="discret" style={{ display: 'block', fontSize: 13, marginTop: 2 }}>{DESCRIPTIONS[k.cle]}</span>}
+        </span>
+      </button>
+    </li>
+  )
   return (
     <Feuille titre="Que veux-tu ajouter ?" onFermer={onFermer}>
       <ul style={{ listStyle: 'none', margin: '4px 0 0', padding: 0 }}>
-        {categories.map((k) => (
-          <li key={k.cle}>
-            <button type="button" onClick={() => onChoisir(k.cle)}
-              style={{ width: '100%', display: 'flex', alignItems: 'stretch', gap: 14, border: 0, borderBottom: '1px solid var(--sable)', background: 'none', padding: '14px 0', textAlign: 'left', color: 'var(--encre)' }}>
-              <span aria-hidden="true" style={{ width: 3, borderRadius: 2, background: k.couleur, flexShrink: 0 }} />
-              <span style={{ flex: 1 }}>
-                <span style={{ display: 'block', fontFamily: 'var(--titre)', fontSize: 20, fontWeight: 600 }}>{k.nom}</span>
-                {DESCRIPTIONS[k.cle] && <span className="discret" style={{ display: 'block', fontSize: 13, marginTop: 2 }}>{DESCRIPTIONS[k.cle]}</span>}
-              </span>
-            </button>
-          </li>
-        ))}
+        {categories.map((k) => ligne(k))}
       </ul>
+      {peda.length > 0 && (
+        <>
+          <p className="etiquette" style={{ margin: '18px 0 0' }}>Autres catégories</p>
+          <ul style={{ listStyle: 'none', margin: '2px 0 0', padding: 0 }}>
+            {peda.map((c) => ligne({ cle: c.cle, nom: c.nom, couleur: c.couleur, perso: true }, true))}
+          </ul>
+        </>
+      )}
     </Feuille>
   )
 }
@@ -716,7 +728,7 @@ export default function EditeurManuel() {
       )}
       {choixOuvert && (
         <FeuilleChoixCategorie categories={categories} onFermer={fermerChoix}
-          onChoisir={(cle) => { setChoixOuvert(false); setTacheOuverte({ c: consigneVierge(cle), nouvelle: true }) }} />
+          onChoisir={(cle, nouvelle) => { setChoixOuvert(false); if (nouvelle) setB((x) => ({ ...x, categories: [...x.categories, nouvelle] })); setTacheOuverte({ c: consigneVierge(cle), nouvelle: true }) }} />
       )}
       {categoriesOuvertes && (
         <FeuilleCategories categories={categories} consignes={consignes} onFermer={fermerCategories}

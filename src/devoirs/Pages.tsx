@@ -1,5 +1,7 @@
 // Pages des devoirs : espace enseignante (par élève) et espace élève (« Mes devoirs »).
 
+import ChoixCategorie, { EtiquetteCategorie } from '../pedagogie/ChoixCategorie'
+import { instantane } from '../pedagogie/categories'
 import { useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { moiId } from '../auth/session'
@@ -25,6 +27,7 @@ function LigneDevoir({ d, lien, sousTitre }: { d: Devoir; lien: string; sousTitr
     <li style={{ borderBottom: '1px solid var(--sable)' }}>
       <Link to={lien} style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '14px 0', color: 'var(--encre)', textDecoration: 'none' }}>
         <span style={{ flex: 1, minWidth: 0 }}>
+          {d.categorie && <EtiquetteCategorie cle={d.categorie} garde={d} />}
           <span style={{ display: 'block', fontWeight: 700, fontSize: 15.5 }}>{d.titre}</span>
           <span className="discret" style={{ fontSize: 12.5 }}>{sousTitre ?? `Donné le ${dateCourte(d.creeLe)}`}{d.echeance ? ` · pour le ${dateCourte(d.echeance)}` : ''}{d.attente === 'reponse' ? ' · réponse attendue' : ''}</span>
         </span>
@@ -79,7 +82,8 @@ export function FormulaireDevoir() {
   const valider = () => {
     if (!v.titre.trim()) return setErreur('Donnez un titre au devoir.')
     if (!v.consignes.trim() && !v.pieces.length && !v.liens.length) return setErreur('Ajoutez des consignes, un document, un audio ou un lien.')
-    enregistrerDevoir({ ...v, titre: v.titre.trim(), consignes: v.consignes.trim() })
+    const categorie = v.categorie ?? 'apprentissage'
+    enregistrerDevoir({ ...v, categorie, ...instantane(categorie), titre: v.titre.trim(), consignes: v.consignes.trim() })
     naviguer(`/enseignante/eleves/${eleve}/devoirs/${v.id}`, { replace: true })
   }
   return (
@@ -87,6 +91,7 @@ export function FormulaireDevoir() {
       <EnTete rubrique="Devoirs" titre={existant ? 'Modifier le devoir' : 'Nouveau devoir'} retour={retour} />
       <p className="discret" style={{ margin: '6px 0 0', fontSize: 13.5 }}>Pour {e?.prenom ?? 'l’élève'}. Elle reçoit une notification dès que le devoir est enregistré.</p>
       <div style={{ display: 'grid', gap: 16, marginTop: 18 }}>
+        <div className="champ"><span className="etiquette" style={{ margin: 0 }}>Catégorie</span><ChoixCategorie valeur={v.categorie ?? 'apprentissage'} enseignante={moiId('amina')} largeur="100%" onChange={(cat) => setV({ ...v, categorie: cat, ...instantane(cat) })} /></div>
         <label className="champ"><span className="etiquette" style={{ margin: 0 }}>Titre</span><input value={v.titre} onChange={(x) => setV({ ...v, titre: x.target.value })} placeholder="Ex. : Réciter Al-Qalam, versets 1 à 15" style={champ} /></label>
         <label className="champ"><span className="etiquette" style={{ margin: 0 }}>Consignes</span><textarea rows={5} value={v.consignes} onChange={(x) => setV({ ...v, consignes: x.target.value })} style={champ} /></label>
         <label className="champ"><span className="etiquette" style={{ margin: 0 }}>Date limite (facultative)</span><input type="date" value={v.echeance ?? ''} onChange={(x) => setV({ ...v, echeance: x.target.value || undefined })} style={{ ...champ, maxWidth: 220 }} /></label>
@@ -132,7 +137,7 @@ export function DetailDevoirEnseignante() {
   return (
     <div className="ecran ecran-etroit">
       <EnTete rubrique="Devoirs" titre={dv.titre} retour={`/enseignante/eleves/${eleve}/devoirs`} />
-      <p style={{ margin: '8px 0 0', display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}><Badge s={s} /><span className="discret" style={{ fontSize: 12.5 }}>Donné le {dateCourte(dv.creeLe)}{dv.echeance ? ` · pour le ${dateCourte(dv.echeance)}` : ''}</span></p>
+      <p style={{ margin: '8px 0 0', display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>{dv.categorie && <EtiquetteCategorie cle={dv.categorie} garde={dv} />}<Badge s={s} /><span className="discret" style={{ fontSize: 12.5 }}>Donné le {dateCourte(dv.creeLe)}{dv.echeance ? ` · pour le ${dateCourte(dv.echeance)}` : ''}</span></p>
       <section style={{ marginTop: 18, display: 'grid', gap: 12 }}>
         {dv.consignes && <p style={texte}>{dv.consignes}</p>}
         <ListePieces pieces={dv.pieces} />
@@ -239,7 +244,7 @@ export function DevoirEleve() {
   return (
     <div className="ecran ecran-etroit">
       <EnTete rubrique="Devoirs" titre={dv.titre} retour="/eleve/devoirs" />
-      <p style={{ margin: '8px 0 0', display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}><Badge s={s} /><span className="discret" style={{ fontSize: 12.5 }}>De {moualima} · {dateCourte(dv.creeLe)}{dv.echeance ? ` · pour le ${dateCourte(dv.echeance)}` : ''}</span></p>
+      <p style={{ margin: '8px 0 0', display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>{dv.categorie && <EtiquetteCategorie cle={dv.categorie} garde={dv} />}<Badge s={s} /><span className="discret" style={{ fontSize: 12.5 }}>De {moualima} · {dateCourte(dv.creeLe)}{dv.echeance ? ` · pour le ${dateCourte(dv.echeance)}` : ''}</span></p>
       <section style={{ marginTop: 18, display: 'grid', gap: 12 }}>
         {dv.consignes && <p style={texte}>{dv.consignes}</p>}
         <ListePieces pieces={dv.pieces} />

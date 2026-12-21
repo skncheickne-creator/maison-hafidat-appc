@@ -16,6 +16,7 @@ type Etat = 'verification' | 'formulaire' | 'invalide' | 'termine'
 const lien = new URLSearchParams(window.location.hash.slice(1) || window.location.search.slice(1))
 const estInvitation = lien.get('type') === 'invite' || lien.get('type') === 'signup'
 const erreurLien = lien.get('error_code') || lien.get('error')
+const installee = window.matchMedia?.('(display-mode: standalone)').matches || (navigator as Navigator & { standalone?: boolean }).standalone === true
 
 export default function NouveauMotDePasse() {
   const [etat, setEtat] = useState<Etat>('verification')
@@ -54,7 +55,7 @@ export default function NouveauMotDePasse() {
   }
 
   return (
-    <div style={{ maxWidth: 560, margin: '0 auto', minHeight: '100dvh', background: CREME, padding: '34px 7.5% 40px', display: 'flex', flexDirection: 'column' }}>
+    <div style={{ maxWidth: 560, margin: '0 auto', minHeight: '100dvh', background: CREME, padding: 'calc(env(safe-area-inset-top) + clamp(18px, 5vh, 34px)) max(7.5%, env(safe-area-inset-right)) calc(env(safe-area-inset-bottom) + 32px) max(7.5%, env(safe-area-inset-left))', display: 'flex', flexDirection: 'column' }}>
       <img src="/images/logo-complet-bordeaux.png" alt="Maison Hafidat · Science de la mémorisation" width={600} height={415} style={{ width: 132, height: 'auto', alignSelf: 'center' }} />
 
       {etat === 'verification' && <p role="status" style={{ marginTop: 40, textAlign: 'center', color: '#6B5A4E' }}>Vérification du lien…</p>}
@@ -97,6 +98,7 @@ export default function NouveauMotDePasse() {
         <section style={{ marginTop: 30, textAlign: 'center' }}>
           <h1 style={{ fontFamily: 'var(--titre)', fontWeight: 500, fontSize: 28, color: 'var(--bordeaux)', margin: 0 }}>Mot de passe enregistré</h1>
           <p style={{ fontSize: 15, lineHeight: 1.6, color: 'var(--encre)', margin: '12px 0 22px' }}>Vous pouvez maintenant vous connecter avec votre adresse e-mail et ce mot de passe.</p>
+          {!installee && <p style={{ fontSize: 13.5, lineHeight: 1.55, color: '#6B5A4E', margin: '-10px 0 20px' }}>Ce lien s’est ouvert dans votre navigateur. Si l’application est installée sur votre écran d’accueil, ouvrez-la plutôt depuis son icône pour vous connecter.</p>}
           <Link to="/" style={{ ...bouton, display: 'grid', placeItems: 'center', textDecoration: 'none' }}>Aller à la connexion</Link>
         </section>
       )}
