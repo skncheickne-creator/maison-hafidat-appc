@@ -2,7 +2,9 @@ import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { Retour } from '../commun/Icones'
 import { moiId } from '../auth/session'
-import { commentaireDe, enregistrerSuivi, etatDuJour, suiviDe, useSuivis } from '../suivi/store'
+import { commentaireDe, enregistrerSuivi, etatDuJour, suiviDe, useSuivis, type DetailSuivi } from '../suivi/store'
+import { BoutonSupport } from '../programme/supports'
+import type { Tache } from '../programme/moteur'
 import { type Etat } from '../donnees/demo'
 import { ajouterJours, aujourdhuiIso, dateLongue, lundiDe } from '../programme/moteur'
 import { categorieDe, dateDeReprise, estJourDeRepos, tachesDu, useProgramme, type ProgrammeEleve } from '../programme/store'
@@ -12,7 +14,7 @@ import { alternatifActif, useAlternatifs } from '../programme/alternatifs'
 export function lireSuivi() { return suiviDe(moiId('maryam'), aujourdhuiIso()) ?? null }
 
 type Choix = 'fait' | 'partiel' | 'non-fait'
-type SuiviDuJour = { revision: Choix | null; apprentissage: Choix | null; commentaire: string; taches?: Record<string, Choix> }
+type SuiviDuJour = { revision: Choix | null; apprentissage: Choix | null; commentaire: string; taches?: Record<string, Choix>; details?: Record<string, DetailSuivi> }
 
 const pastille = (e: Etat | 'aujourdhui' | 'a-venir' | 'hors') => {
   const base = { width: 14, height: 14, borderRadius: 7, boxSizing: 'border-box' as const }
@@ -47,7 +49,7 @@ export default function Suivi() {
   const eleve = moiId('maryam')
   const aujourdhui = aujourdhuiIso()
   const existant = suiviDe(eleve, aujourdhui)
-  const [s, setS] = useState<SuiviDuJour>(existant ? { revision: existant.revision, apprentissage: existant.apprentissage, commentaire: existant.commentaire, taches: existant.taches } : { revision: null, apprentissage: null, commentaire: '' })
+  const [s, setS] = useState<SuiviDuJour>(existant ? { revision: existant.revision, apprentissage: existant.apprentissage, commentaire: existant.commentaire, taches: existant.taches, details: existant.details } : { revision: null, apprentissage: null, commentaire: '' })
   const [enregistre, setEnregistre] = useState(false)
   const semaine = useSemaine(eleve)
   const repos = estJourDeRepos(eleve, aujourdhui)
@@ -61,6 +63,7 @@ export default function Suivi() {
 
   // Les tâches du jour viennent du programme (Mon Coran › Programme). Sans programme ce jour-là, on garde les deux lignes habituelles.
   useAlternatifs()
+  const programmeHabituel = useProgramme()
   const progJour = alternatifActif(moiId('maryam'))?.programme as ProgrammeEleve | undefined // programme actif (alternatif) ou habituel
   const duJour = tachesDu(aujourdhuiIso(), progJour)
   const choisir = (id: string, cat: string, v: Choix) => {
@@ -69,7 +72,8 @@ export default function Suivi() {
     setS({ ...s, taches, revision: cat === 'revision' ? premier('revision') : s.revision ?? premier('revision'), apprentissage: cat === 'apprentissage' ? premier('apprentissage') : s.apprentissage ?? premier('apprentissage') })
     setEnregistre(false)
   }
-  const ligneTache = (id: string, cat: string, nom: string, couleur: string, detail: string) => (
+  const setDetail = (id: string, m: DetailSuivi) => { setS({ ...s, details: { ...s.details, [id]: { ...s.details?.[id], ...m } } }); setEnregistre(false) }
+  const ligneTache = (id: string, cat: string, nom: string, couleur: string, detail: string, t?: Tache) => (
     <section key={id} style={{ borderTop: '1px solid var(--sable)', paddingTop: 14 }}>
       <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', gap: 10 }}>
         <h2 className="titre-section" style={{ color: couleur }}>{nom}</h2>
@@ -86,6 +90,17 @@ export default function Suivi() {
           )
         })}
       </div>
+      {t?.libre?.support && <div style={{ marginTop: 10 }}><BoutonSupport s={t.libre.support} /></div>}
+      {t?.libre && s.taches?.[id] === 'partiel' && (
+        <div className="detail-partiel">
+          <label><span>Page atteinte</span>
+            <input type="text" inputMode="numeric" maxLength={12} value={s.details?.[id]?.page ?? ''} onChange={(e) => setDetail(id, { page: e.target.value })} placeholder="Facultatif" />
+          </label>
+          <label><span>Commentaire</span>
+            <input type="text" maxLength={200} value={s.details?.[id]?.note ?? ''} onChange={(e) => setDetail(id, { note: e.target.value })} placeholder="Facultatif" />
+          </label>
+        </div>
+      )}
     </section>
   )
 
@@ -141,7 +156,9 @@ export default function Suivi() {
       ) : <div className="suivi-grille">
       <div style={{ marginTop: 20, display: 'flex', flexDirection: 'column', gap: 18 }}>
         {duJour.length > 0
-          ? duJour.map((t) => { const c = categorieDe(t.cat, progJour); return ligneTache(t.id, t.cat, c.nom, c.couleur, [t.titre, t.detail].filter(Boolean).join(' · ')) })
+          ? duJour.map((t) => { const c = categorieDe(t.cat, progJour); return ligneTache(t.id, t.cat, c.nom, c.couleur, [t.titre, t.detail].filter(Boolean).join(' · '), t) })
+          : (progJour ?? programmeHabituel).consignes?.length
+            ? <p style={{ margin: 0, padding: '22px 18px', borderRadius: 14, border: '1px dashed var(--sable-fonce)', textAlign: 'center', fontFamily: 'var(--titre)', fontStyle: 'italic', fontSize: 19 }}>Rien de prévu dans ton programme aujourd’hui.</p>
           : <>
             {ligne('revision', 'Révision', '#6E2633', '')}
             {ligne('apprentissage', 'Apprentissage', '#8A5A3C', '')}

@@ -9,7 +9,8 @@ import { useEquipe } from '../profil/equipe'
 import { useProfils } from '../profil/store'
 import { ajouterJours, aujourdhuiIso, dateLongue } from '../programme/moteur'
 import { categorieDe, programmeActif, programmeDe, tachesDu, useProgrammes } from '../programme/store'
-import { BILANS, commentaireDe, commenterSuivi, etatDuJour, joursManquants, suiviDe, useSuivis, type Choix } from './store'
+import { BILANS, commentaireDe, commenterSuivi, etatDuJour, joursManquants, phraseDetail, suiviDe, useSuivis, type Choix } from './store'
+import { BoutonSupport } from '../programme/supports'
 
 const CHOIX: Record<Choix, string> = { fait: 'Fait', partiel: 'En partie', 'non-fait': 'Pas fait' }
 const AUTRES = {
@@ -83,7 +84,9 @@ export function SuivisEleve() {
               {s && (
                 <>
                   <ul style={{ listStyle: 'none', margin: '8px 0 0', padding: 0, fontSize: 14, lineHeight: 1.6 }}>
-                    {taches.filter((t) => s.taches?.[t.id]).map((t) => <li key={t.id}><span style={{ color: categorieDe(t.cat, progJour).couleur, fontWeight: 700 }}>{categorieDe(t.cat, progJour).nom}</span> · {[t.titre, t.detail].filter(Boolean).join(' · ')} : <strong>{CHOIX[s.taches![t.id]]}</strong></li>)}
+                    {taches.filter((t) => s.taches?.[t.id]).map((t) => <li key={t.id}><span style={{ color: categorieDe(t.cat, progJour).couleur, fontWeight: 700 }}>{categorieDe(t.cat, progJour).nom}</span> · {[t.titre, t.detail].filter(Boolean).join(' · ')} : <strong>{CHOIX[s.taches![t.id]]}</strong>
+                      {phraseDetail(s.details?.[t.id]) && <span className="discret" style={{ display: 'block', fontSize: 13, lineHeight: 1.45 }}>{phraseDetail(s.details?.[t.id])}</span>}
+                      {t.libre?.support && <span style={{ display: 'block', margin: '4px 0 2px' }}><BoutonSupport s={t.libre.support} /></span>}</li>)}
                     {!taches.some((t) => s.taches?.[t.id]) && <>
                       {s.revision && <li><strong>Révision</strong> : {CHOIX[s.revision]}</li>}
                       {s.apprentissage && <li><strong>Apprentissage</strong> : {CHOIX[s.apprentissage]}</li>}

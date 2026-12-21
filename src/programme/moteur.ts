@@ -40,7 +40,44 @@ export interface Consigne {
   ignorerAcquis?: boolean
   /** Révision : acquis repris de « Mon Coran » à chaque génération ou actualisation (au lieu d'une liste figée). */
   acquisAuto?: boolean
+  /** Travail hors Coran (Nourania, exercice pratique, catégorie personnelle) : jamais lié au Moushaf ni aux acquis. */
+  libre?: TravailLibre
 }
+
+/**
+ * Support pédagogique d'une tâche hors Coran : fichier privé de l'élève (lisible par elle et son enseignante),
+ * lien externe, ou ressource de l'institut (simple renvoi : le document n'est jamais recopié).
+ */
+export interface Support { type: 'fichier' | 'lien' | 'ressource'; ref: string; nom: string; mime?: string }
+
+/**
+ * Travail hors Coran. Les pages sont celles du livre de l'élève (Nourania, cahier d'exercices…), jamais les
+ * 604 pages du Moushaf : ces tâches n'ont ni « pages » ni « versets », et n'entrent dans aucun calcul coranique.
+ */
+export interface TravailLibre {
+  /** Numéro ou nom de la leçon (ou de l'exercice). */
+  lecon?: string
+  /** Pages du livre de travail, de… à… */
+  livre?: { de: number; a: number }
+  /** Nombre de pages, sans plage précise. */
+  nbPages?: number
+  /** Durée en minutes. */
+  duree?: number
+  /** Consigne libre. */
+  texte?: string
+  /** « chaque » : le même travail chaque jour choisi ; « auto » : pages du livre réparties ; « manuel » : pages fixées jour par jour. */
+  repartition: 'chaque' | 'auto' | 'manuel'
+  /** Répartition automatique : pages par jour, et nombre de jours pour chaque portion (pour la retravailler). */
+  parJour?: number
+  repeter?: number
+  /** Répartition manuelle : pages du livre par jour de la semaine (0 = dimanche). */
+  plan?: Record<number, { de: number; a: number }>
+  support?: Support
+  /** Premier jour de ce travail (dernière modification) : la répartition part de là. */
+  debut?: string
+}
+/** Ce qu'une tâche hors Coran garde pour l'affichage du jour (document compris). */
+export interface DetailLibre { lecon?: string; livre?: [number, number]; nbPages?: number; duree?: number; texte?: string; support?: Support }
 
 /** Ce que le générateur sait de l'élève au moment de générer. */
 export interface Contexte {
@@ -74,6 +111,8 @@ export interface Tache {
   origine?: string
   /** Tâche déplacée ou ajoutée à la main : jamais remplacée lors d'une actualisation. */
   manuel?: boolean
+  /** Tâche hors Coran (Nourania, exercice, catégorie personnelle) : détail du travail et support éventuel. */
+  libre?: DetailLibre
 }
 
 export const CATEGORIES_BASE: Categorie[] = [
@@ -488,6 +527,15 @@ export function generer(par: Parametres, consignes: Consigne[], ctx: Contexte = 
     const jours = joursTravail(par, c.jours, c.joursLibres).filter((d) => !ctx.sauter?.has(`${c.id}|${d}`))
     if (jours.length === 0) continue
 
+    if (c.libre) {
+      // Travail hors Coran : réparti sur toute la période (le passé, déjà dans le programme, n'est pas recréé).
+      for (const [d, l] of travailLibreParJour(c.libre, jours.filter((d) => !c.libre!.debut || d >= c.libre!.debut))) {
+        if (ctx.depuis && d < ctx.depuis) continue
+        taches.push({ id: nouvelId('t'), date: d, cat: c.cat, ...libelleLibre(l), consigne: c.id, libre: l })
+      }
+      continue
+    }
+
     if (c.cat === 'revision') {
       // Cycle hebdomadaire : tous les acquis (ou la sélection) sont parcourus une fois par semaine, répartis
       // équitablement sur les jours de révision ; chaque jour de la semaine garde sa part, semaine après semaine.
@@ -576,6 +624,47 @@ export function generer(par: Parametres, consignes: Consigne[], ctx: Contexte = 
   return taches.sort((x, y) => x.date.localeCompare(y.date) || rangCat(x.cat) - rangCat(y.cat))
 }
 
+/* ---------- Travail hors Coran ---------- */
+
+export const libellePagesLivre = ([a, b]: [number, number]) => a === b ? `Page ${a}` : b === a + 1 ? `Pages ${a} et ${b}` : `Pages ${a} à ${b}`
+const libelleLecon = (x: string) => (/^\d+$/.test(x.trim()) ? `Leçon ${x.trim()}` : x.trim())
+export const libelleDuree = (m: number) => (m < 60 ? `${m} minutes` : m % 60 ? `${Math.floor(m / 60)} h ${String(m % 60).padStart(2, '0')}` : `${m / 60} heure${m >= 120 ? 's' : ''}`)
+
+/** Contenu de chaque jour d'un travail hors Coran, selon sa répartition. */
+export function travailLibreParJour(l: TravailLibre, jours: string[]): [string, DetailLibre][] {
+  const commun: DetailLibre = { ...(l.lecon?.trim() ? { lecon: l.lecon.trim() } : {}), ...(l.duree ? { duree: l.duree } : {}), ...(l.texte?.trim() ? { texte: l.texte.trim() } : {}), ...(l.support ? { support: l.support } : {}) }
+  const r: [string, DetailLibre][] = []
+  if (l.repartition === 'manuel') {
+    for (const d of jours) {
+      const p = l.plan?.[jourSemaine(d)]
+      if (p && p.de > 0 && p.a >= p.de) r.push([d, { ...commun, livre: [p.de, p.a] }])
+    }
+    return r
+  }
+  if (l.repartition === 'auto' && l.livre && l.livre.a >= l.livre.de) {
+    const parJour = Math.max(1, Math.round(l.parJour ?? 1)), rep = Math.max(1, Math.round(l.repeter ?? 1))
+    jours.forEach((d, k) => {
+      const debut = l.livre!.de + Math.floor(k / rep) * parJour
+      if (debut > l.livre!.a) return
+      r.push([d, { ...commun, livre: [debut, Math.min(l.livre!.a, debut + parJour - 1)] }])
+    })
+    return r
+  }
+  const fixe: DetailLibre = { ...commun, ...(l.livre && l.livre.a >= l.livre.de ? { livre: [l.livre.de, l.livre.a] as [number, number] } : l.nbPages ? { nbPages: l.nbPages } : {}) }
+  return jours.map((d) => [d, fixe])
+}
+
+/** Titre et détail d'une tâche hors Coran (le nom de la catégorie s'affiche déjà au-dessus). */
+export function libelleLibre(l: DetailLibre): { titre: string; detail: string } {
+  const morceaux = [
+    l.livre ? libellePagesLivre(l.livre) : l.nbPages ? `${l.nbPages} page${l.nbPages > 1 ? 's' : ''}` : '',
+    l.lecon ? libelleLecon(l.lecon) : '',
+    l.duree ? libelleDuree(l.duree) : '',
+  ].filter(Boolean)
+  if (!morceaux.length) return { titre: l.texte ?? 'Travail du jour', detail: '' }
+  return { titre: morceaux[0], detail: [...morceaux.slice(1), l.texte ?? ''].filter(Boolean).join(' · ') }
+}
+
 /** Passages (par sourate) correspondant aux versets marqués. */
 export function passagesDeVersets(m: ArrayLike<number>): Passage[] {
   const r: Passage[] = []
@@ -613,6 +702,10 @@ export function resumeConsigne(c: Consigne): string {
     return `${q} par jour à partir de ${depart} · ${jours}`
   }
   if (c.cat === 'jadid' && !c.passage) return `ce que tu as appris ces ${c.derniersJours ?? 5} derniers jours · ${jours}`
+  if (c.libre) {
+    const l = c.libre, t = libelleLibre({ ...l, livre: l.livre ? [l.livre.de, l.livre.a] : undefined, support: undefined })
+    return `${[t.titre, t.detail].filter(Boolean).join(' · ')} · ${l.repartition === 'auto' ? `${l.parJour ?? 1} page${(l.parJour ?? 1) > 1 ? 's' : ''} par jour` : l.repartition === 'manuel' ? 'pages choisies jour par jour' : 'chaque jour choisi'} · ${jours}`
+  }
   const liste = c.passages?.length ? c.passages : c.passage ? [c.passage] : []
   if (!liste.length) return 'Passage à préciser'
   const l = { titre: liste.map((p) => libellePassage(p).titre).join(' + '), detail: liste.map((p) => libellePassage(p).detail).join(' + ') }

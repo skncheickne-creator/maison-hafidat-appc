@@ -8,13 +8,14 @@ import { JOURS, JOURS_COURTS, MOIS, ajouterJours, aujourdhuiIso, dateAbregee, da
 import { categorieDe, jadidSansApprentissage, useProgramme, type ProgrammeEleve } from './store'
 import { alternatifActif, creerAlternatif, majAlternatif, MOTIFS, supprimerAlternatif, useAlternatifs, type Motif, type ProgrammeAlternatif } from './alternatifs'
 import { moiId } from '../auth/session'
+import { BoutonSupport } from './supports'
 
 export const teinte = (hex: string, a: number) => {
   const n = parseInt(hex.slice(1), 16)
   return `rgba(${(n >> 16) & 255}, ${(n >> 8) & 255}, ${n & 255}, ${a})`
 }
 
-export function CarteTache({ t, p, grande = false }: { t: Tache; p: ProgrammeEleve; grande?: boolean }) {
+export function CarteTache({ t, p, grande = false, sansSupport = false }: { t: Tache; p: ProgrammeEleve; grande?: boolean; sansSupport?: boolean }) {
   const c = categorieDe(t.cat, p)
   return (
     <div style={{ display: 'flex', gap: 12, padding: grande ? '14px 16px' : '11px 14px', background: teinte(c.couleur, 0.07), borderRadius: 10 }}>
@@ -23,6 +24,7 @@ export function CarteTache({ t, p, grande = false }: { t: Tache; p: ProgrammeEle
         <p style={{ margin: 0, fontSize: 10.5, letterSpacing: '0.13em', textTransform: 'uppercase', fontWeight: 700, color: c.couleur }}>{c.nom}</p>
         <p style={{ margin: '3px 0 0', fontFamily: 'var(--titre)', fontSize: grande ? 22 : 19, fontWeight: 600, lineHeight: 1.15, overflowWrap: 'anywhere' }}>{t.titre}</p>
         {t.detail && <p className="discret" style={{ margin: '3px 0 0', fontSize: 12.5, lineHeight: 1.4 }}>{t.detail}</p>}
+        {t.libre?.support && !sansSupport && <div style={{ marginTop: 8 }}><BoutonSupport s={t.libre.support} /></div>}
       </div>
     </div>
   )

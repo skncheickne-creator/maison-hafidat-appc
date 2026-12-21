@@ -235,3 +235,29 @@ Le script 11 corrige cette règle. Vérifié sur une base PostgreSQL 16 locale a
   d'adresse ? » et le lien de la page de connexion sont supprimés.
 - Tests : 11 contrôles (manifeste, indication conditionnelle, ouverture à part, navigation interne sans rechargement),
   24 contrôles multi-rôles, éditeur 13, crawl 416.
+
+## 21 décembre (3) · Programme personnel : catégories épurées, Nourania, catégories de l'élève, supports
+
+- **Choix épuré** (« Que veux-tu ajouter ? ») : Révision, Apprentissage, Jadid récent, Tilawa, Récupération, puis les catégories que l'élève a déjà ajoutées. La liste « Autres catégories » a disparu de l'éditeur de l'élève. Un lien discret « + Ajouter une catégorie » propose Nourania, Exercice pratique ou « Créer ma propre catégorie » (nom et couleur de la palette Maison Hafidat). Ses catégories se modifient ou se retirent depuis l'icône de réglages de « Mon travail ». Elles restent dans son programme et ne s'ajoutent jamais chez les autres élèves ni dans les catégories de l'institut.
+- **Nourania** (`Consigne.libre`) :
+  - réglages : leçon, pages du livre (de… à…), répartition automatique (pages par jour, et « travailler chaque portion N jours » dans Plus d'options) ou pages choisies jour par jour, jours, consigne et support facultatifs ;
+  - aperçu immédiat de la répartition ;
+  - indépendance du Coran : les tâches n'ont ni `pages` (Moushaf) ni `versets`, et n'entrent dans aucun calcul (acquis, révisions, apprentissage, jadid) ;
+  - une élève peut avoir un programme de Nourania seule.
+- **Exercice pratique et catégories personnelles** :
+  - formats à la demande (Pages : un nombre ou de… à…, identiques chaque jour ou réparties ; Leçon ou exercice ; Durée ; Consigne) ;
+  - aucun champ n'apparaît avant d'être choisi.
+- **Supports** (facultatifs) : PDF ou photo (10 Mo au maximum), lien externe, ou ressource de Maison Hafidat.
+  - Une ressource est un simple renvoi et n'est jamais recopiée.
+  - Les fichiers vont dans le dossier privé existant `devoir/<élève>/`, lisible par l'élève, son enseignante et l'administration. Ce sont les règles déjà en place : aucun script SQL et aucun service nouveau.
+  - Le document s'ouvre depuis la tâche du jour (programme et suivi), à part, sans quitter l'application.
+- **Suivi** :
+  - seules les tâches du programme apparaissent ; les lignes Révision et Apprentissage par défaut ne restent que sans programme ;
+  - pour un travail hors Coran « En partie », l'élève peut indiquer la page atteinte et un commentaire, tous deux facultatifs (`SuiviJour.details`) ;
+  - l'enseignante les voit dans « Suivis » et dans le programme de l'élève, avec le support.
+- **Inchangé** : les fiches, devoirs et exercices de l'enseignante gardent toutes les catégories pédagogiques. Les anciennes tâches des catégories pédagogiques (passages du Coran) restent modifiables comme avant.
+- **Répartition** : la répartition d'un travail hors Coran part du jour où il est créé ou modifié (`libre.debut`). Le passé n'est jamais recalculé.
+- **Vérifications** :
+  - moteur : 11/11 pour le hors Coran, et 169 contrôles existants sans régression ;
+  - navigateur : 28/28 sur les 8 scénarios demandés ; non-régression : prog2 13/13, sens 17/17, 5chantiers 24/24 (contrôle des « Autres catégories » adapté), autonome 11/11, notifications 24/24 ; parcours complet sur 416 pages ;
+  - rendu vérifié à 320, 375 et 390 px.

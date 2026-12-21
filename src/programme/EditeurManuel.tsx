@@ -10,8 +10,9 @@ import { Link, useNavigate } from 'react-router-dom'
 import { Retour } from '../commun/Icones'
 import { JUZ_NOMS } from '../donnees/noms'
 import { EditeurPassage, Palette } from './Champs'
-import { CATEGORIES_BASE, JOURS, PALETTE, ajouterJours, aujourdhuiIso, dateAbregee, dateLongue, generer, joursEntre, jourSemaine, libellePassage, lundiDe, nbVersets, nomSourate,
-  nouvelId, pagesDe, pagesDesVersets, versetsRevision, pagesJuz, premierVersetPage, type Categorie, type Consigne, type Parametres, type Passage, type Tache } from './moteur'
+import { CATEGORIES_BASE, JOURS, JOURS_COURTS, PALETTE, ajouterJours, aujourdhuiIso, dateAbregee, dateLongue, generer, joursEntre, joursTravail, jourSemaine, libelleLibre, libellePagesLivre, libellePassage, lundiDe, nbVersets, nomSourate,
+  nouvelId, pagesDe, pagesDesVersets, travailLibreParJour, versetsRevision, pagesJuz, premierVersetPage, type Categorie, type Consigne, type Parametres, type Passage, type Tache, type TravailLibre } from './moteur'
+import { ChoixSupport } from './supports'
 import { enregistrerProgramme, jadidSansApprentissage, programmeActuel } from './store'
 import { contexteEleve, validationSuivi } from './contexte'
 import { actualiserProgramme, retireesApresAjustement } from './reajuster'
@@ -42,6 +43,11 @@ function brouillonInitial(): Brouillon {
 }
 
 const AUTRES = (cat: string) => !['revision', 'apprentissage', 'jadid'].includes(cat)
+/** Catégories principales, liées au travail du Coran, proposées d'emblée. */
+const PRINCIPALES = ['revision', 'apprentissage', 'jadid', 'tilawah', 'recuperation']
+/** Catégories coraniques (calculées sur le Moushaf) : toutes les autres sont des travaux hors Coran. */
+const CORAN = [...PRINCIPALES, 'lecture']
+export const estHorsCoran = (cle: string) => !CORAN.includes(cle)
 /** Un parcours d'apprentissage va du point de départ jusqu'au bout du Coran, dans le sens choisi. */
 function finSelonSens(p: Passage, sens: 'croissant' | 'decroissant'): Passage {
   if (sens === 'decroissant') return p.type === 'pages' ? { type: 'versets', de: premierVersetPage(p.de), a: { s: 1, a: 7 } } : { ...p, a: { s: 1, a: 7 } }
@@ -56,6 +62,8 @@ function consigneVierge(cat: string): Consigne {
   if (cat === 'apprentissage') return { ...base, sens: 'decroissant', passage: { type: 'versets', de: DEPART.decroissant, a: { s: 1, a: 7 } }, quantite: { valeur: 0.5, unite: 'page' } }
   if (cat === 'jadid') return { ...base, mode: 'quotidien', derniersJours: 5 }
   if (cat === 'recuperation') return { ...base, portee: 'semaine', acquisAuto: true, passages: [] }
+  if (cat === 'nourania') return { ...base, mode: 'quotidien', libre: { repartition: 'auto', parJour: 2, repeter: 1 } }
+  if (estHorsCoran(cat)) return { ...base, mode: 'quotidien', libre: { repartition: 'chaque' } }
   return { ...base, portee: 'semaine', passages: [{ type: 'pages', de: 2, a: 11 }] }
 }
 const passagesDe = (c: Consigne): Passage[] => (c.passages?.length ? c.passages : c.passage ? [c.passage] : [])
@@ -96,6 +104,14 @@ function resumeCompact(c: Consigne, repos: number[]): { passage: string; jours: 
   let jt = phraseJours(jours)
   let passage: string
   if (c.cat === 'revision') passage = (c.acquisAuto ? 'Mes acquis de Mon Coran' : (c.acquis ?? []).map(nomPassage).join(' + ')) + (c.sourates ? ' · sourates entières' : '')
+  else if (c.libre) {
+    const l = c.libre, t = libelleLibre({ ...l, livre: l.livre ? [l.livre.de, l.livre.a] : undefined, support: undefined })
+    passage = l.repartition === 'chaque' ? t.titre : [l.repartition === 'manuel' ? [...new Set(ORDRE.filter((j) => (c.jours?.length ? c.jours : ORDRE.filter((x) => !repos.includes(x))).includes(j) && pagesValides(l.plan?.[j])).map((j) => libellePagesLivre([l.plan![j].de, l.plan![j].a])))].join(', ') || 'Pages à choisir'
+      : l.livre && l.livre.a >= l.livre.de ? libellePagesLivre([l.livre.de, l.livre.a]) : '', l.lecon?.trim() && (/^\d+$/.test(l.lecon.trim()) ? `leçon ${l.lecon.trim()}` : l.lecon.trim())].filter(Boolean).join(' · ')
+    if (l.repartition === 'auto') jt += ` · ${l.parJour ?? 1} page${(l.parJour ?? 1) > 1 ? 's' : ''} par jour`
+    else if (l.repartition === 'manuel') jt += ' · pages choisies jour par jour'
+    if (l.support) jt += ' · avec support'
+  }
   else if (c.cat === 'recuperation' && c.acquisAuto) passage = 'Mes passages à consolider'
   else if (c.cat === 'apprentissage' && c.passage) {
     const d = c.passage.type === 'pages' ? `Page ${c.passage.de}` : c.passage.de.a > 1 ? `${nomSourate(c.passage.de.s)}, verset ${c.passage.de.a}` : nomSourate(c.passage.de.s)
@@ -114,6 +130,7 @@ function aucuneTache(c: Consigne): string {
   if (c.cat === 'revision') return 'Aucune révision : aucun acquis à réviser.'
   if (c.cat === 'jadid') return 'Aucun jadid : il faut d’abord un apprentissage.'
   if (c.cat === 'recuperation' && c.acquisAuto) return 'Aucune récupération : aucun passage « à consolider » dans Mon Coran.'
+  if (c.libre) return 'Aucune tâche : vérifie les pages et les jours choisis.'
   return 'Aucune tâche sur cette période.'
 }
 
@@ -247,35 +264,257 @@ const DESCRIPTIONS: Record<string, string> = {
   lecture: 'Lire un passage',
 }
 
+const PROPOSEES: [string, string, string][] = [
+  ['nourania', 'Nourania', 'Ton livre de Nourania, leçon par leçon'],
+  ['exercice', 'Exercice pratique', 'Des pages, une leçon, une durée ou une consigne'],
+]
+const DESCRIPTION_LIBRE = 'Mon activité personnelle'
+
 function FeuilleChoixCategorie({ categories, onChoisir, onFermer }: { categories: Categorie[]; onChoisir: (cle: string, nouvelle?: Categorie) => void; onFermer: () => void }) {
-  // Catégories pédagogiques de l'institut (Nourania, Tajwid…) pas encore dans ce programme : proposées à la suite.
-  const peda = useCategoriesPeda().filter((c) => !c.archivee && !categories.some((k) => k.cle === c.cle) && !['revision', 'apprentissage', 'jadid', 'recuperation', 'tilawah', 'lecture'].includes(c.cle))
-  const ligne = (k: Categorie, nouvelle?: boolean) => (
+  // D'emblée : les catégories du Coran, puis celles que l'élève a déjà ajoutées. Le reste se découvre avec « + Ajouter une catégorie ».
+  const [etape, setEtape] = useState<'liste' | 'ajout' | 'creer'>('liste')
+  const [nom, setNom] = useState('')
+  const [couleur, setCouleur] = useState(() => PALETTE.find((x) => !categories.some((k) => k.couleur === x)) ?? PALETTE[6])
+  const peda = useCategoriesPeda()
+  const principales = PRINCIPALES.map((cle) => categories.find((k) => k.cle === cle) ?? CATEGORIES_BASE.find((k) => k.cle === cle)!).filter(Boolean)
+  const miennes = categories.filter((k) => estHorsCoran(k.cle))
+  const proposees = PROPOSEES.filter(([cle]) => !miennes.some((k) => k.cle === cle))
+  const ligne = (k: Categorie, description?: string, nouvelle?: boolean) => (
     <li key={k.cle}>
-      <button type="button" onClick={() => onChoisir(k.cle, nouvelle ? k : undefined)}
-        style={{ width: '100%', display: 'flex', alignItems: 'stretch', gap: 14, border: 0, borderBottom: '1px solid var(--sable)', background: 'none', padding: '14px 0', textAlign: 'left', color: 'var(--encre)' }}>
+      <button type="button" onClick={() => onChoisir(k.cle, nouvelle ? k : undefined)} className="ligne-categorie">
         <span aria-hidden="true" style={{ width: 3, borderRadius: 2, background: k.couleur, flexShrink: 0 }} />
         <span style={{ flex: 1 }}>
           <span style={{ display: 'block', fontFamily: 'var(--titre)', fontSize: 20, fontWeight: 600 }}>{k.nom}</span>
-          {DESCRIPTIONS[k.cle] && <span className="discret" style={{ display: 'block', fontSize: 13, marginTop: 2 }}>{DESCRIPTIONS[k.cle]}</span>}
+          {description && <span className="discret" style={{ display: 'block', fontSize: 13, marginTop: 2 }}>{description}</span>}
         </span>
       </button>
     </li>
   )
+  const retour = <button type="button" onClick={() => setEtape(etape === 'creer' && proposees.length ? 'ajout' : 'liste')} style={{ ...lienDiscret, fontWeight: 400, color: 'var(--encre-douce)', marginTop: 10 }}>Retour</button>
+  const existante = categories.find((k) => k.nom.trim().toLowerCase() === nom.trim().toLowerCase())
+
+  if (etape === 'creer') return (
+    <Feuille titre="Ma catégorie" onFermer={onFermer}>
+      <form onSubmit={(e) => {
+        e.preventDefault()
+        if (!nom.trim()) return
+        if (existante) { onChoisir(existante.cle); return }
+        onChoisir('perso-' + Date.now().toString(36), { cle: 'perso-' + Date.now().toString(36), nom: nom.trim(), couleur, perso: true })
+      }}>
+        <Rubrique titre="Nom">
+          <input value={nom} onChange={(e) => setNom(e.target.value)} maxLength={24} autoFocus aria-label="Nom de la catégorie" placeholder="Lecture, Prononciation, Tajwid…"
+            style={{ width: '100%', height: 44, border: 0, borderBottom: '1px solid var(--sable-fonce)', background: 'none', font: '600 21px var(--titre)', color: 'var(--encre)', padding: 0, borderRadius: 0 }} />
+          {existante && <p className="discret" style={{ margin: '8px 0 0', fontSize: 12.5 }}>Tu as déjà cette catégorie : elle sera reprise.</p>}
+        </Rubrique>
+        {!existante && <Rubrique titre="Couleur"><Palette valeur={couleur} onChange={setCouleur} /></Rubrique>}
+        <button type="submit" className="bouton" disabled={!nom.trim()} style={{ width: '100%', height: 50, marginTop: 26 }}>Continuer</button>
+        {retour}
+      </form>
+    </Feuille>
+  )
+
+  if (etape === 'ajout') return (
+    <Feuille titre="Ajouter une catégorie" onFermer={onFermer}>
+      <ul style={{ listStyle: 'none', margin: '4px 0 0', padding: 0 }}>
+        {proposees.map(([cle, n, d]) => ligne({ cle, nom: n, couleur: peda.find((x) => x.cle === cle)?.couleur ?? '#4F6B5E', perso: true }, d, true))}
+        <li>
+          <button type="button" onClick={() => setEtape('creer')} className="ligne-categorie">
+            <span aria-hidden="true" className="ligne-categorie-plus">+</span>
+            <span style={{ flex: 1 }}>
+              <span style={{ display: 'block', fontFamily: 'var(--titre)', fontSize: 20, fontWeight: 600 }}>Créer ma propre catégorie</span>
+              <span className="discret" style={{ display: 'block', fontSize: 13, marginTop: 2 }}>Lecture, prononciation, tajwid ou toute autre activité</span>
+            </span>
+          </button>
+        </li>
+      </ul>
+      {retour}
+    </Feuille>
+  )
+
   return (
     <Feuille titre="Que veux-tu ajouter ?" onFermer={onFermer}>
       <ul style={{ listStyle: 'none', margin: '4px 0 0', padding: 0 }}>
-        {categories.map((k) => ligne(k))}
+        {principales.map((k) => ligne(k, DESCRIPTIONS[k.cle]))}
+        {miennes.map((k) => ligne(k, PROPOSEES.find(([c]) => c === k.cle)?.[2] ?? DESCRIPTION_LIBRE))}
       </ul>
-      {peda.length > 0 && (
-        <>
-          <p className="etiquette" style={{ margin: '18px 0 0' }}>Autres catégories</p>
-          <ul style={{ listStyle: 'none', margin: '2px 0 0', padding: 0 }}>
-            {peda.map((c) => ligne({ cle: c.cle, nom: c.nom, couleur: c.couleur, perso: true }, true))}
-          </ul>
-        </>
-      )}
+      <button type="button" onClick={() => setEtape(proposees.length ? 'ajout' : 'creer')} style={{ ...lienDiscret, marginTop: 8 }}>+ Ajouter une catégorie</button>
     </Feuille>
+  )
+}
+
+/* ---------- Travail hors Coran (Nourania, exercice pratique, catégories personnelles) ---------- */
+
+/** Deux champs de pages du livre (« de… à… »), indépendants des pages du Moushaf. */
+function ChampPages({ valeur, onChange, etiquette }: { valeur?: { de: number; a: number }; onChange: (v: { de: number; a: number }) => void; etiquette: string }) {
+  const n = (x: string) => Math.max(0, Math.min(9999, parseInt(x, 10) || 0))
+  const style = { width: '100%', minWidth: 0, border: 0, borderBottom: '1px solid var(--sable-fonce)', background: 'none', padding: '6px 0 8px', font: '600 21px var(--titre)', color: 'var(--encre)', borderRadius: 0 } as const
+  return (
+    <div role="group" aria-label={etiquette} style={{ display: 'grid', gridTemplateColumns: 'minmax(0,1fr) auto minmax(0,1fr)', alignItems: 'end', gap: 14 }}>
+      <label style={{ minWidth: 0 }}><span className="discret" style={{ fontSize: 12 }}>De la page</span>
+        <input type="number" inputMode="numeric" min={1} value={valeur?.de || ''} placeholder="5" onChange={(e) => onChange({ de: n(e.target.value), a: valeur?.a ?? 0 })} style={style} />
+      </label>
+      <span aria-hidden="true" style={{ paddingBottom: 10, color: 'var(--discret)' }}>→</span>
+      <label style={{ minWidth: 0 }}><span className="discret" style={{ fontSize: 12 }}>À la page</span>
+        <input type="number" inputMode="numeric" min={valeur?.de || 1} value={valeur?.a || ''} placeholder="14" onChange={(e) => onChange({ de: valeur?.de ?? 0, a: n(e.target.value) })} style={style} />
+      </label>
+    </div>
+  )
+}
+const pagesValides = (l?: { de: number; a: number }) => !!l && l.de >= 1 && l.a >= l.de
+
+/** Aperçu de la répartition sur les premiers jours, pour que l'élève voie tout de suite ce que donne son choix. */
+function ApercuRepartition({ l, jours }: { l: TravailLibre; jours: string[] }) {
+  const parJour = travailLibreParJour(l, jours)
+  if (!parJour.length) return null
+  const premiers = parJour.slice(0, 5)
+  const fin = l.repartition === 'auto' && l.livre ? parJour.find(([, x]) => x.livre && x.livre[1] >= l.livre!.a) : undefined
+  return (
+    <div role="status" className="apercu-repartition">
+      <ul>
+        {premiers.map(([d, x]) => <li key={d}><span>{JOURS_COURTS[jourSemaine(d)]} {Number(d.slice(8))}</span><b>{x.livre ? libellePagesLivre(x.livre) : '—'}</b></li>)}
+      </ul>
+      {parJour.length > premiers.length && <p>{fin ? `Dernières pages le ${dateLongue(fin[0]).toLowerCase()}.` : `Et ainsi de suite, ${parJour.length} jours sur la période.`}</p>}
+    </div>
+  )
+}
+
+const FORMATS: [string, string][] = [['pages', 'Pages'], ['lecon', 'Leçon ou exercice'], ['duree', 'Durée'], ['texte', 'Consigne']]
+
+function FormulaireLibre({ c, onChange, nourania, joursEffectifs, joursPeriode, jours }: {
+  c: Consigne; onChange: (l: TravailLibre) => void; nourania: boolean; joursEffectifs: number[]; joursPeriode: string[]; jours: React.ReactNode
+}) {
+  const l = c.libre!
+  const set = (m: Partial<TravailLibre>) => onChange({ ...l, ...m })
+  // Formats ouverts par l'élève (un format vide reste ouvert tant qu'elle ne le referme pas).
+  const [ouverts, setOuverts] = useState<string[]>(() => [l.livre || l.nbPages ? 'pages' : '', l.lecon ? 'lecon' : '', l.duree ? 'duree' : '', l.texte ? 'texte' : ''].filter(Boolean))
+  const [plage, setPlage] = useState(!!l.livre || !l.nbPages)
+  const [consigneOuverte, setConsigneOuverte] = useState(!!l.texte)
+  const basculer = (f: string) => {
+    if (ouverts.includes(f)) {
+      setOuverts(ouverts.filter((x) => x !== f))
+      set(f === 'pages' ? { livre: undefined, nbPages: undefined, repartition: 'chaque' } : f === 'lecon' ? { lecon: undefined } : f === 'duree' ? { duree: undefined } : { texte: undefined })
+    } else setOuverts([...ouverts, f])
+  }
+  const champTexte = { width: '100%', borderRadius: 10, border: '1px solid var(--sable-fonce)', background: 'var(--beige-clair)', padding: '10px 12px', font: '16px/1.45 var(--texte)', color: 'var(--encre)' } as const
+  const plan = (
+    <Rubrique titre="Pages de chaque jour" aide="Tu peux mettre les mêmes pages plusieurs jours.">
+      {joursEffectifs.length === 0 ? <p className="discret" style={{ margin: 0, fontSize: 13 }}>Choisis d’abord tes jours.</p> : (
+        <div style={{ display: 'flex', flexDirection: 'column' }}>
+          {ORDRE.filter((j) => joursEffectifs.includes(j)).map((j) => {
+            const v = l.plan?.[j]
+            return (
+              <div key={j} style={{ display: 'grid', gridTemplateColumns: '92px minmax(0,1fr) auto minmax(0,1fr)', alignItems: 'center', gap: 10, padding: '6px 0', borderBottom: '1px solid var(--sable)' }}>
+                <span style={{ fontSize: 14.5, fontWeight: 700 }}>{JOURS[j]}</span>
+                {(['de', 'a'] as const).map((k, i) => (
+                  <span key={k} style={{ display: 'contents' }}>
+                    {i === 1 && <span aria-hidden="true" className="discret" style={{ fontSize: 13 }}>à</span>}
+                    <input type="number" inputMode="numeric" min={1} aria-label={`${JOURS[j]} : ${k === 'de' ? 'première page' : 'dernière page'}`} value={v?.[k] || ''} placeholder={k === 'de' ? 'p.' : ''}
+                      onChange={(e) => { const x = Math.max(0, parseInt(e.target.value, 10) || 0); const cur = v ?? { de: 0, a: 0 }; const nv = { ...cur, [k]: x }; if (k === 'de' && (!cur.a || cur.a < x)) nv.a = x; set({ plan: { ...l.plan, [j]: nv } }) }}
+                      style={{ width: '100%', minWidth: 0, height: 40, border: 0, borderBottom: '1px solid var(--sable-fonce)', background: 'none', font: '600 19px var(--titre)', color: 'var(--encre)', textAlign: 'center', borderRadius: 0 }} />
+                  </span>
+                ))}
+              </div>
+            )
+          })}
+        </div>
+      )}
+    </Rubrique>
+  )
+  // En passant à « je choisis chaque jour », les pages proposées partent de la répartition automatique.
+  const versManuel = () => {
+    const auto = travailLibreParJour({ ...l, repartition: 'auto' }, joursPeriode.slice(0, 7))
+    const p: Record<number, { de: number; a: number }> = { ...l.plan }
+    for (const [d, x] of auto) if (x.livre && !p[jourSemaine(d)]) p[jourSemaine(d)] = { de: x.livre[0], a: x.livre[1] }
+    set({ repartition: 'manuel', plan: p })
+  }
+  const choixRepartition = (
+    <Rubrique titre="Comment répartir ?">
+      <DeuxChoix etiquette="Répartition des pages" valeur={l.repartition === 'manuel' ? 'manuel' : 'auto'}
+        options={[['auto', 'Automatiquement', 'Selon le nombre de pages par jour'], ['manuel', 'Je choisis', 'Les pages de chaque jour']]}
+        onChange={(v) => (v === 'manuel' ? versManuel() : set({ repartition: 'auto', parJour: l.parJour ?? 2 }))} />
+    </Rubrique>
+  )
+  const parJour = (
+    <Rubrique titre="Combien par jour ?">
+      <Compteur etiquette="pages par jour" valeur={l.parJour ?? 2} min={1} max={30} apres={(l.parJour ?? 2) > 1 ? 'pages' : 'page'} onChange={(v) => set({ parJour: v })} />
+    </Rubrique>
+  )
+  const support = (
+    <Rubrique titre="Support" aide="Facultatif : un PDF, une photo, un lien ou une ressource de Maison Hafidat.">
+      <ChoixSupport valeur={l.support} onChange={(s) => set({ support: s })} />
+    </Rubrique>
+  )
+
+  if (nourania) return (
+    <>
+      <Rubrique titre="Leçon">
+        <input value={l.lecon ?? ''} onChange={(e) => set({ lecon: e.target.value || undefined })} maxLength={60} aria-label="Numéro ou nom de la leçon" placeholder="Numéro ou nom de la leçon"
+          style={{ width: '100%', height: 44, border: 0, borderBottom: '1px solid var(--sable-fonce)', background: 'none', font: '600 20px var(--titre)', color: 'var(--encre)', padding: 0, borderRadius: 0 }} />
+      </Rubrique>
+      {l.repartition !== 'manuel' && <Rubrique titre="Pages du livre"><ChampPages etiquette="Pages du livre" valeur={l.livre} onChange={(v) => set({ livre: v })} /></Rubrique>}
+      {choixRepartition}
+      {l.repartition !== 'manuel' && parJour}
+      {jours}
+      {l.repartition === 'manuel' ? plan : pagesValides(l.livre) && <ApercuRepartition l={l} jours={joursPeriode} />}
+      {l.repartition !== 'manuel' && (
+        <PlusOptions>
+          <Compteur etiquette="jours par portion" valeur={l.repeter ?? 1} min={1} max={7} avant="travailler chaque portion" apres={(l.repeter ?? 1) > 1 ? 'jours' : 'jour'} onChange={(v) => set({ repeter: v })} />
+        </PlusOptions>
+      )}
+      <Rubrique titre="Consigne">
+        {consigneOuverte
+          ? <textarea rows={3} autoFocus={!l.texte} value={l.texte ?? ''} maxLength={400} onChange={(e) => set({ texte: e.target.value || undefined })} aria-label="Consigne" placeholder="Ce que tu veux travailler sur ces pages" style={champTexte} />
+          : <button type="button" onClick={() => setConsigneOuverte(true)} style={{ ...lienDiscret, paddingTop: 0 }}>+ Ajouter une consigne</button>}
+      </Rubrique>
+      {support}
+    </>
+  )
+
+  return (
+    <>
+      <Rubrique titre="Quel travail ?" aide="Choisis ce qui décrit ton travail. Tout est facultatif.">
+        <div role="group" aria-label="Format du travail" className="puces-formats">
+          {FORMATS.map(([f, nom]) => <button key={f} type="button" aria-pressed={ouverts.includes(f)} onClick={() => basculer(f)}>{nom}</button>)}
+        </div>
+      </Rubrique>
+      {ouverts.includes('pages') && (
+        <Rubrique titre="Pages">
+          <Segments etiquette="Pages" valeur={plage ? 'plage' : 'nombre'} options={[['nombre', 'Un nombre de pages'], ['plage', 'De… à…']]}
+            onChange={(v) => { setPlage(v === 'plage'); set(v === 'plage' ? { nbPages: undefined } : { livre: undefined, repartition: 'chaque', nbPages: l.nbPages ?? 2 }) }} />
+          <div style={{ marginTop: 14 }}>
+            {plage ? <ChampPages etiquette="Pages" valeur={l.livre} onChange={(v) => set({ livre: v })} />
+              : <Compteur etiquette="pages" valeur={l.nbPages ?? 2} min={1} max={50} apres={(l.nbPages ?? 2) > 1 ? 'pages' : 'page'} onChange={(v) => set({ nbPages: v })} />}
+          </div>
+          {plage && pagesValides(l.livre) && (
+            <div style={{ marginTop: 14 }}>
+              <DeuxChoix etiquette="Ces pages" valeur={l.repartition === 'auto' ? 'auto' : 'chaque'}
+                options={[['chaque', 'Les mêmes', 'Chaque jour choisi'], ['auto', 'Les répartir', 'Quelques pages par jour']]}
+                onChange={(v) => set(v === 'auto' ? { repartition: 'auto', parJour: l.parJour ?? 2 } : { repartition: 'chaque' })} />
+            </div>
+          )}
+        </Rubrique>
+      )}
+      {ouverts.includes('pages') && plage && l.repartition === 'auto' && parJour}
+      {ouverts.includes('lecon') && (
+        <Rubrique titre="Leçon ou exercice">
+          <input value={l.lecon ?? ''} onChange={(e) => set({ lecon: e.target.value || undefined })} maxLength={60} autoFocus={!l.lecon} aria-label="Leçon ou exercice" placeholder="Numéro ou nom"
+            style={{ width: '100%', height: 44, border: 0, borderBottom: '1px solid var(--sable-fonce)', background: 'none', font: '600 20px var(--titre)', color: 'var(--encre)', padding: 0, borderRadius: 0 }} />
+        </Rubrique>
+      )}
+      {ouverts.includes('duree') && (
+        <Rubrique titre="Durée">
+          <Segments etiquette="Durée" valeur={l.duree ?? null} options={[[10, '10 min'], [15, '15 min'], [20, '20 min'], [30, '30 min'], [45, '45 min']]} onChange={(v) => set({ duree: v })} />
+        </Rubrique>
+      )}
+      {ouverts.includes('texte') && (
+        <Rubrique titre="Consigne">
+          <textarea rows={3} autoFocus={!l.texte} value={l.texte ?? ''} maxLength={400} onChange={(e) => set({ texte: e.target.value || undefined })} aria-label="Consigne" placeholder="Ex. : travailler les points de sortie des lettres" style={champTexte} />
+        </Rubrique>
+      )}
+      {jours}
+      {l.repartition === 'auto' && pagesValides(l.livre) && <ApercuRepartition l={l} jours={joursPeriode} />}
+      {support}
+    </>
   )
 }
 
@@ -366,7 +605,9 @@ function FeuilleTache({ initiale, nouvelle, categories, par, aApprentissage, onE
       <CerclesJours etiquette={titre} valeur={joursEffectifs} onChange={(j) => change({ jours: j, joursLibres: true })} />
     </Rubrique>
   )
-  const vide = (c.cat === 'revision' && !c.acquisAuto && !(c.acquis ?? []).length) || (c.cat === 'recuperation' && !c.acquisAuto && !passages.length)
+  const libreInvalide = !!c.libre && (c.libre.repartition === 'auto' ? !pagesValides(c.libre.livre)
+    : c.libre.repartition === 'manuel' ? !joursEffectifs.some((j) => pagesValides(c.libre!.plan?.[j])) : false)
+  const vide = (c.cat === 'revision' && !c.acquisAuto && !(c.acquis ?? []).length) || (c.cat === 'recuperation' && !c.acquisAuto && !passages.length) || libreInvalide
 
   return (
     <Feuille titre={k.nom} onFermer={onFermer}
@@ -472,7 +713,12 @@ function FeuilleTache({ initiale, nouvelle, categories, par, aApprentissage, onE
         </>
       )}
 
-      {AUTRES(c.cat) && c.cat !== 'recuperation' && (
+      {c.libre && (
+        <FormulaireLibre c={c} nourania={c.cat === 'nourania'} onChange={(l) => change({ libre: l })} joursEffectifs={joursEffectifs}
+          joursPeriode={joursTravail({ ...par, debut: par.debut < aujourdhuiIso() ? aujourdhuiIso() : par.debut }, c.jours, c.joursLibres)} jours={jours()} />
+      )}
+
+      {!c.libre && AUTRES(c.cat) && c.cat !== 'recuperation' && (
         <>
           <Rubrique titre="Quel passage ?">{listePassages(passages, setPassages, 'Ajouter un autre passage', { type: 'pages', de: 1, a: 5 })}</Rubrique>
           {jours()}
@@ -559,8 +805,14 @@ export default function EditeurManuel() {
   const lundi = lundis[Math.min(semaine, lundis.length - 1)] ?? lundiDe(par.debut)
   const periodeOk = par.debut <= par.fin && dates.length <= 120
 
-  const enregistrerTache = (c: Consigne) => {
-    const existe = consignes.some((x) => x.id === c.id)
+  const enregistrerTache = (c0: Consigne) => {
+    const avant = consignes.find((x) => x.id === c0.id)
+    // Travail hors Coran nouveau ou modifié : sa répartition commence aujourd'hui (ou au début de la période).
+    const { debut: _d, ...sansDebut } = avant?.libre ?? ({} as TravailLibre)
+    const { debut: _e, ...nouveau } = c0.libre ?? ({} as TravailLibre)
+    const c = c0.libre && (!avant || JSON.stringify(sansDebut) !== JSON.stringify(nouveau) || JSON.stringify(avant.jours) !== JSON.stringify(c0.jours))
+      ? { ...c0, libre: { ...c0.libre, debut: par.debut < aujourdhuiIso() ? aujourdhuiIso() : par.debut } } : c0
+    const existe = !!avant
     setB({ ...b, consignes: existe ? consignes.map((x) => (x.id === c.id ? c : x)) : [...consignes, c] })
     setTacheOuverte(null)
   }
@@ -616,7 +868,7 @@ export default function EditeurManuel() {
                     {duJour.map((t) => (
                       <div key={t.id}>
                         <button type="button" onClick={() => setMenu(menu === t.id ? null : t.id)} aria-expanded={menu === t.id} style={{ all: 'unset', display: 'block', width: '100%', cursor: 'pointer' }}>
-                          <CarteTache t={t} p={{ ...programmeActuel(), categories }} />
+                          <CarteTache t={t} p={{ ...programmeActuel(), categories }} sansSupport />
                         </button>
                         {menu === t.id && (
                           <div style={{ display: 'flex', gap: 14, flexWrap: 'wrap', alignItems: 'center', padding: '8px 2px 2px', animation: 'apparition 180ms ease-out' }}>
@@ -686,7 +938,7 @@ export default function EditeurManuel() {
           <button type="button" aria-label="Personnaliser les catégories" onClick={() => setCategoriesOuvertes(true)} style={{ ...boutonIcone, marginRight: -10 }}><IconeReglages /></button>
         </div>
 
-        {consignes.length === 0 && <p className="discret" style={{ margin: '4px 0 0', fontSize: 13.5, lineHeight: 1.5 }}>Commence par ton apprentissage ou tes révisions.</p>}
+        {consignes.length === 0 && <p className="discret" style={{ margin: '4px 0 0', fontSize: 13.5, lineHeight: 1.5 }}>Ajoute ton premier travail : apprentissage, révision, Nourania…</p>}
         {consignes.length === 0 ? null : (
           <ul style={{ listStyle: 'none', margin: '6px 0 0', padding: 0 }}>
             {consignes.map((c) => {

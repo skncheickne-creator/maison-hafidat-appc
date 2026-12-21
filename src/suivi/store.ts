@@ -12,8 +12,13 @@ export interface SuiviJour {
   eleve: string; date: string
   revision: Choix | null; apprentissage: Choix | null; commentaire: string
   taches?: Record<string, Choix>
+  /** Travail hors Coran fait en partie : page atteinte et commentaire facultatifs, par tâche. */
+  details?: Record<string, DetailSuivi>
   renseigneLe: string // date et heure ISO du dernier enregistrement
 }
+export interface DetailSuivi { page?: string; note?: string }
+/** Phrase courte pour l'enseignante : « page 9 atteinte · Les lettres attachées restent difficiles ». */
+export const phraseDetail = (d?: DetailSuivi) => !d ? '' : [d.page?.trim() && `page ${d.page.trim()} atteinte`, d.note?.trim()].filter(Boolean).join(' · ')
 export interface CommentaireSuivi { eleve: string; date: string; texte: string; par: string; le: string }
 interface Donnees { suivis: Record<string, SuiviJour>; commentaires: Record<string, CommentaireSuivi> }
 

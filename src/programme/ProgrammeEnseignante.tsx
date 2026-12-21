@@ -7,7 +7,7 @@ import { useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { Retour } from '../commun/Icones'
 import { useProfils } from '../profil/store'
-import { useSuivis, suiviDe, type Choix, type SuiviJour } from '../suivi/store'
+import { phraseDetail, useSuivis, suiviDe, type Choix, type SuiviJour } from '../suivi/store'
 import { JOURS, MOIS, ajouterJours, aujourdhuiIso, dateLongue, jourSemaine, lundiDe, versDate, type Tache } from './moteur'
 import { categorieDe, programmeActif, useProgrammes, type ProgrammeEleve } from './store'
 import { CarteTache } from './VueProgramme'
@@ -39,6 +39,7 @@ function Tache1({ t, p, s, aujourdhui, grande }: { t: Tache; p: ProgrammeEleve; 
     <div style={{ display: 'grid', gap: 6 }}>
       <CarteTache t={t} p={p} grande={grande} />
       <Pastille e={etatTache(t, s, aujourdhui)} />
+      {phraseDetail(s?.details?.[t.id]) && <p className="discret" style={{ margin: 0, fontSize: 12.5, lineHeight: 1.45 }}>{phraseDetail(s?.details?.[t.id])}</p>}
     </div>
   )
 }
