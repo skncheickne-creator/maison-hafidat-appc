@@ -14,7 +14,7 @@ export default defineConfig({
         short_name: 'Maison Hafidat',
         description: 'L’espace d’accompagnement coranique de Maison Hafidat',
         lang: 'fr',
-        start_url: '/',
+        start_url: '/?source=icone', // repère une icône ouverte dans Safari au lieu du mode autonome (modeAutonome.ts)
         scope: '/',
         display: 'standalone',
         display_override: ['standalone'],

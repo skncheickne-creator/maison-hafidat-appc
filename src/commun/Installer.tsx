@@ -3,6 +3,7 @@
 // iPhone / iPad : pas de fenêtre système possible ; on affiche les étapes « Partager › Sur l'écran d'accueil ».
 
 import { useEffect, useState, useSyncExternalStore } from 'react'
+import { iconeOuverteDansSafari, masquerIndication } from './modeAutonome'
 
 type InvitationInstallation = Event & { prompt: () => Promise<void>; userChoice: Promise<{ outcome: 'accepted' | 'dismissed' }> }
 
@@ -82,10 +83,9 @@ const IcBoussole = <svg {...t}><circle cx="12" cy="12" r="9" /><path d="M15.5 8.
 
 /** Fenêtre d'explication, quand le téléphone ne permet pas l'installation en un geste. */
 /** Fenêtre d'explication, quand le téléphone ne permet pas l'installation en un geste. */
-export function FeuilleInstallation({ fermer, probleme = false }: { fermer: () => void; probleme?: boolean }) {
+export function FeuilleInstallation({ fermer }: { fermer: () => void }) {
   const c = contexteInstallation()
   const p = c.sys
-  const [aide, setAide] = useState(probleme)
   const [copie, setCopie] = useState(false)
   useEffect(() => {
     const k = (e: KeyboardEvent) => e.key === 'Escape' && fermer()
@@ -151,24 +151,23 @@ export function FeuilleInstallation({ fermer, probleme = false }: { fermer: () =
         {(c.integre || c.iosAutreQueSafariAncien || c.nav === 'xiaomi' || autreAdresse) && (
           <button type="button" onClick={copier} style={{ marginTop: 14, height: 40, padding: '0 14px', border: '1px solid var(--bordeaux)', borderRadius: 8, background: 'none', color: 'var(--bordeaux)', font: '600 14px var(--texte)', cursor: 'pointer' }}>{copie ? 'Lien copié' : 'Copier le lien de l’application'}</button>
         )}
-        {p !== 'autre' && (
-          <div style={{ marginTop: 16, borderTop: '1px solid #E6D4C2', paddingTop: 12 }}>
-            <button type="button" aria-expanded={aide} onClick={() => setAide(!aide)} style={{ border: 0, background: 'none', padding: 0, font: '600 14px var(--texte)', color: 'var(--bordeaux)', cursor: 'pointer', textAlign: 'left' }}>L’application s’ouvre avec la barre d’adresse ?</button>
-            {aide && (
-              <div style={{ marginTop: 8, fontSize: 13.5, lineHeight: 1.55, color: 'var(--encre)' }}>
-                <p style={{ margin: 0 }}>L’icône a sans doute été créée comme un simple favori ({p === 'ios' ? 'depuis Instagram, Facebook, un autre navigateur sur une ancienne version d’iOS, ou avec « Ouvrir en tant qu’app web » désactivé' : 'depuis un navigateur intégré à une application, ou depuis un navigateur qui ne gère pas l’installation'}). Pour la corriger :</p>
-                <ol style={{ margin: '6px 0 0', paddingLeft: 20 }}>
-                  <li>Supprime l’icône Maison Hafidat de ton écran d’accueil (appui long › Supprimer).</li>
-                  <li>Ouvre <strong>{navigateurConseille}</strong> et va sur <strong>{ADRESSE_APPLI}</strong>.</li>
-                  <li>{p === 'ios' ? <>Partager › « Sur l’écran d’accueil » (laisse « Ouvrir en tant qu’app web » activé si l’option apparaît) › Ajouter.</> : <>Menu ⋮ › « Installer l’application ».</>}</li>
-                  <li>Ouvre Maison Hafidat depuis la nouvelle icône : ton compte et tes données sont conservés sur le serveur ; il suffit de te reconnecter.</li>
-                </ol>
-              </div>
-            )}
-          </div>
-        )}
         <button type="button" onClick={fermer} style={{ marginTop: 22, width: '100%', height: 48, border: 0, borderRadius: 8, background: 'var(--bordeaux)', color: '#FDF2EA', font: '600 16px var(--texte)', cursor: 'pointer' }}>J’ai compris</button>
       </div>
     </div>
+  )
+}
+
+/**
+ * Indication discrète, affichée seulement quand l'icône de l'écran d'accueil s'est ouverte dans Safari au lieu du
+ * mode plein écran (repéré automatiquement, voir commun/modeAutonome.ts).
+ */
+export function IndicationPleinEcran({ style }: { style?: React.CSSProperties }) {
+  const [visible, setVisible] = useState(iconeOuverteDansSafari)
+  if (!visible) return null
+  return (
+    <p role="note" style={{ margin: 0, display: 'flex', alignItems: 'center', gap: 8, fontSize: 12.5, lineHeight: 1.4, color: '#6B5A4E', ...style }}>
+      <span style={{ flex: 1 }}>Pour l’ouvrir en plein écran : Safari › Partager › « Sur l’écran d’accueil ».</span>
+      <button type="button" aria-label="Masquer" onClick={() => { masquerIndication(); setVisible(false) }} style={{ border: 0, background: 'none', color: '#8A7A6E', fontSize: 15, padding: '2px 6px', cursor: 'pointer' }}>✕</button>
+    </p>
   )
 }

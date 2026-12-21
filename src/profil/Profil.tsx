@@ -319,7 +319,7 @@ export function PageBinome() {
 /** Lien de téléchargement d'un fichier (adresse publique ou fichier importé sur l'appareil). */
 function LienTelechargement({ ref_, nom, style, children }: { ref_: string; nom: string; style: React.CSSProperties; children: React.ReactNode }) {
   const url = useUrl(ref_)
-  return url ? <a href={url} download={nom} style={style}>{children}</a> : null
+  return url ? <a href={url} download={nom} target="_blank" rel="noopener" style={style}>{children}</a> : null
 }
 
 export function PageDocuments() {

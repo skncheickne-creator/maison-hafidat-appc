@@ -7,7 +7,7 @@ import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { authConfiguree, messageErreur, PAGE_MOT_DE_PASSE, supabase } from '../auth/client'
 import { espaceDe, seConnecter, seDeconnecter, useSession } from '../auth/session'
 import { versets } from '../donnees/demo'
-import { FeuilleInstallation, plateforme, useInstallation } from './Installer'
+import { FeuilleInstallation, IndicationPleinEcran, useInstallation } from './Installer'
 
 const CREME = '#FDF2EA'
 const t = { fill: 'none', stroke: 'currentColor', strokeWidth: 1.5, strokeLinecap: 'round' as const, strokeLinejoin: 'round' as const, 'aria-hidden': true }
@@ -35,7 +35,7 @@ export default function Connexion() {
   }, [sortie, pret, session, compte, naviguer, setParams])
   const [oubli, setOubli] = useState(params.get('oubli') === '1')
   const [lien, setLien] = useState<{ etat: 'repos' | 'envoi' | 'envoye' | 'erreur'; texte?: string }>({ etat: 'repos' })
-  const [feuille, setFeuille] = useState<false | 'installer' | 'probleme'>(false)
+  const [feuille, setFeuille] = useState(false)
   const { installee, installer } = useInstallation()
   const [iv, setIv] = useState(0)
   useEffect(() => {
@@ -129,16 +129,14 @@ export default function Connexion() {
         </p>
 
         {!installee && (
-          <button type="button" onClick={async () => { if ((await installer()) === 'instructions') setFeuille('installer') }}
+          <button type="button" onClick={async () => { if ((await installer()) === 'instructions') setFeuille(true) }}
             style={{ alignSelf: 'center', marginTop: 10, display: 'inline-flex', alignItems: 'center', gap: 12, border: 0, background: 'none', padding: '8px 4px', color: 'var(--bordeaux)', font: '500 16px var(--texte)', cursor: 'pointer' }}>
             <span style={{ color: 'var(--encre)', display: 'flex' }}>{IcTelecharger}</span>
             Installer l’application
             <span style={{ display: 'flex' }}>{IcExterne}</span>
           </button>
         )}
-        {!installee && plateforme() !== 'autre' && (
-          <button type="button" onClick={() => setFeuille('probleme')} style={{ alignSelf: 'center', border: 0, background: 'none', padding: '2px 4px 8px', color: '#6B5A4E', font: '400 13px var(--texte)', textDecoration: 'underline', textUnderlineOffset: 3, cursor: 'pointer' }}>Déjà installée, mais elle s’ouvre comme une page Internet ?</button>
-        )}
+        <IndicationPleinEcran style={{ alignSelf: 'center', marginTop: 6, maxWidth: 380 }} />
         {!authConfiguree && <div style={{ marginTop: 18, borderTop: '1px solid #E3D2C1', paddingTop: 14, textAlign: 'center' }}>
           <p style={{ margin: '0 0 10px', fontSize: 10.5, letterSpacing: '.14em', textTransform: 'uppercase', color: '#7A6A5E' }}>Démonstration · données fictives</p>
           <div style={{ display: 'flex', gap: 6, justifyContent: 'center' }}>
@@ -151,7 +149,7 @@ export default function Connexion() {
 
       <img className="cnx-drape" src="/images/connexion-drape.webp" alt="" aria-hidden="true" width={941} height={161} />
 
-      {feuille && <FeuilleInstallation probleme={feuille === 'probleme'} fermer={() => setFeuille(false)} />}
+      {feuille && <FeuilleInstallation fermer={() => setFeuille(false)} />}
     </div>
   )
 }

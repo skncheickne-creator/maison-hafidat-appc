@@ -222,3 +222,16 @@ Le script 11 corrige cette règle. Vérifié sur une base PostgreSQL 16 locale a
 - Tests : 24 contrôles multi-rôles (faux Supabase), 10 contrôles d'installation (8 appareils/navigateurs), RLS 016
   sur PostgreSQL 16, mesures de la connexion sur 11 formats, régressions (crawl 416, notifications 24, appareils 20,
   éditeur 13, sens 17, moteur 8 suites).
+
+## 21 décembre (2) · Mode autonome sur iPhone, y compris anciennes versions d'iOS
+- Manifeste en production vérifié (standalone, départ et portée « / »). Cause trouvée dans l'application : des
+  téléchargements (bibliothèque, documents du profil) et l'ouverture des PDF (secours `window.location.href`) chargeaient
+  un fichier dans la fenêtre même de l'application, à une autre adresse (stockage Supabase, blob) : iOS affiche alors la
+  barre d'adresse et l'application peut rester sur cette page à la réouverture.
+- `commun/modeAutonome.ts` : liens externes, fichiers et PDF toujours ouverts à part (`ouvrirAPart`, cible _blank
+  imposée) ; liens internes qui rechargeraient la page gardés dans l'application (anciens iOS) ; branché dans main.tsx.
+- Départ de l'icône `/?source=icone` : si un iPhone ouvre l'icône dans Safari au lieu du plein écran, une seule ligne
+  discrète (masquable) l'indique (`IndicationPleinEcran`) ; la section « L'application s'ouvre avec la barre
+  d'adresse ? » et le lien de la page de connexion sont supprimés.
+- Tests : 11 contrôles (manifeste, indication conditionnelle, ouverture à part, navigation interne sans rechargement),
+  24 contrôles multi-rôles, éditeur 13, crawl 416.

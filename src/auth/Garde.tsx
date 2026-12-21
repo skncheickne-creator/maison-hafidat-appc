@@ -11,6 +11,7 @@ import { useProfils } from '../profil/store'
 import { useEquipe } from '../profil/equipe'
 import { definirCible } from '../donnees/cible'
 import { retablirSiPossible } from '../notifs/push'
+import { IndicationPleinEcran } from '../commun/Installer'
 
 const roleRequis = (chemin: string): Role => (chemin.startsWith('/enseignante') ? 'enseignante' : chemin.startsWith('/eleve') ? 'eleve' : 'admin')
 const fond = { minHeight: '100dvh', background: '#FDF2EA', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', padding: 28, textAlign: 'center', gap: 14 } as const
@@ -60,5 +61,5 @@ export default function Garde() {
   if (compte.role === 'eleve') definirCible(compte.dossier ?? '')
   if (!fiche) return <Message titre="Votre espace n’est pas encore prêt" texte="Votre fiche n’a pas encore été créée par l’administration de Maison Hafidat. Contactez-la, puis reconnectez-vous."
     action={<Link to="/?deconnexion=1" style={{ color: 'var(--bordeaux)', fontWeight: 700 }}>Se déconnecter</Link>} />
-  return <Outlet />
+  return <><IndicationPleinEcran style={{ padding: 'calc(env(safe-area-inset-top) + 6px) 16px 6px', background: '#F3E6D6' }} /><Outlet /></>
 }

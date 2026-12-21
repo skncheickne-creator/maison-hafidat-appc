@@ -2,6 +2,7 @@
 // fiches de rémunération. Polices de l'identité (Cormorant Garamond, Lato) et logo intégrés au document.
 // Les bibliothèques et les polices ne sont chargées qu'au moment de créer un PDF.
 
+import { ouvrirAPart } from '../commun/modeAutonome'
 export type Bloc =
   | { type: 'titre'; texte: string; sousTitre?: string }
   | { type: 'meta'; lignes: [string, string][] }
@@ -188,6 +189,6 @@ export async function imprimerPdf(d: DocumentPdf) {
   const fenetre = window.open('', '_blank')
   const blob = await genererPdf(d)
   const url = URL.createObjectURL(blob)
-  if (fenetre) fenetre.location.href = url; else window.location.href = url
+  ouvrirAPart(url, fenetre) // jamais dans la fenêtre de l'application (mode autonome conservé)
   setTimeout(() => URL.revokeObjectURL(url), 120000)
 }

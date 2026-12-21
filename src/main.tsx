@@ -1,3 +1,4 @@
+import { garderModeAutonome, noterOuverture } from './commun/modeAutonome'
 import CategoriesAdmin from './admin/Categories'
 import ProgrammeEleveEnseignante from './programme/ProgrammeEnseignante'
 import CycleRevisions from './programme/CycleRevisions'
@@ -74,6 +75,10 @@ import { EditeurDocPro } from './contrats/Pages'
 import { EvaluationEleveInstitut } from './evaluations/Eleve'
 import { MonPlanningEleve } from './planning/Eleve'
 import { DetailDevoirEnseignante, DevoirEleve, DevoirsEnseignante, FormulaireDevoir, MesDevoirsPage } from './devoirs/Pages'
+
+// Application installée : ni barre d'adresse ni sortie de l'application pendant la navigation (voir modeAutonome.ts).
+noterOuverture()
+garderModeAutonome()
 
 // Mises à jour : vérifie souvent si une nouvelle version est en ligne et l’applique aussitôt,
 // pour que l’application installée sur le téléphone ne reste pas sur une ancienne version.

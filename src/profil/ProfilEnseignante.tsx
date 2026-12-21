@@ -145,7 +145,7 @@ function DocumentLigne({ d, ouvert, basculer }: { d: DocumentPro; ouvert: boolea
           <p className="discret" style={{ margin: '2px 0 0', fontSize: 13 }}>Mis à jour le {dateCourte(d.majLe)} · PDF{d.taille ? ` · ${tailleLisible(d.taille)}` : ''}{d.destinataire !== 'toutes' && d.destinataire !== 'institut' ? ' · confidentiel' : ''}</p>
           <div style={{ display: 'flex', gap: 10, marginTop: 12 }}>
             <button type="button" style={{ ...boutonContour, height: 38, fontSize: 13 }} aria-expanded={ouvert} onClick={basculer}>{ouvert ? 'Fermer' : 'Consulter'}</button>
-            {url && <a href={url} download={d.nom} style={{ ...boutonRect, height: 38, fontSize: 13 }}>Télécharger</a>}
+            {url && <a href={url} download={d.nom} target="_blank" rel="noopener" style={{ ...boutonRect, height: 38, fontSize: 13 }}>Télécharger</a>}
           </div>
         </div>
       </div>

@@ -4,6 +4,7 @@
 // - Administration : toutes les tentatives (publiées ou non), copie corrigée signalée.
 // - Enseignante : uniquement ce qui est publié pour l'élève, jamais la copie corrigée.
 
+import { ouvrirAPart } from '../commun/modeAutonome'
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { urlDe } from '../ressources/fichiers'
@@ -91,8 +92,7 @@ export function BoutonCopie({ copie }: { copie?: CopieCorrigee }) {
     const f = window.open('', '_blank')
     const url = await urlDe(copie!.pieces[0].ref).catch(() => null)
     setEncours(false)
-    if (url && f) f.location.href = url
-    else if (url) window.location.href = url
+    if (url) ouvrirAPart(url, f) // jamais dans la fenêtre de l'application (mode autonome conservé)
     else { f?.close(); setErreur('La copie n’a pas pu être ouverte. Réessaie dans un instant.') }
   }
   return (

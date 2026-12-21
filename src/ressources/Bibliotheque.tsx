@@ -148,7 +148,7 @@ function Media({ f, type, poster }: { f: Fichier; type: 'video' | 'audio'; poste
 
 function Telecharger({ f }: { f: Fichier }) {
   const url = useUrl(f.ref)
-  return url ? <a href={url} download={f.nom} className="bouton-contour" style={{ height: 40 }}>Télécharger{f.taille ? ` · ${tailleLisible(f.taille)}` : ''}</a> : null
+  return url ? <a href={url} download={f.nom} target="_blank" rel="noopener" className="bouton-contour" style={{ height: 40 }}>Télécharger{f.taille ? ` · ${tailleLisible(f.taille)}` : ''}</a> : null
 }
 
 export function LecteurRessource() {
