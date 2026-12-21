@@ -7,7 +7,7 @@ import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { authConfiguree, messageErreur, PAGE_MOT_DE_PASSE, supabase } from '../auth/client'
 import { espaceDe, seConnecter, seDeconnecter, useSession } from '../auth/session'
 import { versets } from '../donnees/demo'
-import { FeuilleInstallation, IndicationPleinEcran, useInstallation } from './Installer'
+import { FeuilleInstallation, IcAideRond, IndicationPleinEcran, useInstallation } from './Installer'
 
 const CREME = '#FDF2EA'
 const t = { fill: 'none', stroke: 'currentColor', strokeWidth: 1.5, strokeLinecap: 'round' as const, strokeLinejoin: 'round' as const, 'aria-hidden': true }
@@ -35,7 +35,7 @@ export default function Connexion() {
   }, [sortie, pret, session, compte, naviguer, setParams])
   const [oubli, setOubli] = useState(params.get('oubli') === '1')
   const [lien, setLien] = useState<{ etat: 'repos' | 'envoi' | 'envoye' | 'erreur'; texte?: string }>({ etat: 'repos' })
-  const [feuille, setFeuille] = useState(false)
+  const [feuille, setFeuille] = useState<false | 'installer' | 'probleme'>(false)
   const { installee, installer } = useInstallation()
   const [iv, setIv] = useState(0)
   useEffect(() => {
@@ -129,11 +129,17 @@ export default function Connexion() {
         </p>
 
         {!installee && (
-          <button type="button" onClick={async () => { if ((await installer()) === 'instructions') setFeuille(true) }}
+          <button type="button" onClick={async () => { if ((await installer()) === 'instructions') setFeuille('installer') }}
             style={{ alignSelf: 'center', marginTop: 10, display: 'inline-flex', alignItems: 'center', gap: 12, border: 0, background: 'none', padding: '8px 4px', color: 'var(--bordeaux)', font: '500 16px var(--texte)', cursor: 'pointer' }}>
             <span style={{ color: 'var(--encre)', display: 'flex' }}>{IcTelecharger}</span>
             Installer l’application
             <span style={{ display: 'flex' }}>{IcExterne}</span>
+          </button>
+        )}
+        {!installee && (
+          <button type="button" className="cnx-aide" onClick={() => setFeuille('probleme')}>
+            <span aria-hidden="true" className="cnx-aide-ic">{IcAideRond}</span>
+            <span>Un problème d’installation{'\u00A0'}?</span>
           </button>
         )}
         <IndicationPleinEcran style={{ alignSelf: 'center', marginTop: 6, maxWidth: 380 }} />
@@ -149,7 +155,7 @@ export default function Connexion() {
 
       <img className="cnx-drape" src="/images/connexion-drape.webp" alt="" aria-hidden="true" width={941} height={161} />
 
-      {feuille && <FeuilleInstallation fermer={() => setFeuille(false)} />}
+      {feuille && <FeuilleInstallation probleme={feuille === 'probleme'} fermer={() => setFeuille(false)} />}
     </div>
   )
 }

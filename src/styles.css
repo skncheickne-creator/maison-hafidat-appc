@@ -749,3 +749,12 @@ input[type="date"]::-webkit-date-and-time-value, input[type="time"]::-webkit-dat
   .cnx-form { margin-top: 10px; }
   .cnx-visuel { position: sticky; top: 12px; }
 }
+
+/* Lien discret « Un problème d'installation ? » sous « Installer l'application » : brun doux, sans soulignement
+   permanent, centré, sur une seule ligne (le texte ne se coupe jamais avant le point d'interrogation). */
+.cnx-aide { align-self: center; display: inline-flex; align-items: center; justify-content: center; gap: 7px; margin-top: 0; padding: 4px 8px 8px;
+  border: 0; background: none; cursor: pointer; font: 400 14px var(--texte); color: #7A6456; white-space: nowrap; max-width: 100%; text-decoration: none; }
+.cnx-aide-ic { display: flex; color: #9A8574; }
+.cnx-aide-ic svg { width: 17px; height: 17px; }
+.cnx-aide:hover span:last-child, .cnx-aide:focus-visible span:last-child { text-decoration: underline; text-underline-offset: 3px; text-decoration-color: #C9B49E; }
+.cnx-aide:focus-visible { outline: 2px solid #C9B49E; outline-offset: 2px; border-radius: 6px; }

@@ -51,6 +51,9 @@ const t = { width: 20, height: 20, viewBox: '0 0 24 24', fill: 'none', stroke: '
 const IcPartager = <svg {...t}><path d="M12 3v12M8 7l4-4 4 4" /><path d="M6 11H5v10h14V11h-1" /></svg>
 const IcAjouter = <svg {...t}><rect x="4" y="4" width="16" height="16" rx="3" /><path d="M12 8v8M8 12h8" /></svg>
 const IcTelechargerPetit = <svg {...t}><path d="M12 4v11M7.5 10.5 12 15l4.5-4.5" /><path d="M4 15.5V19a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3.5" /></svg>
+/** Point d'interrogation dans un cercle (aide). */
+export const IcAideRond = <svg {...t}><circle cx="12" cy="12" r="9" /><path d="M9.6 9.3a2.5 2.5 0 0 1 4.8.9c0 1.7-2.4 2.2-2.4 3.6" /><circle cx="12" cy="17" r=".6" fill="currentColor" /></svg>
+const IcReglages = <svg {...t}><circle cx="12" cy="12" r="3" /><path d="M12 3v2.5M12 18.5V21M3 12h2.5M18.5 12H21M5.6 5.6l1.8 1.8M16.6 16.6l1.8 1.8M5.6 18.4l1.8-1.8M16.6 7.4l1.8-1.8" /></svg>
 const IcMenu = <svg {...t}><circle cx="12" cy="5" r="1.2" /><circle cx="12" cy="12" r="1.2" /><circle cx="12" cy="19" r="1.2" /></svg>
 
 /** Adresse de l'application : l'icône doit être créée depuis cette adresse pour s'ouvrir comme une application. */
@@ -83,7 +86,7 @@ const IcBoussole = <svg {...t}><circle cx="12" cy="12" r="9" /><path d="M15.5 8.
 
 /** Fenêtre d'explication, quand le téléphone ne permet pas l'installation en un geste. */
 /** Fenêtre d'explication, quand le téléphone ne permet pas l'installation en un geste. */
-export function FeuilleInstallation({ fermer }: { fermer: () => void }) {
+export function FeuilleInstallation({ fermer, probleme = false }: { fermer: () => void; probleme?: boolean }) {
   const c = contexteInstallation()
   const p = c.sys
   const [copie, setCopie] = useState(false)
@@ -132,6 +135,16 @@ export function FeuilleInstallation({ fermer }: { fermer: () => void }) {
       [<span style={{ fontWeight: 700, fontSize: 13 }}>📱</span>, <>Sur téléphone, ouvre {ADRESSE_APPLI} dans ton navigateur pour l’ajouter à l’écran d’accueil.</>],
     ]
   }
+  // « Un problème d'installation ? » : les cas courants, en quelques mots, dans la même présentation.
+  if (probleme) {
+    titre = 'Un problème d’installation\u00A0?'
+    intro = 'Les solutions aux situations les plus fréquentes.'
+    etapes = [
+      [IcAideRond, <><strong>La barre d’adresse reste visible.</strong> Supprime l’icône, puis ajoute-la de nouveau depuis {navigateurConseille} sur {ADRESSE_APPLI}. Ton compte et tes données sont conservés.</>],
+      [IcPartager, <><strong>« {p === 'ios' ? 'Sur l’écran d’accueil' : 'Installer l’application'} » n’apparaît pas.</strong> Ouvre la page dans {navigateurConseille} plutôt que dans Instagram, Facebook ou WhatsApp.</>],
+      ...(p === 'ios' ? [[IcReglages, <><strong>Toujours dans Safari{'\u00A0'}?</strong> Réglages › Temps d’écran › Contenu et confidentialité : la limitation des sites web ouvre les applications installées dans Safari.</>] as [React.ReactNode, React.ReactNode]] : []),
+    ]
+  }
   return (
     <div role="presentation" onClick={fermer} style={{ position: 'fixed', inset: 0, background: 'rgba(43,29,24,.42)', display: 'flex', alignItems: 'flex-end', justifyContent: 'center', zIndex: 50, animation: 'apparition 200ms ease-out' }}>
       <div role="dialog" aria-modal="true" aria-labelledby="titre-installer" onClick={(e) => e.stopPropagation()}
@@ -141,7 +154,7 @@ export function FeuilleInstallation({ fermer }: { fermer: () => void }) {
         <p style={{ margin: '4px 0 0', fontSize: 14, color: '#7A6A5E' }}>{intro}</p>
         <ol style={{ listStyle: 'none', margin: '18px 0 0', padding: 0, display: 'grid', gap: 14 }}>
           {etapes.map(([ic, txt], i) => (
-            <li key={i} style={{ display: 'flex', alignItems: 'center', gap: 14, fontSize: 15, lineHeight: 1.45, color: 'var(--encre)' }}>
+            <li key={i} style={{ display: 'flex', alignItems: probleme ? 'flex-start' : 'center', gap: 14, fontSize: probleme ? 14.5 : 15, lineHeight: 1.45, color: 'var(--encre)' }}>
               <span style={{ width: 38, height: 38, borderRadius: 19, background: '#F3E2D4', color: 'var(--bordeaux)', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>{ic}</span>
               <span>{txt}</span>
             </li>
