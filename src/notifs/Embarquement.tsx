@@ -111,7 +111,7 @@ export default function EmbarquementNotifs() {
           <div style={{ display: 'grid', gap: 8, marginTop: 18 }}>
             {etat === 'installer-ios'
               ? <button type="button" className="bouton" style={{ width: '100%', borderRadius: 8 }} onClick={() => setInstaller(true)}>Voir comment installer</button>
-              : (etat === 'inactif' || etat === 'a-retablir') && <button type="button" className="bouton" style={{ width: '100%', borderRadius: 8 }} disabled={occupe} onClick={activer}>{occupe ? 'Activation…' : etat === 'a-retablir' ? 'Relier ce téléphone' : 'Activer les notifications'}</button>}
+              : (etat === 'inactif' || etat === 'a-retablir') && <button type="button" className="bouton" style={{ width: '100%', borderRadius: 8 }} disabled={occupe} onClick={activer}>{occupe ? 'Activation…' : message ? 'Réessayer' : etat === 'a-retablir' ? 'Relier ce téléphone' : 'Activer les notifications'}</button>}
             {etat === 'refuse' && <button type="button" className="bouton" style={{ width: '100%', borderRadius: 8 }} onClick={() => void etatPush().then(setEtat)}>J’ai réactivé les notifications</button>}
             {(bloquant || insistance === 'bloquant') && echecTechnique && <button type="button" onClick={() => { contourneSession = true; setFerme(true) }} style={{ height: 44, border: 0, background: 'none', color: 'var(--discret)', font: '14px var(--texte)', cursor: 'pointer' }}>Continuer pour l’instant</button>}
             {!bloquant && <button type="button" onClick={plusTard} style={{ height: 44, border: 0, background: 'none', color: 'var(--discret)', font: '14px var(--texte)', cursor: 'pointer' }}>Plus tard</button>}

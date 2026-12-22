@@ -21,7 +21,7 @@ import { createClient } from 'npm:@supabase/supabase-js@2'
 import webpush from 'npm:web-push@3.6.7'
 
 const APPLICATION = 'https://app.maisonhafidat.com'
-const VERSION = '2026-12-19 · appareils'
+const VERSION = '2026-12-22 · diagnostic'
 const SEUIL_ALERTE = 2
 const serveur = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!, { auth: { persistSession: false, autoRefreshToken: false } })
 
@@ -328,6 +328,17 @@ async function journaliser(e: Record<string, unknown>) {
   if (Math.random() < 0.05) await serveur.from('enregistrements').delete().eq('collection', JOURNAL).lt('maj_le', new Date(Date.now() - 30 * 864e5).toISOString())
 }
 
+/* État technique des notifications, par compte (administration › diagnostic) : dernier état signalé par l'appareil,
+   dernière synchronisation réussie, dernier échec d'activation, dernier envoi et sa réponse. Aucune donnée personnelle
+   autre que l'identifiant du compte et le type d'appareil. Collection lue uniquement par la fonction serveur. */
+const ETAT = 'etat_push'
+async function majEtat(compte: string, m: Record<string, unknown>) {
+  if (!compte) return
+  const { data } = await serveur.from('enregistrements').select('donnees').eq('collection', ETAT).eq('cle', compte).maybeSingle()
+  const { error } = await serveur.from('enregistrements').upsert({ collection: ETAT, cle: compte, eleve: null, enseignante: null, donnees: { ...(data?.donnees ?? {}), ...m } }, { onConflict: 'collection,cle' })
+  if (error) console.error('etat', error.message)
+}
+
 async function pousser(comptes: string[], contenu: { id: string; titre: string; detail?: string; lien?: string; image?: string; action?: string }) {
   if (!comptes.length) return 0
   const { data: appareils } = await serveur.from('abonnements_push').select('endpoint, cles, compte').in('compte', comptes)
@@ -341,12 +352,14 @@ async function pousser(comptes: string[], contenu: { id: string; titre: string; 
       const r = await webpush.sendNotification({ endpoint: a.endpoint, keys: a.cles }, JSON.stringify(contenu), { TTL: 60 * 60 * 12 })
       envoyes++
       await journaliser({ ...base, resultat: 'accepte', statut: r?.statusCode ?? null })
+      await majEtat(a.compte, { envoi: { le: new Date().toISOString(), resultat: 'accepte', statut: r?.statusCode ?? null, service: base.service, notification: contenu.id } })
     } catch (e: any) {
       const statut = e?.statusCode ?? null
       const raison = String(e?.body || e?.message || e).slice(0, 300)
       if (statut === 404 || statut === 410) await serveur.from('abonnements_push').delete().eq('endpoint', a.endpoint) // appareil désinscrit
       else console.error('push', statut, raison)
       await journaliser({ ...base, resultat: statut === 404 || statut === 410 ? 'expire' : 'rejete', statut, raison })
+      await majEtat(a.compte, { envoi: { le: new Date().toISOString(), resultat: statut === 404 || statut === 410 ? 'expire' : 'rejete', statut, raison: raison.slice(0, 160), service: base.service, notification: contenu.id } })
     }
   }
   return envoyes
@@ -814,10 +827,10 @@ async function envoyerEmails(corps: { destinataires: Destinataire[]; objet: stri
 
 /* ---------- Point d'entrée ---------- */
 
-const ORIGINES = [APPLICATION, 'http://localhost:5173', 'http://localhost:4173']
 Deno.serve(async (req) => {
-  const origine = req.headers.get('origin') ?? ''
-  const entetes = { 'Access-Control-Allow-Origin': ORIGINES.includes(origine) ? origine : APPLICATION, 'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type', 'Access-Control-Allow-Methods': 'POST, OPTIONS', Vary: 'Origin' }
+  // Accès ouvert à toute adresse : chaque appel est authentifié par le jeton de la personne (en-tête Authorization,
+  // jamais par cookie). Une adresse inattendue (ancien lien, adresse technique de l'hébergeur…) ne bloque donc plus les réponses.
+  const entetes = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type, x-retry-count, x-region, traceparent, tracestate, baggage', 'Access-Control-Allow-Methods': 'POST, OPTIONS', 'Access-Control-Max-Age': '86400' }
   if (req.method === 'OPTIONS') return new Response('ok', { headers: entetes })
   const repondre = (statut: number, corps: unknown) => new Response(JSON.stringify(corps), { status: statut, headers: { ...entetes, 'Content-Type': 'application/json' } })
   try {
@@ -882,6 +895,8 @@ Deno.serve(async (req) => {
       const { error } = await serveur.from('abonnements_push').upsert({ endpoint, compte: auth.user.id, cles: { p256dh: cles.p256dh, auth: cles.auth }, appareil: String(corps.appareil ?? '').slice(0, 200), cree_le: new Date().toISOString() }, { onConflict: 'endpoint' })
       if (error) { await journaliser({ type: 'appareil', evenement: 'refuse', compte: auth.user.id, appareil: refAppareil(endpoint), raison: error.message }); return repondre(500, { erreur: error.message }) }
       if (!avant || avant.compte !== auth.user.id) await journaliser({ type: 'appareil', evenement: avant ? 'reattribue' : 'nouveau', compte: auth.user.id, ancien: avant?.compte ?? null, appareil: refAppareil(endpoint), detail: String(corps.appareil ?? '').slice(0, 200) })
+      await majEtat(auth.user.id, { etat: 'actif', synchro: new Date().toISOString(), appareil: String(corps.appareil ?? '').slice(0, 200), service: serviceDe(endpoint), origine: String(corps.origine ?? '').slice(0, 80) })
+      if (avant && avant.compte !== auth.user.id) await majEtat(avant.compte, { etat: 'repris', le: new Date().toISOString() })
       return repondre(200, { ok: true, reattribue: !!avant && avant.compte !== auth.user.id })
     }
     if (corps.action === 'retirer-appareil') {
@@ -893,8 +908,27 @@ Deno.serve(async (req) => {
     }
     if (corps.action === 'rapport-appareil') {
       // Échec d'activation signalé par un appareil : visible dans le diagnostic de l'administration.
-      await journaliser({ type: 'activation', resultat: 'echec', compte: auth.user.id, etape: String(corps.etape ?? '').slice(0, 40), raison: String(corps.detail ?? '').slice(0, 300), detail: String(corps.appareil ?? '').slice(0, 200) })
+      const echec = { etape: String(corps.etape ?? '').slice(0, 40), cause: String(corps.cause ?? '').slice(0, 30), raison: String(corps.detail ?? '').slice(0, 300), origine: String(corps.origine ?? '').slice(0, 80), installee: !!corps.installee, duree: Number(corps.duree) || null }
+      await journaliser({ type: 'activation', resultat: 'echec', compte: auth.user.id, ...echec, detail: String(corps.appareil ?? '').slice(0, 200) })
+      await majEtat(auth.user.id, { etat: 'echec', echec: { le: new Date().toISOString(), ...echec, appareil: String(corps.appareil ?? '').slice(0, 200) } })
       return repondre(200, { ok: true })
+    }
+    if (corps.action === 'etat-appareil') {
+      // État signalé par l'appareil (autorisation refusée, jamais demandée, application à installer…), au plus une fois par jour.
+      const etat = String(corps.etat ?? '').slice(0, 20)
+      if (!['refuse', 'inactif', 'installer-ios', 'indisponible', 'actif'].includes(etat)) return repondre(400, { erreur: 'etat' })
+      await majEtat(auth.user.id, { etat, le: new Date().toISOString(), permission: String(corps.permission ?? '').slice(0, 12), appareil: String(corps.appareil ?? '').slice(0, 200), origine: String(corps.origine ?? '').slice(0, 80), installee: !!corps.installee })
+      return repondre(200, { ok: true })
+    }
+    if (corps.action === 'essai-compte') {
+      // Notification de test envoyée par l'administration à une personne précise (après confirmation dans l'interface).
+      const { data: moi } = await serveur.from('comptes').select('role, statut').eq('id', auth.user.id).maybeSingle()
+      if (moi?.role !== 'admin' || moi.statut === 'suspendu') return repondre(403, { erreur: 'reserve-admin' })
+      const compte = String(corps.compte ?? '')
+      const { count: appareils } = await serveur.from('abonnements_push').select('endpoint', { count: 'exact', head: true }).eq('compte', compte)
+      const n = await pousser([compte], { id: `essai-admin-${Date.now()}`, titre: 'Maison Hafidat', detail: 'Notification de test : vos notifications fonctionnent sur cet appareil.', lien: '/' })
+      await journaliser({ type: 'test', compte, par: auth.user.id, appareils: appareils ?? 0, acceptes: n })
+      return repondre(200, { envoyes: n, appareils: appareils ?? 0 })
     }
     if (corps.action === 'etat-push') {
       // Diagnostic de l'administration : appareils abonnés, comptes associés, journal des derniers envois.
@@ -903,13 +937,19 @@ Deno.serve(async (req) => {
       const { data: appareils } = await serveur.from('abonnements_push').select('endpoint, compte, appareil, cree_le').order('cree_le', { ascending: false })
       const { data: journal } = await serveur.from('enregistrements').select('donnees').eq('collection', JOURNAL).order('cle', { ascending: false }).limit(150)
       const ids = [...new Set([...(appareils ?? []).map((a: any) => a.compte), ...(journal ?? []).flatMap((j: any) => [j.donnees.compte, j.donnees.ancien]).filter(Boolean)])]
-      const { data: comptes } = ids.length ? await serveur.from('comptes').select('id, prenom, nom, role, email, statut').in('id', ids) : { data: [] }
+      const { data: etats } = await serveur.from('enregistrements').select('cle, donnees').eq('collection', ETAT)
+      const { data: personnes } = await serveur.from('comptes').select('id, prenom, nom, role, email, statut').in('role', ['eleve', 'enseignante']).neq('statut', 'suspendu')
+      const connus = new Set((personnes ?? []).map((c: any) => c.id))
+      const autres = ids.filter((i) => !connus.has(i))
+      const { data: comptesAutres } = autres.length ? await serveur.from('comptes').select('id, prenom, nom, role, email, statut').in('id', autres) : { data: [] }
+      const comptes = [...(personnes ?? []), ...(comptesAutres ?? [])]
       const v = await clesVapid()
       return repondre(200, {
         version: VERSION, cle: v.publique.slice(0, 12),
         appareils: (appareils ?? []).map((a: any) => ({ appareil: refAppareil(a.endpoint), service: serviceDe(a.endpoint), compte: a.compte, detail: a.appareil, le: a.cree_le })),
         journal: (journal ?? []).map((j: any) => j.donnees),
-        comptes: comptes ?? [],
+        comptes,
+        etats: (etats ?? []).map((e: any) => ({ compte: e.cle, ...e.donnees })),
       })
     }
     if (corps.action === 'essai') {

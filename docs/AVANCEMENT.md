@@ -261,3 +261,47 @@ Le script 11 corrige cette règle. Vérifié sur une base PostgreSQL 16 locale a
   - moteur : 11/11 pour le hors Coran, et 169 contrôles existants sans régression ;
   - navigateur : 28/28 sur les 8 scénarios demandés ; non-régression : prog2 13/13, sens 17/17, 5chantiers 24/24 (contrôle des « Autres catégories » adapté), autonome 11/11, notifications 24/24 ; parcours complet sur 416 pages ;
   - rendu vérifié à 320, 375 et 390 px.
+
+## 22 décembre · Notifications : diagnostic approfondi, plus aucune activation infinie
+
+**Constats (journal réel `journal_push` et journaux Supabase, consultés en lecture seule)**
+- Les échecs d'activation signalés proviennent tous d'un seul compte (enseignante), sur iPhone puis sur Mac (Safari), toujours à l'étape « clé du serveur », avec l'erreur « Failed to send a request to the Edge Function ».
+  - Les journaux montrent pourtant que ces requêtes arrivent bien sur la fonction et reçoivent une réponse 200.
+  - Le navigateur a donc rejeté une réponse correcte. C'est le comportement d'une règle d'origine (CORS) qui n'accepte que `https://app.maisonhafidat.com`, quand l'application est ouverte depuis une autre adresse.
+  - L'appareil n'avait par ailleurs jamais reçu la clé : il n'y avait pas de repli possible.
+- Aucun rapport n'existe venant d'Android. L'activation y restait suspendue avant tout envoi de rapport, ce qui correspond au code d'avant :
+  - `pushManager.subscribe`, `Notification.requestPermission` et les appels à la fonction n'avaient aucun délai ; un abonnement bloqué côté Google (services Google Play, économiseur de batterie ou de données, réseau filtrant) attendait donc indéfiniment ;
+  - la tentative automatique lancée à l'ouverture était partagée avec le bouton, si bien qu'un geste de l'élève rejoignait la tentative bloquée et que le bouton restait sur « Activation… ».
+- Les envois acceptés existent pour Apple (21) et Google (6). Aucun rejet ni abonnement expiré n'est enregistré. La clé VAPID est cohérente.
+
+**Corrections (application, en ligne)**
+- `push.ts` :
+  - délai maximal sur chaque étape : autorisation 60 s, service 15 s (une réinscription), abonnement 20 s, réseau 15 s, plafond global ;
+  - plus de tentative partagée bloquée ;
+  - clé publique intégrée, la clé du serveur restant prioritaire si elle répond ;
+  - enregistrement direct dans la base si la fonction est injoignable (règle RLS existante « mes appareils ») ;
+  - un abonnement valide déjà relié est réutilisé sans demander quoi que ce soit ;
+  - causes distinctes avec messages précis : refus, sans réponse, service de l'application, service de notifications Google ou Apple, réseau, serveur, session ;
+  - rapports enrichis à l'administration : cause, adresse de la page, application installée ou non, durée ;
+  - état de l'appareil signalé au plus une fois par jour : refus, non autorisé, à installer.
+- Bouton « Réessayer » après un échec, et lien discret « Tester mes notifications » quand l'appareil est relié.
+- Administration › Diagnostic › « État par compte » (élèves et enseignantes, filtre « À vérifier », recherche) :
+  - statut : opérationnelles lors du dernier contrôle, autorisation refusée, activation incomplète (avec sa cause), appareil non enregistré, abonnement expiré, erreur technique, application à installer ;
+  - dernière synchronisation, dernier envoi et son résultat, adresse inattendue ;
+  - « Envoyer une notification de test » avec confirmation.
+
+**Fonction serveur (fichier 18, à déployer)** `2026-12-22 · diagnostic` :
+- CORS ouvert (`*`), possible parce que chaque appel est authentifié par le jeton Bearer, jamais par cookie ;
+- collection `etat_push` (un enregistrement par compte, lue par la fonction seulement) ;
+- actions `etat-appareil` et `essai-compte` (administration) ;
+- `etat-push` enrichi ;
+- aucun changement des horaires, catégories, préférences ni règles d'envoi ; aucun script SQL.
+
+**Tests (simulations navigateur, aucun appareil réel)**
+- test_push2 14/14 :
+  - abonnement Google bloqué : libéré en 19 s, cause expliquée, « Réessayer » réussit, sans doublon ;
+  - autorisation sans réponse : libérée en 60 s ;
+  - fonction injoignable : relié par le repli ;
+  - « Tester mes notifications » ;
+  - état par compte et test ciblé avec confirmation.
+- Non-régression : test_push 18/18, notifications 24/24, autonome 11/11, 5chantiers 24/24.
