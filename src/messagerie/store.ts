@@ -49,7 +49,7 @@ export function envoyerMessage(conv: string, membres: string[], texte: string, n
 /** Dossier de stockage des pièces jointes d'une conversation (seuls ses membres peuvent les ouvrir). */
 export const dossierConversation = (conv: string) => `conversation/${conv.replace(/:/g, '~').replace(/\|/g, '__')}`
 /** Aperçu d'un message dans la liste des conversations. */
-export const apercuMessage = (texte: string, pieces?: PieceMessage[]) => texte || (!pieces?.length ? '' : pieces[0].vocal ? 'Message vocal' : pieces[0].type.startsWith('image/') ? 'Photo' : pieces[0].type.startsWith('audio/') ? 'Audio' : pieces[0].type === 'application/pdf' ? 'Document PDF' : 'Pièce jointe')
+export const apercuMessage = (texte: string, pieces?: PieceMessage[]) => texte.replace(/\s+/g, ' ').trim() || (!pieces?.length ? '' : pieces[0].vocal ? 'Message vocal' : pieces[0].type.startsWith('image/') ? 'Photo' : pieces[0].type.startsWith('audio/') ? 'Audio' : pieces[0].type === 'application/pdf' ? 'Document PDF' : 'Pièce jointe')
 
 /* ---------- Messages lus (gardé sur l'appareil) ---------- */
 

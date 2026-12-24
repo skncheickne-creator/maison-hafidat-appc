@@ -18,6 +18,30 @@ const Pastille = ({ initiales, taille = 44 }: { initiales: string; taille?: numb
 const trait = { fill: 'none', stroke: 'currentColor', strokeWidth: 1.7, strokeLinecap: 'round' as const, strokeLinejoin: 'round' as const, 'aria-hidden': true }
 const IconeLoupe = () => <svg width="21" height="21" viewBox="0 0 24 24" {...trait}><circle cx="11" cy="11" r="6.5" /><path d="M20 20l-4.2-4.2" /></svg>
 const IconeNouveau = () => <svg width="21" height="21" viewBox="0 0 24 24" {...trait}><path d="M12 4H6a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-6" /><path d="M17.5 3.5a2.1 2.1 0 0 1 3 3L12 15l-4 1 1-4z" /></svg>
+/** Heure du dernier message : l'heure aujourd'hui, « Hier », le jour de la semaine, sinon la date. */
+export function quandMessage(le: string | undefined, heure: string | undefined) {
+  if (!le) return heure ?? ''
+  const d = new Date(le), auj = new Date(); auj.setHours(0, 0, 0, 0)
+  const jours = Math.round((auj.getTime() - new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime()) / 86400000)
+  if (jours <= 0) return heure ?? d.toTimeString().slice(0, 5)
+  if (jours === 1) return 'Hier'
+  if (jours < 7) return d.toLocaleDateString('fr-FR', { weekday: 'long' }).replace(/^./, (c) => c.toUpperCase())
+  return d.toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' })
+}
+
+/** Hauteur réellement visible (clavier ouvert compris) : l'en-tête et la zone d'écriture restent toujours à l'écran. */
+function useZoneVisible() {
+  const [z, setZ] = useState<{ h: number; haut: number } | null>(null)
+  useEffect(() => {
+    const vv = window.visualViewport
+    if (!vv) return
+    const maj = () => setZ({ h: vv.height, haut: vv.offsetTop })
+    maj(); vv.addEventListener('resize', maj); vv.addEventListener('scroll', maj)
+    return () => { vv.removeEventListener('resize', maj); vv.removeEventListener('scroll', maj) }
+  }, [])
+  return z
+}
+
 const boutonIcone = { width: 40, height: 40, border: 0, background: 'none', color: 'var(--bordeaux)', display: 'flex', alignItems: 'center', justifyContent: 'center', borderRadius: 20 } as const
 
 type Props = {
@@ -129,7 +153,7 @@ export function ListeMessagerie({ espace, conversations: base, onglets, base: ch
                   <span style={{ display: 'block', marginTop: 3, fontSize: 14, color: c.nonLus ? 'var(--encre)' : 'var(--discret)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{c.apercu}</span>
                 </span>
                 <span style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: 8, flexShrink: 0 }}>
-                  <span className="discret" style={{ fontSize: 12.5 }}>{c.messages.at(-1)?.heure ?? ''}</span>
+                  <span className="discret" style={{ fontSize: 12.5 }}>{quandMessage(c.dernierLe ?? c.messages.at(-1)?.le, c.messages.at(-1)?.heure)}</span>
                   {c.nonLus ? <span aria-label={`${c.nonLus} non lu`} style={{ width: 7, height: 7, borderRadius: 4, background: 'var(--bordeaux)' }} /> : <span style={{ height: 7 }} />}
                 </span>
               </Link>
@@ -210,16 +234,26 @@ export function Conversation({ espace, conversations: base, base: chemin, contac
   const fichier = useRef<HTMLInputElement>(null)
   const micro = useEnregistreur()
   const fin = useRef<HTMLDivElement>(null)
-  useEffect(() => { fin.current?.scrollIntoView({ block: 'end' }) }, [conv?.messages.length])
+  const fil = useRef<HTMLDivElement>(null)
+  const zone = useRef<HTMLTextAreaElement>(null)
+  const bureau = useBureau()
+  const visible = useZoneVisible()
+  // Le fil défile seul : il se place sur le dernier message à l'ouverture, à chaque nouveau message et quand le clavier s'ouvre.
+  useEffect(() => { const f = fil.current; if (f) f.scrollTop = f.scrollHeight }, [conv?.messages.length, visible?.h])
+  // La zone d'écriture grandit avec le texte (jusqu'à 7 lignes environ), puis défile.
+  useEffect(() => { const z = zone.current; if (!z) return; z.style.height = 'auto'; z.style.height = `${Math.min(z.scrollHeight, 168)}px` }, [texte])
 
   if (!conv) return <div className="ecran"><Link to={chemin}>Retour à la messagerie</Link></div>
   const lectureSeule = conv.id === 'equipe' && chemin.startsWith('/eleve')
   const heure = () => { const d = new Date(); return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}` }
 
+  // Le texte est envoyé tel qu'il a été écrit (retours à la ligne, lignes vides, espaces) ; seuls les blancs du début et de la fin sont retirés.
+  const propre = (t: string) => t.replace(/^\s*\n/, '').replace(/\s+$/, '')
   const valider = () => {
     if (!texte.trim()) return
-    envoyer(conv.id, { de: 'moi', texte: texte.trim(), heure: heure() })
+    envoyer(conv.id, { de: 'moi', texte: propre(texte), heure: heure(), le: new Date().toISOString() })
     setTexte('')
+    zone.current?.focus()
   }
   const joindre = async (blob: Blob, nom: string, extra: Partial<PieceMessage> = {}) => {
     if (blob.size > LIMITE_PIECE) { setErreur('Ce fichier dépasse 25 Mo.'); return }
@@ -227,7 +261,7 @@ export function Conversation({ espace, conversations: base, base: chemin, contac
     try {
       const f = new File([blob], nom, { type: blob.type })
       const ref = await enregistrerFichier(f, dossierFichiers(conv.id))
-      envoyer(conv.id, { de: 'moi', texte: texte.trim(), heure: heure(), pieces: [{ ref, nom, type: blob.type || 'application/octet-stream', taille: blob.size, ...extra }] })
+      envoyer(conv.id, { de: 'moi', texte: propre(texte), heure: heure(), le: new Date().toISOString(), pieces: [{ ref, nom, type: blob.type || 'application/octet-stream', taille: blob.size, ...extra }] })
       setTexte('')
     } catch (e) { setErreur((e as Error).message || 'L’envoi a échoué. Réessayez.') }
     setEnvoi(null)
@@ -240,14 +274,16 @@ export function Conversation({ espace, conversations: base, base: chemin, contac
   }
 
   return (
-    <div style={{ maxWidth: 560, margin: '0 auto', minHeight: '100dvh', display: 'flex', flexDirection: 'column' }}>
-      <header style={{ position: 'sticky', top: 0, zIndex: 5, background: 'var(--beige)', borderBottom: '1px solid var(--sable)', padding: 'calc(env(safe-area-inset-top) + 12px) 16px 12px', display: 'flex', alignItems: 'center', gap: 10 }}>
-        <Link to={`${chemin}?onglet=${conv.groupe}`} aria-label="Retour" style={{ width: 40, height: 40, display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--encre)' }}><Retour /></Link>
+    <div className="msg-fil" style={bureau ? { height: '100%', display: 'flex', flexDirection: 'column', minHeight: 0 }
+      : { position: 'fixed', left: 0, right: 0, top: visible?.haut ?? 0, height: visible ? visible.h : '100dvh', zIndex: 30, background: 'var(--beige)', display: 'flex', flexDirection: 'column' }}>
+      <header style={{ flexShrink: 0, zIndex: 5, background: 'var(--beige)', borderBottom: '1px solid var(--sable)', padding: 'calc(env(safe-area-inset-top) + 12px) 16px 12px', display: 'flex', alignItems: 'center', gap: 10 }}>
+        <Link to={`${chemin}?onglet=${conv.groupe}`} aria-label="Retour aux conversations" style={{ width: 44, height: 44, marginLeft: -8, display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--encre)', flexShrink: 0 }}><Retour /></Link>
         <Pastille initiales={conv.initiales} taille={38} />
-        <p style={{ margin: 0, fontSize: 16, fontWeight: 700, flex: 1 }}>{conv.nom}</p>
+        <p style={{ margin: 0, fontSize: 16, fontWeight: 700, flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{conv.nom}</p>
       </header>
 
-      <div style={{ flex: 1, padding: '16px 20px', display: 'flex', flexDirection: 'column', gap: 10 }}>
+      <div ref={fil} style={{ flex: 1, minHeight: 0, overflowY: 'auto', overscrollBehavior: 'contain', WebkitOverflowScrolling: 'touch' }}>
+      <div style={{ maxWidth: 820, width: '100%', margin: '0 auto', minHeight: '100%', boxSizing: 'border-box', padding: '16px 20px', display: 'flex', flexDirection: 'column', gap: 10 }}>
         {conv.messages.length === 0 && (
           <p className="discret" style={{ margin: 'auto', textAlign: 'center', fontFamily: 'var(--titre)', fontStyle: 'italic', fontSize: 18 }}>Commencez la discussion avec un premier message.</p>
         )}
@@ -274,11 +310,12 @@ export function Conversation({ espace, conversations: base, base: chemin, contac
         })}
         <div ref={fin} />
       </div>
+      </div>
 
       {lectureSeule ? (
-        <p className="discret" style={{ textAlign: 'center', fontSize: 12.5, padding: '12px 20px calc(env(safe-area-inset-bottom) + 16px)' }}>Messages d’information de l’institut.</p>
+        <p className="discret" style={{ flexShrink: 0, textAlign: 'center', fontSize: 12.5, padding: '12px 20px calc(env(safe-area-inset-bottom) + 16px)' }}>Messages d’information de l’institut.</p>
       ) : (
-        <div style={{ position: 'sticky', bottom: 0, background: 'var(--beige-clair)', borderTop: '1px solid var(--sable)', padding: '8px 12px calc(env(safe-area-inset-bottom) + 10px)' }}>
+        <div style={{ flexShrink: 0, background: 'var(--beige-clair)', borderTop: '1px solid var(--sable)', padding: `8px 12px ${visible && visible.h < window.innerHeight - 120 ? '8px' : 'calc(env(safe-area-inset-bottom) + 10px)'}` }}>
           {(envoi || erreur || micro.erreur) && (
             <p role={erreur || micro.erreur ? 'alert' : 'status'} style={{ margin: '0 4px 8px', fontSize: 12.5, color: erreur || micro.erreur ? '#8A2A22' : 'var(--encre-douce)', display: 'flex', justifyContent: 'space-between', gap: 8 }}>
               <span>{erreur ?? micro.erreur ?? envoi}</span>
@@ -302,16 +339,18 @@ export function Conversation({ espace, conversations: base, base: chemin, contac
           ) : (
             <>
             {espace === 'admin' && <div style={{ display: 'flex', justifyContent: 'flex-end', marginBottom: 6 }}><BoutonIA valeur={texte} onChange={setTexte} contexte="Message individuel de l’administration à une élève ou une enseignante." versLeHaut /></div>}
-            <form onSubmit={(e) => { e.preventDefault(); valider() }} style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+            <form onSubmit={(e) => { e.preventDefault(); valider() }} style={{ display: 'flex', alignItems: 'flex-end', gap: 8 }}>
               <button type="button" aria-label="Joindre une photo, un audio ou un document" disabled={!!envoi} onClick={() => fichier.current?.click()} style={{ width: 40, height: 40, borderRadius: 20, border: 0, background: 'transparent', color: 'var(--encre-douce)', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
                 <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M20.5 11.5 12.3 19.7a5 5 0 0 1-7.1-7.1l8.5-8.5a3.3 3.3 0 0 1 4.7 4.7l-8.4 8.4a1.7 1.7 0 0 1-2.4-2.4l7.8-7.8" /></svg>
               </button>
               <input ref={fichier} type="file" hidden accept="image/*,audio/*,application/pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.txt"
                 onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) void joindre(f, f.name) }} />
-              <label style={{ flex: 1 }}>
+              <label style={{ flex: 1, minWidth: 0, display: 'flex' }}>
                 <span style={{ position: 'absolute', width: 1, height: 1, overflow: 'hidden', clip: 'rect(0 0 0 0)' }}>Votre message</span>
-                <input value={texte} onChange={(e) => setTexte(e.target.value)} placeholder="Écrire un message…"
-                  style={{ width: '100%', height: 42, borderRadius: 21, border: '1px solid var(--sable-fonce)', background: 'var(--beige)', padding: '0 16px', font: '16px var(--texte)', color: 'var(--encre)' }} />
+                {/* Zone d'écriture libre : retours à la ligne, lignes vides et espaces sont conservés. Sur ordinateur, Entrée envoie et Maj+Entrée va à la ligne ; sur téléphone, la touche Entrée va à la ligne. */}
+                <textarea ref={zone} rows={1} value={texte} onChange={(e) => setTexte(e.target.value)} placeholder="Écrire un message…" enterKeyHint="enter" autoCapitalize="sentences"
+                  onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing && bureau && window.matchMedia('(pointer: fine)').matches) { e.preventDefault(); valider() } }}
+                  className="msg-saisie" />
               </label>
               {texte.trim() ? (
                 <button type="submit" aria-label="Envoyer" style={{ width: 42, height: 42, borderRadius: 21, border: 0, background: 'var(--bordeaux)', color: 'var(--beige)', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>

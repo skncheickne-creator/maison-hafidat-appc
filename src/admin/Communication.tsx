@@ -1,5 +1,6 @@
 // Administration › Contacts (annuaire interne) et Messages (messagerie interne, messages collectifs, groupes).
 
+import { quandMessage } from '../commun/Messagerie'
 import { useState } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import AvatarPerso from '../commun/AvatarPerso'
@@ -91,7 +92,7 @@ export function MessagesAdmin() {
                 <span className="discret" style={{ display: 'block', fontSize: 13, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{c.apercu}</span>
               </span>
               <span style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: 4, fontSize: 12 }} className="discret">
-                {c.messages.at(-1)?.heure}
+                {quandMessage(c.dernierLe ?? c.messages.at(-1)?.le, c.messages.at(-1)?.heure)}
                 {c.nonLus ? <span style={{ minWidth: 20, height: 20, borderRadius: 10, background: 'var(--bordeaux)', color: 'var(--beige)', fontSize: 11.5, fontWeight: 700, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>{c.nonLus}</span> : null}
               </span>
             </Link>

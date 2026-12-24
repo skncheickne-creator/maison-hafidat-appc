@@ -305,3 +305,21 @@ Le script 11 corrige cette règle. Vérifié sur une base PostgreSQL 16 locale a
   - « Tester mes notifications » ;
   - état par compte et test ciblé avec confirmation.
 - Non-régression : test_push 18/18, notifications 24/24, autonome 11/11, 5chantiers 24/24.
+
+## 24 décembre · Messagerie : ordre, flèche de retour, écriture libre
+
+- **Ordre** :
+  - les conversations sont triées par date du dernier message, la plus récente en haut (élève, enseignante, administration) ;
+  - l'heure n'est affichée que pour aujourd'hui ; sinon « Hier », le jour de la semaine ou la date (`quandMessage`).
+- **Flèche de retour** :
+  - la conversation occupe l'écran en mise en page fixe : l'en-tête, avec la flèche « Retour aux conversations », et la zone d'écriture restent toujours visibles, et seul le fil défile ;
+  - la hauteur suit la zone visible (`visualViewport`), clavier ouvert compris ;
+  - la conversation s'ouvre directement sur le dernier message.
+- **Écriture libre** : la zone d'écriture accepte plusieurs lignes.
+  - Elle grandit jusqu'à environ 7 lignes, puis défile.
+  - Retours à la ligne, lignes vides et espaces sont conservés ; seuls les blancs du début et de la fin sont retirés.
+  - Sur téléphone, Entrée va à la ligne. Sur ordinateur, Entrée envoie et Maj+Entrée va à la ligne.
+  - Les aperçus de la liste restent sur une ligne.
+- **Vérifications** :
+  - test_msg 18/18 (iPhone SE, Android, ordinateur) ;
+  - non-régression : 5chantiers 24/24, autonome 11/11, notifications 24/24, parcours de 416 pages.

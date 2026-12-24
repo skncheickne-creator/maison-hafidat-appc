@@ -3,7 +3,7 @@ import { demoOu } from '../auth/local'
 
 /** Pièce jointe d'un message : photo, audio, message vocal, PDF ou autre document (stockage privé de la conversation). */
 export type PieceMessage = { ref: string; nom: string; type: string; taille: number; duree?: number; vocal?: boolean }
-export type Message = { de: 'moi' | 'autre'; texte: string; heure: string; vocal?: string; pieces?: PieceMessage[]; auteur?: string }
+export type Message = { de: 'moi' | 'autre'; texte: string; heure: string; vocal?: string; pieces?: PieceMessage[]; auteur?: string; le?: string }
 export type Conversation = {
   id: string
   groupe: string // onglet de la liste (ex. « enseignantes », « eleves »)
@@ -12,6 +12,8 @@ export type Conversation = {
   apercu: string
   nonLus?: number
   messages: Message[]
+  /** Date (ISO) du dernier message : la liste est triée du plus récent au plus ancien. */
+  dernierLe?: string
 }
 
 const conversationsEnseignante_DEMO: Conversation[] = [

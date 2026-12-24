@@ -33,8 +33,8 @@ function useMessagerieDemo(espace: string, base: Conversation[], contactsDeDepar
     const envois = etat.envois[c.id] ?? []
     const messages = [...c.messages, ...envois]
     const dernier = messages.at(-1)
-    return { ...c, messages, apercu: dernier ? (dernier.vocal ? `Message vocal · ${dernier.vocal}` : apercuMessage(dernier.texte, dernier.pieces)) : 'Nouvelle discussion' }
-  })
+    return { ...c, messages, dernierLe: envois.at(-1)?.le ?? c.dernierLe, apercu: dernier ? (dernier.vocal ? `Message vocal · ${dernier.vocal}` : apercuMessage(dernier.texte, dernier.pieces)) : 'Nouvelle discussion' }
+  }).sort((a, b) => (b.dernierLe ?? '').localeCompare(a.dernierLe ?? ''))
   const contacts = etat.contacts ?? contactsDeDepart
 
   return {
@@ -127,9 +127,10 @@ function useMessagerieReelle(espace: string) {
       nom: groupe ? `${dernier.nomGroupe ?? 'Groupe'} · ${dernier.membres.length - 1} membres` : nomDePartie(autre),
       initiales: groupe ? (ms[0].nomGroupe ?? 'G').slice(0, 2).toUpperCase() : initialesDe(autre),
       apercu: apercuMessage(dernier.texte, dernier.pieces), nonLus: ms.filter((m) => m.de !== moi && m.envoyeLe > lu).length,
-      messages: ms.map((m) => ({ de: m.de === moi ? 'moi' as const : 'autre' as const, texte: m.texte, auteur: groupe && m.de !== moi ? nomDePartie(m.de) : undefined, heure: heureDe(m.envoyeLe), pieces: m.pieces })),
+      messages: ms.map((m) => ({ de: m.de === moi ? 'moi' as const : 'autre' as const, texte: m.texte, auteur: groupe && m.de !== moi ? nomDePartie(m.de) : undefined, heure: heureDe(m.envoyeLe), le: m.envoyeLe, pieces: m.pieces })),
+      dernierLe: dernier.envoyeLe,
     }
-  }).sort((a, b) => (b.messages.length ? 1 : 0) - (a.messages.length ? 1 : 0))
+  }).sort((a, b) => (b.dernierLe ?? '').localeCompare(a.dernierLe ?? ''))
   const convDe = (id: string) => {
     const p = partieDe(id)
     // Groupe : la liste de membres la plus récente fait foi (un groupe évolue : arrivée ou départ d'une enseignante).
