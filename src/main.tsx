@@ -1,3 +1,5 @@
+import PageExperience from './experience/Page'
+import AdminExperience from './admin/Experience'
 import { garderModeAutonome, noterOuverture } from './commun/modeAutonome'
 import CategoriesAdmin from './admin/Categories'
 import ProgrammeEleveEnseignante from './programme/ProgrammeEnseignante'
@@ -189,6 +191,7 @@ createRoot(document.getElementById('root')!).render(
           <Route path="profil/modifier" element={<ModifierProfil />} />
           <Route path="profil/binome" element={<PageBinome />} />
           <Route path="profil/documents" element={<PageDocuments />} />
+          <Route path="profil/experience" element={<PageExperience />} />
           <Route path="profil/reglement" element={<PageReglement pour="eleves" retour="/eleve/profil" />} />
           <Route path="profil/calendrier" element={<PageCalendrier />} />
           <Route path="profil/notifications" element={<PageNotifications />} />
@@ -246,6 +249,7 @@ createRoot(document.getElementById('root')!).render(
         <Route path="/admin/messages" element={<MessagesAdmin />} />
         <Route path="/admin/messages/nouveau" element={<NouveauMessage />} />
         <Route path="/admin/messages/:id" element={<ConversationAdmin />} />
+        <Route path="/admin/experience" element={<AdminExperience />} />
         <Route path="/admin/emails" element={<EmailsAdmin />} />
         <Route path="/admin/emails/nouveau" element={<EditeurEmail />} />
         <Route path="/admin/emails/:id" element={<EditeurEmail />} />

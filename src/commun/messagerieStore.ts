@@ -154,7 +154,7 @@ function useMessagerieReelle(espace: string) {
       if (p.startsWith('groupe-')) return undefined
       return { id: p, groupe: groupeDe(p, false), nom: nomDePartie(p), initiales: initialesDe(p), apercu: '', messages: [] }
     },
-    marquerLu: (id: string) => { const c = convDe(id); if (c) marquerConversationLue(c.cle) },
+    marquerLu: (id: string) => { const c = convDe(id); if (!c) return; const dernier = Object.values(tous).filter((x) => x.conv === c.cle).reduce((d, x) => (x.envoyeLe > d ? x.envoyeLe : d), ''); marquerConversationLue(c.cle, dernier || undefined) },
     dossierFichiers: (id: string) => { const c = convDe(id); return c ? dossierConversation(c.cle) : 'conversation/inconnue' },
   }
 }

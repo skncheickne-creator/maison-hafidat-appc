@@ -21,7 +21,7 @@ import { ecouterFiches, injecterFiches, lireFiches, type CopieFiche, type FicheR
 import { cleResultat, copiesPubliees, ecouterEvaluations, injecterEvaluations, lireEvaluations, versionEleve, type CopiesEleve, type Epreuve, type Resultat as ResultatEval } from '../evaluations/store'
 import { ecouterCours, injecterCours, lireCours, type Evaluation, type Fiche, type Point } from '../cours/store'
 import { ecouterBibliotheque, injecterBibliotheque, lireBibliotheque, type Ressource } from '../ressources/store'
-import { ecouterMessages, injecterMessages, lireMessages, type MessageServeur } from '../messagerie/store'
+import { ecouterLus, ecouterMessages, injecterLus, injecterMessages, lireLusPourServeur, lireMessages, type MessageServeur } from '../messagerie/store'
 import type { DocumentPro } from '../profil/equipe'
 import { ecouterCampagnes, injecterCampagnes, lireCampagnes, type Campagne, type Envoi } from '../notifs/campagnes'
 import { ecouterReglagesRelances, injecterReglagesRelances, lireReglagesRelances, type ReglagesRelances } from '../admin/relancesAuto'
@@ -34,6 +34,7 @@ import { cleReponse, ecouterSondages, injecterSondages, lireSondages, type Repon
 import { ecouterAlternatifs, injecterAlternatifs, lireAlternatifs, type ProgrammeAlternatif } from '../programme/alternatifs'
 import { ecouterNotifsServeur, injecterNotifsServeur, lireNotifsServeur, type NotifServeur } from '../notifs/store'
 import { injecterAnnoncesRecues, type AnnonceRecue } from '../annonces/recues'
+import { ecouterExperience, injecterExperience, lireExperience, type Experience } from '../experience/store'
 import { ecouterCategoriesPeda, injecterCategoriesPeda, lireCategoriesPeda, type CategoriePeda } from '../pedagogie/categories'
 import { calculerDestinataire, ecouterNotifsAuto, injecterNotifsAuto, lireNotifsAuto, type GroupeEleves, type NotifAuto, type NotifDestinataire, type ReglagesNotif, type Variante } from '../notifs/auto'
 
@@ -47,6 +48,7 @@ interface Liaison {
   cree?: boolean                                         // une élève ou une enseignante peut créer et supprimer des lignes
   publierAbsentes?: boolean                              // lignes calculées sur l'appareil et absentes du serveur : envoyées au chargement
   graine?: boolean                                       // réglages : si le serveur est vide, on garde ceux de l'application et on les envoie
+  facultative?: boolean                                  // confort (ex. conversations lues) : un refus du serveur n'est ni signalé ni réessayé
   extraire: () => Record<string, Portee>
   injecter: (lignes: Ligne[]) => void
   ecouter: (f: () => void) => () => void
@@ -230,6 +232,14 @@ LIAISONS.push(
     extraire: () => Object.fromEntries(Object.values(lireMessages()).map((m) => [m.id, { eleve: null, enseignante: null, donnees: m }])),
     injecter: (l) => injecterMessages(Object.fromEntries(l.map((x) => [x.cle, x.donnees as MessageServeur]))),
     ecouter: ecouterMessages,
+  },
+  {
+    // Conversations lues : une ligne par compte (clé = identifiant du compte), lue et écrite par son seul titulaire.
+    collection: 'lus', roles: ['admin', 'eleve', 'enseignante'], cree: true, facultative: true,
+    ecrit: (_r, cle) => cle === lireSession().session?.user.id,
+    extraire: () => { const id = lireSession().session?.user.id; return id ? { [id]: { eleve: null, enseignante: null, donnees: lireLusPourServeur() } } : {} },
+    injecter: (l) => { const id = lireSession().session?.user.id; const moi = l.find((x) => x.cle === id); if (moi) injecterLus(moi.donnees as Record<string, string>) },
+    ecouter: ecouterLus,
   },
   {
     // Bibliothèque de ressources : publiée par l'administration, lue par toutes.
@@ -498,6 +508,16 @@ LIAISONS.push(
   },
 )
 
+/* ---------- Page « L'expérience Maison Hafidat » ---------- */
+
+LIAISONS.push({
+  // Une seule ligne (« page ») : écrite par l'administration, lue par toutes. Serveur vide : contenu par défaut.
+  collection: 'experience', roles: ['admin', 'eleve', 'enseignante'], ecrit: () => false, graine: true,
+  extraire: () => ({ page: { eleve: null, enseignante: null, donnees: lireExperience() } }),
+  injecter: (l) => injecterExperience((l.find((x) => x.cle === 'page')?.donnees as Experience | undefined) ?? null),
+  ecouter: ecouterExperience,
+})
+
 /* ---------- Formations et séminaires ---------- */
 
 LIAISONS.push({
@@ -634,7 +654,7 @@ async function envoyer(): Promise<boolean> {
     const supprimees = Object.keys(avant).filter((k) => !(k in maintenant))
     // Messages, programmes privés et réponses aux sondages : l'administration n'y a pas de droit général d'écriture.
     // Ils sont envoyés un par un, pour qu'un refus sur l'un ne bloque pas les autres.
-    if (admin && changees.length && !ECRITURE_INDIVIDUELLE.has(l.collection)) {
+    if (admin && changees.length && !ECRITURE_INDIVIDUELLE.has(l.collection) && !l.facultative) {
       const { error } = await supabase().from('enregistrements')
         .upsert(changees.map(([cle, v]) => ({ collection: l.collection, cle, ...v })), { onConflict: 'collection,cle' })
       if (error) { echec = true; noterErreur(l.collection, error.message) } else { erreursCollections.delete(l.collection); changees.forEach(([k, v]) => { nouveau[k] = empreinte(v) }) }
@@ -644,6 +664,7 @@ async function envoyer(): Promise<boolean> {
         const { error } = l.cree
           ? await supabase().from('enregistrements').upsert({ collection: l.collection, cle, eleve: v.eleve, enseignante: null, donnees: v.donnees }, { onConflict: 'collection,cle' })
           : await supabase().from('enregistrements').update({ donnees: v.donnees }).eq('collection', l.collection).eq('cle', cle)
+        if (error && l.facultative) { nouveau[cle] = empreinte(v); continue } // réessayé à la prochaine modification
         if (error) { echec = true; noterErreur(l.collection, error.message) } else { erreursCollections.delete(l.collection); nouveau[cle] = empreinte(v) }
       }
       const aSupprimer = l.cree ? supprimees.filter((k) => l.ecrit(compte.role, k, compte.dossier ?? '', null)) : []

@@ -51,18 +51,42 @@ export const dossierConversation = (conv: string) => `conversation/${conv.replac
 /** Aperçu d'un message dans la liste des conversations. */
 export const apercuMessage = (texte: string, pieces?: PieceMessage[]) => texte.replace(/\s+/g, ' ').trim() || (!pieces?.length ? '' : pieces[0].vocal ? 'Message vocal' : pieces[0].type.startsWith('image/') ? 'Photo' : pieces[0].type.startsWith('audio/') ? 'Audio' : pieces[0].type === 'application/pdf' ? 'Document PDF' : 'Pièce jointe')
 
-/* ---------- Messages lus (gardé sur l'appareil) ---------- */
+/* ---------- Messages lus ----------
+   Gardés sur l'appareil ET enregistrés sur le serveur (une ligne par compte, collection « lus ») : une conversation
+   ouverte reste lue après une déconnexion, sur un autre appareil ou après réinstallation.
+   La date de lecture n'est jamais antérieure au dernier message de la conversation : une horloge de téléphone en
+   retard (ou en avance chez l'expéditrice) ne laisse plus le « 1 » affiché après l'ouverture. */
 
 const CLE_LUS = 'mh-messages-lus'
 const abonnesLus = new Set<() => void>()
-let lus: Record<string, string> | null = null
-const lireLus = () => { if (lus) return lus; try { lus = JSON.parse(localStorage.getItem(cleLocale(CLE_LUS)) ?? '{}') } catch { lus = {} } return lus! }
-export function marquerConversationLue(conv: string) {
-  const l = lireLus()
-  const maintenant = new Date().toISOString()
-  if (l[conv] && l[conv] >= maintenant) return
-  lus = { ...l, [conv]: maintenant }
-  try { localStorage.setItem(cleLocale(CLE_LUS), JSON.stringify(lus)) } catch { /* stockage indisponible */ }
+let lus: { cle: string; v: Record<string, string> } | null = null
+const lireLus = (): Record<string, string> => {
+  const cle = cleLocale(CLE_LUS) // propre au compte connecté
+  if (lus?.cle === cle) return lus.v
+  let v: Record<string, string> = {}
+  try { v = JSON.parse(localStorage.getItem(cle) ?? '{}') } catch { /* */ }
+  lus = { cle, v }; return v
+}
+const ecrireLus = (v: Record<string, string>) => {
+  const cle = cleLocale(CLE_LUS)
+  lus = { cle, v }
+  try { localStorage.setItem(cle, JSON.stringify(v)) } catch { /* stockage indisponible */ }
   abonnesLus.forEach((f) => f())
 }
+export function marquerConversationLue(conv: string, dernierMessage?: string) {
+  const l = lireLus()
+  const maintenant = new Date().toISOString()
+  const date = dernierMessage && dernierMessage > maintenant ? dernierMessage : maintenant
+  if (l[conv] && l[conv] >= date) return
+  ecrireLus({ ...l, [conv]: date })
+}
 export const useLus = () => useSyncExternalStore((f) => { abonnesLus.add(f); return () => abonnesLus.delete(f) }, lireLus, lireLus)
+/** Synchronisation : lecture et fusion (la date la plus récente l'emporte pour chaque conversation). */
+export const lireLusPourServeur = () => lireLus()
+export function injecterLus(serveur: Record<string, string>) {
+  const l = lireLus(); let change = false
+  const v = { ...l }
+  for (const [k, d] of Object.entries(serveur ?? {})) if (typeof d === 'string' && (!v[k] || d > v[k])) { v[k] = d; change = true }
+  if (change) ecrireLus(v)
+}
+export const ecouterLus = (f: () => void) => { abonnesLus.add(f); return () => { abonnesLus.delete(f) } }

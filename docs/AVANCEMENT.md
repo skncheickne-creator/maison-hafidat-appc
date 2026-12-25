@@ -323,3 +323,26 @@ Le script 11 corrige cette règle. Vérifié sur une base PostgreSQL 16 locale a
 - **Vérifications** :
   - test_msg 18/18 (iPhone SE, Android, ordinateur) ;
   - non-régression : 5chantiers 24/24, autonome 11/11, notifications 24/24, parcours de 416 pages.
+
+## 25 décembre · Fiche précédente, brouillons, messages lus, « L'expérience Maison Hafidat »
+
+- **Fiche de suivi** :
+  - sous chaque rubrique de la nouvelle fiche, la fiche précédente apparaît en rappel discret : appréciation, travail, récitation, devoirs avec « Reprendre ces devoirs », note privée ;
+  - les points à retravailler restent la liste suivie d'une fiche à l'autre.
+- **Brouillon automatique** (`cours/brouillons.ts`, enregistré sur l'appareil, propre au compte) :
+  - à chaque saisie et en quittant la fiche ; la liste affiche « Brouillon · non envoyé » avec « Reprendre » ;
+  - la fiche se rouvre telle qu'elle a été laissée, avec « Effacer le brouillon » ;
+  - rien n'est envoyé à l'élève avant l'enregistrement.
+- **Messages lus** :
+  - la date de lecture n'est jamais antérieure au dernier message, ce qui corrige le « 1 » qui restait quand les horloges des téléphones étaient décalées ;
+  - le magasin est propre au compte ;
+  - les dates de lecture sont enregistrées sur le serveur (collection `lus`, une ligne par compte, synchronisation facultative : un refus n'est ni signalé ni réessayé en boucle).
+- **« L'expérience Maison Hafidat »** :
+  - page côté élève : lien « Ce que comprend mon abonnement » sous la carte de l'abonnement, puis `/eleve/profil/experience` ;
+  - contenu de la page : titre, formule de l'élève, trois parties ; cours adaptés au nombre de séances (« Deux cours individuels par semaine… ») ; détail des applications sur demande ; projets à venir dans un encadré distinct avec leur statut et la mention « ne font pas partie de ton abonnement » ;
+  - administration : Abonnements › « Page L'expérience Maison Hafidat » (`/admin/experience`) permet de modifier les textes, d'ajouter, modifier, réordonner, masquer ou supprimer chaque élément, de réserver des prestations à certaines formules et de changer le statut des projets ; l'aperçu se règle par formule et la publication se fait en une fois ;
+  - la liste Mushafi est vide par défaut, à compléter par la fondatrice.
+- **SQL 017** (fichier livrable 19), à exécuter : règles `lus personnels`, `experience lecture`, et les règles des catégories pédagogiques de 016, jamais exécutées.
+- **Tests** :
+  - test_quatre 17/17 ; sans SQL, pas d'erreur ni de boucle ;
+  - non-régression : 5chantiers 24/24, notifications 24/24, autonome 11/11, parcours de 416 pages.

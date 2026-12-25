@@ -3,7 +3,7 @@
 
 import ChoixCategorie from '../pedagogie/ChoixCategorie'
 import { infoCategorie, instantane } from '../pedagogie/categories'
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { Retour } from '../commun/Icones'
 import { useProfils } from '../profil/store'
@@ -12,6 +12,7 @@ import { moiId } from '../auth/session'
 import { MODE_REEL } from '../auth/local'
 import { aujourdhuiIso, dateCourte, dateLongue } from '../programme/moteur'
 import { enregistrerFiche, enregistrerPoints, nouvelIdCours, useCoursEnseignante, type Element, type Fiche, type Point } from './store'
+import { brouillonDe, brouillonNouvelle, effacerBrouillon, garderBrouillon, useBrouillons } from './brouillons'
 
 /** Élève ouverte (paramètre de l'adresse) et nom de l'enseignante connectée. */
 function useEleveOuverte() {
@@ -35,12 +36,29 @@ const EnTete = ({ retour, etiquette }: { retour: string; etiquette: string }) =>
 export function ListeFichesEnseignante() {
   const { ID_ELEVE, BASE, eleve } = useEleveOuverte()
   const { fiches } = useCoursEnseignante(ID_ELEVE)
+  const brouillons = useBrouillons(ID_ELEVE)
   return (
     <div className="ecran">
       <EnTete retour="/enseignante/eleves" etiquette="Mes élèves" />
       <h1 className="titre-page">Fiches de {eleve.prenom}</h1>
       <p className="discret" style={{ margin: '6px 0 0', fontSize: 13.5 }}>Chaque fiche enregistrée apparaît aussitôt chez {eleve.prenom}, sans votre note privée.</p>
-      <Link to={`${BASE}/nouvelle`} className="bouton" style={{ marginTop: 18, height: 46, borderRadius: 8, width: '100%' }}>Remplir une nouvelle fiche</Link>
+      {brouillons.length > 0 && (
+        <ul aria-label="Brouillons" style={{ listStyle: 'none', margin: '18px 0 0', padding: 0 }}>
+          {brouillons.map((b) => (
+            <li key={b.fiche.id} className="brouillon-fiche">
+              <Link to={`${BASE}/${b.nouvelle ? 'nouvelle' : b.fiche.id}`}>
+                <span className="brouillon-fiche-etiquette">Brouillon · non envoyé</span>
+                <span style={{ display: 'flex', justifyContent: 'space-between', gap: 10, alignItems: 'baseline' }}>
+                  <span style={{ fontFamily: 'var(--titre)', fontSize: 19, fontWeight: 600 }}>{b.nouvelle ? 'Nouvelle fiche' : 'Modification'} du {dateLongue(b.fiche.date).toLowerCase()}</span>
+                  <span style={{ fontSize: 12.5, color: 'var(--bordeaux)', fontWeight: 700, flexShrink: 0 }}>Reprendre</span>
+                </span>
+                {b.fiche.appreciation && <span className="discret" style={{ display: 'block', fontSize: 13, marginTop: 2, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{b.fiche.appreciation}</span>}
+              </Link>
+            </li>
+          ))}
+        </ul>
+      )}
+      {!brouillons.some((b) => b.nouvelle) && <Link to={`${BASE}/nouvelle`} className="bouton" style={{ marginTop: 18, height: 46, borderRadius: 8, width: '100%' }}>Remplir une nouvelle fiche</Link>}
       <ul style={{ listStyle: 'none', margin: '14px 0 0', padding: 0 }}>
         {fiches.map((f) => (
           <li key={f.id} style={{ borderBottom: '1px solid var(--sable)' }}>
@@ -58,6 +76,26 @@ export function ListeFichesEnseignante() {
     </div>
   )
 }
+
+/** Rappel discret de la fiche précédente, sous la rubrique correspondante. */
+function Precedente({ date, children }: { date: string; children: ReactNode }) {
+  return (
+    <div className="fiche-precedente">
+      <span className="fiche-precedente-date">Fiche du {dateCourte(date)}</span>
+      <div>{children}</div>
+    </div>
+  )
+}
+const ListeCategories = ({ elements }: { elements: Element[] }) => (
+  <ul style={{ listStyle: 'none', margin: 0, padding: 0, display: 'grid', gap: 3 }}>
+    {elements.map((e, k) => (
+      <li key={k} style={{ display: 'flex', gap: 8, alignItems: 'baseline' }}>
+        <span style={{ fontSize: 10, letterSpacing: '0.1em', textTransform: 'uppercase', fontWeight: 700, color: infoCategorie(e.cat, e).couleur, flexShrink: 0 }}>{infoCategorie(e.cat, e).nom}</span>
+        <span>{e.texte}</span>
+      </li>
+    ))}
+  </ul>
+)
 
 function ListeElements({ titre, elements, onChange, ajout }: { titre: string; elements: Element[]; onChange: (e: Element[]) => void; ajout: string }) {
   return (
@@ -86,11 +124,40 @@ export function FormulaireFiche() {
   const nouvelle = !existante
   const [params] = useSearchParams()
   const dateParam = params.get('date')
-  const [f, setF] = useState<Fiche>(existante ?? {
+  // Brouillon laissé en quittant la fiche : la fiche se rouvre telle qu'elle a été laissée.
+  const [brouillon] = useState(() => (existante ? brouillonDe(ID_ELEVE, existante.id) : brouillonNouvelle(ID_ELEVE)))
+  const [f, setF] = useState<Fiche>(brouillon?.fiche ?? existante ?? {
     id: nouvelIdCours('f'), eleve: ID_ELEVE, enseignante: auteur, date: dateParam && /^\d{4}-\d{2}-\d{2}$/.test(dateParam) ? dateParam : aujourdhuiIso(), travail: '', appreciation: '', devoirs: [], recitation: { passage: '', niveau: 'Bien' },
   })
-  const [points, setPoints] = useState<Point[]>(pointsActuels)
-  const [nouveauxPoints, setNouveauxPoints] = useState<Element[]>([])
+  const [points, setPoints] = useState<Point[]>(brouillon?.points ?? pointsActuels)
+  const [nouveauxPoints, setNouveauxPoints] = useState<Element[]>(brouillon?.nouveauxPoints ?? [])
+  const [repris, setRepris] = useState(!!brouillon)
+  const enregistree = useRef(false)
+  // Fiche précédente (la plus récente avant celle-ci) : rappelée sous chaque rubrique, pour ne pas avoir à y retourner.
+  const precedente = fiches.find((x) => x.id !== f.id && x.date <= f.date) ?? fiches.find((x) => x.id !== f.id)
+  // Enregistrement automatique du brouillon à chaque modification (dès qu'un champ diffère de la fiche d'origine).
+  const initial = useRef(JSON.stringify({ f, points, nouveauxPoints }))
+  useEffect(() => {
+    if (enregistree.current) return
+    const actuel = JSON.stringify({ f, points, nouveauxPoints })
+    if (actuel === initial.current && !brouillon) return
+    const t = window.setTimeout(() => { if (!enregistree.current) garderBrouillon({ fiche: f, points, nouveauxPoints, nouvelle }) }, 400)
+    return () => window.clearTimeout(t)
+  }, [f, points, nouveauxPoints]) // eslint-disable-line react-hooks/exhaustive-deps
+  // En quittant la page avant le délai, la dernière saisie est gardée aussi.
+  const dernier = useRef({ f, points, nouveauxPoints })
+  dernier.current = { f, points, nouveauxPoints }
+  useEffect(() => () => {
+    if (enregistree.current) return
+    const d = dernier.current
+    if (JSON.stringify(d) !== initial.current) garderBrouillon({ fiche: d.f, points: d.points, nouveauxPoints: d.nouveauxPoints, nouvelle })
+  }, []) // eslint-disable-line react-hooks/exhaustive-deps
+  const effacer = () => {
+    if (!window.confirm('Effacer ce brouillon ? Les modifications non enregistrées seront perdues.')) return
+    enregistree.current = true
+    effacerBrouillon(ID_ELEVE, f.id)
+    naviguer(BASE)
+  }
   const [erreur, setErreur] = useState<string | null>(null)
   const change = (m: Partial<Fiche>) => setF({ ...f, ...m })
   useEffect(() => { if (window.location.hash === '#points') setTimeout(() => document.getElementById('points')?.scrollIntoView({ behavior: 'smooth' }), 150) }, [])
@@ -98,7 +165,9 @@ export function FormulaireFiche() {
   const enregistrer = () => {
     if (!f.appreciation.trim()) { setErreur('Ajoutez une appréciation pour l’élève.'); return }
     const fiche: Fiche = { ...f, devoirs: f.devoirs.filter((d) => d.texte.trim()).map((d) => ({ ...d, ...instantane(d.cat) })), recitation: f.recitation?.passage.trim() ? f.recitation : undefined, notePrivee: f.notePrivee?.trim() || undefined }
+    enregistree.current = true
     enregistrerFiche(fiche, nouvelle)
+    effacerBrouillon(ID_ELEVE, f.id)
     enregistrerPoints(ID_ELEVE, [...points, ...nouveauxPoints.filter((p) => p.texte.trim()).map((p) => ({ id: nouvelIdCours('p'), eleve: ID_ELEVE, cat: p.cat, ...instantane(p.cat), texte: p.texte.trim(), depuis: f.date }))])
     naviguer(BASE)
   }
@@ -107,6 +176,15 @@ export function FormulaireFiche() {
     <div className="ecran">
       <EnTete retour={BASE} etiquette={`Fiche de ${eleve.prenom}`} />
       <h1 className="titre-page" style={{ fontSize: 30 }}>{nouvelle ? 'Nouvelle fiche de suivi' : 'Modifier la fiche'}</h1>
+      {repris ? (
+        <p role="status" className="brouillon-repris">
+          <span>Brouillon repris : la fiche est telle que vous l’avez laissée.</span>
+          <span style={{ display: 'flex', gap: 14 }}>
+            <button type="button" onClick={() => setRepris(false)}>Continuer</button>
+            <button type="button" onClick={effacer} style={{ color: '#9B2C24' }}>Effacer le brouillon</button>
+          </span>
+        </p>
+      ) : <p className="discret" style={{ margin: '6px 0 0', fontSize: 12.5 }}>Enregistrée automatiquement en brouillon pendant la saisie : vous pouvez quitter la fiche sans rien perdre.</p>}
 
       <section style={{ marginTop: 20, display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
         <label style={{ minWidth: 0 }}><span style={sousTitre}>Date du cours</span><input type="date" value={f.date} onChange={(e) => e.target.value && change({ date: e.target.value })} style={{ ...champ, marginTop: 6 }} /></label>
@@ -117,10 +195,12 @@ export function FormulaireFiche() {
       <section style={{ marginTop: 10 }}>
         <label><span style={sousTitre}>Appréciation pédagogique</span>
           <textarea rows={3} value={f.appreciation} onChange={(e) => change({ appreciation: e.target.value })} style={{ ...champ, marginTop: 6, resize: 'vertical' }} placeholder="Ce que l’élève lira sur son accueil" /></label>
+        {precedente?.appreciation && <Precedente date={precedente.date}>{precedente.appreciation}</Precedente>}
       </section>
       <section style={{ marginTop: 18 }}>
         <label><span style={sousTitre}>Travail réalisé pendant le cours</span>
           <textarea rows={2} value={f.travail} onChange={(e) => change({ travail: e.target.value })} style={{ ...champ, marginTop: 6, resize: 'vertical' }} /></label>
+        {precedente?.travail && <Precedente date={precedente.date}>{precedente.travail}</Precedente>}
       </section>
       <section style={{ marginTop: 18, display: 'grid', gridTemplateColumns: '2fr 1fr', gap: 10 }}>
         <label style={{ minWidth: 0 }}><span style={sousTitre}>Récitation</span><input value={f.recitation?.passage ?? ''} placeholder="Al-Mulk, versets 1 à 30" onChange={(e) => change({ recitation: { passage: e.target.value, niveau: f.recitation?.niveau ?? 'Bien' } })} style={{ ...champ, marginTop: 6 }} /></label>
@@ -129,7 +209,14 @@ export function FormulaireFiche() {
             {['Excellent', 'Très bien', 'Bien', 'À consolider', 'À reprendre'].map((n) => <option key={n}>{n}</option>)}
           </select></label>
       </section>
+      {precedente?.recitation?.passage && <Precedente date={precedente.date}>{precedente.recitation.passage} · {precedente.recitation.niveau}</Precedente>}
       <ListeElements titre="Devoirs pour le prochain cours" elements={f.devoirs} onChange={(d) => change({ devoirs: d })} ajout="Ajouter un devoir" />
+      {precedente && precedente.devoirs.length > 0 && (
+        <Precedente date={precedente.date}>
+          <ListeCategories elements={precedente.devoirs} />
+          <button type="button" className="fiche-precedente-action" onClick={() => change({ devoirs: [...f.devoirs, ...precedente.devoirs.filter((d) => !f.devoirs.some((x) => x.texte === d.texte)).map((d) => ({ ...d }))] })}>Reprendre ces devoirs</button>
+        </Precedente>
+      )}
 
       <section id="points" style={{ marginTop: 24, scrollMarginTop: 80 }}>
         <p style={sousTitre}>Points à retravailler</p>
@@ -161,6 +248,7 @@ export function FormulaireFiche() {
       <section style={{ marginTop: 28, padding: '16px 16px', borderRadius: 10, background: '#EFE3D3', border: '1px dashed #C9B49E' }}>
         <label><span style={{ ...sousTitre, color: '#6B5A4C' }}>Note privée · visible uniquement par l’équipe</span>
           <textarea rows={2} value={f.notePrivee ?? ''} onChange={(e) => change({ notePrivee: e.target.value })} style={{ ...champ, marginTop: 8, background: '#F7EEE3', resize: 'vertical' }} placeholder={`Jamais affichée à ${eleve.prenom}`} /></label>
+        {precedente?.notePrivee && <Precedente date={precedente.date}>{precedente.notePrivee}</Precedente>}
       </section>
 
       {erreur && <p role="alert" style={{ margin: '14px 0 0', fontSize: 13.5, color: '#B3261E' }}>{erreur}</p>}

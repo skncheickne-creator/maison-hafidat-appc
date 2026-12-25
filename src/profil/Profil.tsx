@@ -107,6 +107,10 @@ export function Profil() {
             <dt className="discret">Statut du paiement</dt><dd style={{ margin: 0, textAlign: 'right', fontWeight: 700, color: statutCouleur }}>{ab.statut}</dd>
           </dl>
           <p className="discret" style={{ margin: '14px 0 0', fontSize: 12 }}>Ces informations sont tenues à jour par l’administration de Maison Hafidat.</p>
+          <Link to="/eleve/profil/experience" className="exp-lien-abonnement">
+            <span>Ce que comprend mon abonnement</span>
+            <span aria-hidden="true" style={{ display: 'flex' }}><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M5 12h14M13 6l6 6-6 6" /></svg></span>
+          </Link>
         </section>
       )}
 

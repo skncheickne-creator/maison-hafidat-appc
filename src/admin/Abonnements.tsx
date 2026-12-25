@@ -11,6 +11,7 @@ import { ETAPES, REGLAGES_DEFAUT, enregistrerReglagesRelances, marquerPaye, susp
 import { conversationsAdmin } from './conversations'
 import { joursAvant } from './Accueil'
 import { aujourdhui, compteActif, formulesActives, maj, nouvelId, toutesFormules, useAdmin, type ConfigFormule, type Paiement } from './store'
+import { Link } from 'react-router-dom'
 import CadreAdmin, { EnTeteAdmin, Filtres, IA, Note, Recherche, Section, Statut, Tableau, dateFr, euros } from './ui'
 import { BoutonIA } from './AssistantIA'
 
@@ -23,7 +24,7 @@ export default function AbonnementsAdmin() {
   const onglet = (params.get('onglet') ?? 'eleves') as Onglet
   return (
     <CadreAdmin actif="abonnements">
-      <EnTeteAdmin titre="Abonnements et paiements" />
+      <EnTeteAdmin titre="Abonnements et paiements" actions={<Link to="/admin/experience" className="a-btn-contour a-petit">Page « L’expérience Maison Hafidat »</Link>} />
       <nav className="a-onglets" aria-label="Rubriques">
         {([['eleves', 'Abonnements des élèves'], ['paiements', 'Paiements'], ['relances', 'Relances'], ['automatique', 'Relances automatiques'], ['formules', 'Formules']] as [Onglet, string][]).map(([k, l]) => (
           <button key={k} type="button" className={onglet === k ? 'actif' : ''} onClick={() => setParams({ onglet: k })}>{l}</button>
